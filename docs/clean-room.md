@@ -39,13 +39,17 @@ sandbox\bin\craft-anything-cli.cmd doctor        # install, registrations, engin
 sandbox\bin\craft-anything-cli.cmd capabilities  # toolsets, tool availability, engines
 ```
 
-`doctor` reports which engines are present. Only Ghidra and a JDK are needed for deep mode; adb, jadx,
-apktool, frida, lldb, mitmproxy, binwalk, unblob, ilspycmd, tshark, rizin and vineflower are optional
-and can be installed by the app later. The kit's own shims stay the canonical path for binary work, so
-point the app at a task that needs it rather than duplicating the kit's analyzers.
+`doctor` reports which engines are present. Deep mode needs none of them; Ghidra only makes the
+decompiled code richer. Ghidra, adb, jadx, apktool, Java, Rizin and Vineflower can be installed by the
+app itself; Chromium, Frida, GDB, LLDB, mitmproxy, binwalk, unblob, ILSpy, tshark, objdump and rtl_433
+have to exist on the machine already (this kit's copy found Java, GDB, objdump and Edge). The kit's own
+shims stay the canonical path for binary work, so point the app at a task that needs it rather than
+duplicating the kit's analyzers.
 
-AI backends are the agent CLIs already on this machine (Claude Code, Codex, GitHub Copilot, Grok Build,
-Kimi Code, Hermes). Craft Anything calls one to do the rebuilding; it does not ship a model.
+AI backends: a fresh install has none. `ai detect` lists the agent CLIs and local servers it can see,
+and `ai add "<name>" --kind agent_cli --model <id>` adds one. This kit's copy has Claude Code, GitHub
+Copilot, Grok Build and Hermes Agent configured, and `doctor` reports each of them answering. Craft
+Anything calls the backend to do the rebuilding; it does not ship a model.
 
 ## Modes
 
@@ -75,9 +79,10 @@ sandbox\bin\craft-anything-cli.cmd triage <file> --project <project.cany>
 sandbox\bin\craft-anything-cli.cmd report --project <project.cany> --html --out report.html
 ```
 
-Keep projects in `sandbox\work\craft-anything` when the study is yours, not in a published tree. The
-app writes a project folder holding the evidence, the unknowns and the journal; a rebuild lands in its
-`app\` folder.
+Keep projects in `sandbox\work\craft-anything` when the study is yours, not in a published tree. A
+`--project` folder (`*.cany`) holds the evidence, the unknowns, the journal and the annotations. A
+rebuild's project folder is separate: `craft.json`, `capture/`, `app/` (the generated project),
+`checks/` and its own `investigation.cany/`.
 
 ## MCP for agents
 
@@ -109,3 +114,5 @@ skill into that agent's config. The kit leaves agent configuration alone.
 - Games: only offline, single-player study is in scope. Anti-cheat is a risk tier, not a blanket ban —
   read `encyclopedia/anticheat-risk.md` and keep online changes cosmetic and reversible.
 - `doctor` checks files, registrations and engines, not whether a particular site or app can be studied.
+- Upstream ships 0.6.1 as early alpha: some areas are partial. Its own `README.md` in the tool folder
+  lists what works today and what is next; read it before promising a result.

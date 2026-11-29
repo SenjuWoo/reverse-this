@@ -1,3 +1,19 @@
+## 1.19.1 (2026-11-29)
+
+- `docs/clean-room.md` corrected against the 0.6.1 build. Deep mode needs no engine;
+  Ghidra only makes the decompiled code richer. The engines the app can install
+  itself are Ghidra, adb, jadx, apktool, Java, Rizin and Vineflower; Chromium, Frida,
+  GDB, LLDB, mitmproxy, binwalk, unblob, ILSpy, tshark, objdump and rtl_433 must
+  already exist on the machine. A fresh install has no AI backend: `ai detect` lists
+  what it can see and `ai add` configures one. The project layout is now described as
+  it is — a `--project` folder holds the evidence, unknowns, journal and annotations,
+  while a rebuild folder holds `craft.json`, `capture/`, `app/`, `checks/` and its own
+  `investigation.cany/`. The page also says upstream ships 0.6.1 as early alpha.
+- Verified through the kit shim on this machine: `triage` on a copy of `notepad.exe`
+  refuses in Clean room with `feature_missing`/`clean_room` and succeeds with `--deep`,
+  and `doctor` reports Claude Code, GitHub Copilot, Grok Build and Hermes Agent
+  answering after `ai add`.
+
 ## 1.19.0 (2026-11-29)
 
 - New optional catalog tool `craft-anything` 0.6.1: clean-room study of a
