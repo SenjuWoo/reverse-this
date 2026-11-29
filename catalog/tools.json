@@ -176,6 +176,24 @@
       ]
     },
     {
+      "id": "craft-anything",
+      "name": "Craft Anything",
+      "job": "Optional clean-room study of a website, app or game with an evidence and unknowns journal, and an agent rebuild of it in a new folder; portable GUI and CLI with a stdio MCP server (30 tools by default, more with toolsets). No client registration at install time.",
+      "method": "github-release",
+      "repo": "storytold/craft-anything",
+      "asset_pattern": "^craft-anything-[0-9.]+-windows-x64-portable\\.zip$",
+      "shims": [
+        {
+          "name": "craft-anything",
+          "exe_glob": "craft-anything.exe"
+        },
+        {
+          "name": "craft-anything-cli",
+          "exe_glob": "craft-anything-cli.exe"
+        }
+      ]
+    },
+    {
       "id": "repak",
       "name": "repak",
       "job": "Unreal .pak CLI.",
