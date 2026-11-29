@@ -135,6 +135,18 @@
     ],
     "expect": "fmodel-mcp-1.2.0-win-x64.zip"
   },
+  "craft-anything": {
+    "assets": [
+      "SHA256SUMS.txt",
+      "SHA256SUMS.txt.asc",
+      "craft-anything-0.6.1-linux-x86_64.AppImage",
+      "craft-anything-0.6.1-windows-arm64-portable.zip",
+      "craft-anything-0.6.1-windows-arm64.msi",
+      "craft-anything-0.6.1-windows-x64-portable.zip",
+      "craft-anything-0.6.1-windows-x64.msi"
+    ],
+    "expect": "craft-anything-0.6.1-windows-x64-portable.zip"
+  },
   "repak": {
     "assets": [
       "repak_cli-x86_64-pc-windows-msvc.msi",

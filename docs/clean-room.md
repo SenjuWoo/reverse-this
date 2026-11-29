@@ -1,0 +1,111 @@
+# Craft Anything: clean-room study and rebuild
+
+Craft Anything studies how a shipped website, app or game works and has a coding agent rebuild it in a
+new project folder, keeping an evidence journal and a list of unknowns as it goes. It is the tool that
+sits next to the `replica-skill` prompts: the prompts describe the method, this is the program that
+runs it, holds the evidence and serves the same operations to an agent over MCP.
+
+It is **behavior recon**, not binary analysis. For a binary target use `re-triage`, Ghidra or ILSpy
+first; use Craft Anything when the question is "how does this thing behave, and can we build our own".
+
+## Install
+
+```powershell
+.\Install-Modkit.ps1 -Only craft-anything
+```
+
+`sandbox\bin\craft-anything.cmd` is the GUI, `sandbox\bin\craft-anything-cli.cmd` the command line.
+The catalog selects the official `windows-x64-portable.zip` and verifies the GitHub asset digest; the
+zip is flattened into `sandbox\tools\craft-anything`. Nothing is registered with an agent at install
+time, and the installer does not edit provider configuration or trust.
+
+The build is portable: `portable.txt` beside the exe keeps settings, logs, the project index and the
+engine store in `CraftAnythingData\` inside that folder. Two consequences to know before you rely on it:
+
+- A version bump replaces the tool folder, so `CraftAnythingData` (including a downloaded Ghidra and
+  JDK, roughly 2 GB) is not carried over. The old folder is kept under `sandbox\backups\` for rollback;
+  copy `CraftAnythingData` back into the new folder if you want to keep the engine store and settings.
+- Projects themselves default to `Documents\Craft Anything`, outside the kit, so project evidence and
+  rebuilds survive a kit update. Set another projects folder in Settings, or pass
+  `--projects-dir` / `--project-folder` per run.
+
+Delete `portable.txt` before first launch to use `%APPDATA%\craft-anything` instead, if you would
+rather the tool own its state outside the kit.
+
+## First run
+
+```powershell
+sandbox\bin\craft-anything-cli.cmd doctor        # install, registrations, engines, AI backends, MCP
+sandbox\bin\craft-anything-cli.cmd capabilities  # toolsets, tool availability, engines
+```
+
+`doctor` reports which engines are present. Only Ghidra and a JDK are needed for deep mode; adb, jadx,
+apktool, frida, lldb, mitmproxy, binwalk, unblob, ilspycmd, tshark, rizin and vineflower are optional
+and can be installed by the app later. The kit's own shims stay the canonical path for binary work, so
+point the app at a task that needs it rather than duplicating the kit's analyzers.
+
+AI backends are the agent CLIs already on this machine (Claude Code, Codex, GitHub Copilot, Grok Build,
+Kimi Code, Hermes). Craft Anything calls one to do the rebuilding; it does not ship a model.
+
+## Modes
+
+- **Clean room** (default for study): nothing inside a target is read. It works from the outside
+  behavior, public pages, screenshots and your own account.
+- **Deep**: tools may read a target's code, files and page source. This is the mode that can produce a
+  closer rebuild, and the mode that can pull a copy of the target's own source into the study. Only use
+  it on software you are allowed to inspect, and keep the output out of anything you publish.
+
+`--deep` and `--clean-room` override the setting for one run. `--allow-run` lets tools run code or
+change a device without asking; leave it off unless the task needs it.
+
+## Run it from the kit
+
+```powershell
+# Study and rebuild, one shot, into a new project folder
+sandbox\bin\craft-anything-cli.cmd rebuild <url|path|-> "what to build" --rounds 3
+
+# Continue a project, or resume one that was interrupted
+sandbox\bin\craft-anything-cli.cmd rebuild - "next change" --continue-in <project-folder>
+sandbox\bin\craft-anything-cli.cmd rebuild - "resume" --continue-in <project-folder> --resume
+
+# A first look at one file, keeping the evidence in a project
+sandbox\bin\craft-anything-cli.cmd triage <file> --project <project.cany>
+
+# A readable report from what the project has gathered
+sandbox\bin\craft-anything-cli.cmd report --project <project.cany> --html --out report.html
+```
+
+Keep projects in `sandbox\work\craft-anything` when the study is yours, not in a published tree. The
+app writes a project folder holding the evidence, the unknowns and the journal; a rebuild lands in its
+`app\` folder.
+
+## MCP for agents
+
+The CLI is an MCP server on stdio. The kit does not register it; add it to the client you are using:
+
+```json
+{ "craft-anything": { "command": "Z:\\...\\sandbox\\tools\\craft-anything\\craft-anything-cli.exe",
+                      "args": ["mcp"] } }
+```
+
+`initialize` answers protocol `2025-06-18`. `tools/list` returns the Essentials plus the enabled
+toolsets, so the count follows settings and installed engines: 30 on a fresh 0.6.1 install here, 39 on
+a configured one with deep mode on. `--all-tools` lists every tool (108), and with `--deep` that is
+323. The names are the study journal and the toolset operations: `core_target_open`,
+`core_evidence_show`, `core_unknown_add`, `core_report_write` and so on. `--project <dir>` pins
+evidence to one project; `--inbox <dir>` posts questions and approvals for a person to answer in the
+GUI; `--restricted` turns off machine-acting tools on a shared host.
+
+Registration is the user's call: `craft-anything-cli setup --client <name>` writes the entry and the
+skill into that agent's config. The kit leaves agent configuration alone.
+
+## Limits to verify
+
+- A rebuild is a new implementation guided by observed behavior, not the target's source. Nothing here
+  grants a licence to copy a target's code, assets or branding; the clean-room mode exists for that
+  reason, and deep mode does not change what you may publish.
+- Websites change between a study and a rebuild; re-run the study rather than trusting an old journal.
+- The engine store is large and downloaded on demand; a kit update replaces it (see above).
+- Games: only offline, single-player study is in scope. Anti-cheat is a risk tier, not a blanket ban —
+  read `encyclopedia/anticheat-risk.md` and keep online changes cosmetic and reversible.
+- `doctor` checks files, registrations and engines, not whether a particular site or app can be studied.

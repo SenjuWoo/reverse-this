@@ -58,13 +58,13 @@ The first run installs the catalog into `sandbox/tools` and writes stable shims 
 
 ## Start with triage
 
-For a target you have not looked at yet, run `sandboxine-triage.cmd <file-or-folder>` first (the kit adds nothing to PATH; with the Starter Bundle installed, plain `re-triage` works too, which is how the shots below were taken). It returns one JSON document: the format and the evidence for it, which analyzers in this kit read that format and whether each is installed, and the exact commands to run next.
+For a target you have not looked at yet, run `sandbox\bin\re-triage.cmd <file-or-folder>` first (the kit adds nothing to PATH; with the Starter Bundle installed, plain `re-triage` works too, which is how the shots below were taken). It returns one JSON document: the format and the evidence for it, which analyzers in this kit read that format and whether each is installed, and the exact commands to run next.
 
 ```text
-sandboxine-triage.cmd <file-or-folder>              # identify and route
-sandboxine-triage.cmd <file> --run                  # also run the quick static analyzers
-sandboxine-triage.cmd <file> --run --out <dir>      # keep their output somewhere else
-sandboxine-triage.cmd <file> --run --timeout 60     # seconds per analyzer (default 120)
+sandbox\bin\re-triage.cmd <file-or-folder>              # identify and route
+sandbox\bin\re-triage.cmd <file> --run                  # also run the quick static analyzers
+sandbox\bin\re-triage.cmd <file> --run --out <dir>      # keep their output somewhere else
+sandbox\bin\re-triage.cmd <file> --run --timeout 60     # seconds per analyzer (default 120)
 ```
 
 `--run` keeps results under `sandbox/work/<name>-<hash>/triage` unless you pass `--out`. `--timeout` ends the whole process tree a shim started. A tool listed as not installed is a fact to report or fix with `Install-Modkit.ps1 -Only <id>`, not a reason to stop.
@@ -79,6 +79,7 @@ sandboxine-triage.cmd <file> --run --timeout 60     # seconds per analyzer (de
 | Instrumentation and tracing | Frida, RenderDoc, capa, FLOSS, YARA, MinHook, SafetyHook |
 | Unity and Unreal | AssetRipper, UABEA, UnityPy, FModel and FModel MCP, repak, retoc, UE4SS |
 | Web APIs | Reverse API Engineer (`reverse-api-engineer`, optional) |
+| Clean-room app study and rebuild | Craft Anything (`craft-anything`, optional GUI + CLI + MCP) |
 | Archives and formats | 7-Zip, QuickBMS, Kaitai, wasm-tools, NeoXtractor, `nstool`, RPFM |
 | Game routes | League WADs/LTK, Naruto CPK/XFBIN, NeoX NPK, Risk of Rain 2 source-to-Unity, Pokémon Switch extraction |
 | Java, Android and Python | JADX, Apktool, Vineflower, uber-apk-signer, PyInstaller extractors |

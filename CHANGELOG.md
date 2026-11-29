@@ -1,6 +1,17 @@
-## Unreleased
+## 1.19.0 (2026-11-29)
 
-Documentation only; no version change and no new release.
+- New optional catalog tool `craft-anything` 0.6.1: clean-room study of a
+  website, app or game, an evidence and unknowns journal, and an agent rebuild
+  of it in a new project folder. Portable GUI (`craft-anything.cmd`), CLI
+  (`craft-anything-cli.cmd`) and a stdio MCP server; the installer selects the
+  official `windows-x64-portable.zip` and verifies GitHub's asset digest
+  (`bd370fba...de54`), then flattens it to `sandbox/tools/craft-anything`. No
+  client registration at install time. Route in `docs/clean-room.md`; the
+  contract test is `tests/test_clean_room.py`.
+- README triage commands: the `sandbox/bin/re-triage.cmd` path was committed
+  with a backspace and a carriage return in place of its two backslashes, in
+  five places, so the paragraph and the code block rendered as broken lines.
+  Fixed; the file now holds plain text only.
 
 - README follows the house layout: cover image, badges, anchor nav, a "What
   you get" summary, an installer options table, a "Start with triage"
