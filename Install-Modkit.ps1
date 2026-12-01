@@ -930,9 +930,11 @@ function Write-Shim {
         [bool]$PythonScript = $false
     )
     $rel = (Resolve-Path -LiteralPath $Target).Path
-    # REA needs Java but its catalog entry does not declare needs_jdk; discover
-    # a supported JDK when the caller did not supply one.
-    if ($Name -eq 'rea' -and -not $JavaHome) { $JavaHome = Find-JdkHome 21 }
+    # REA runs the kit Ghidra, so it needs the JDK selected for Ghidra (catalog
+    # needs_jdk), not the caller's possibly older JAVA_HOME.
+    if ($Name -eq 'rea' -and -not $JavaHome) {
+        $JavaHome = if ($script:JavaHome) { $script:JavaHome } else { Find-JdkHome 25 }
+    }
     $from = (Resolve-Path -LiteralPath $BinDir).Path
     if (-not $from.EndsWith('\')) { $from = $from + '\' }
     $base = New-Object System.Uri $from
@@ -954,7 +956,7 @@ function Write-Shim {
     if ($NodeHome) { $lines += 'set "PATH=' + $NodeHome.Replace('%', '%%') + ';%PATH%"' }
     if ($Name -eq 'rea') {
         # REA finds Ghidra only through GHIDRA_INSTALL_DIR. Prefer the isolated
-        # 12.1.4 copy that REA verifies (6.9.0 also admits 12.2); keep the caller's own choice.
+        # 12.1.4 copy that REA lists as tested (7.0.0 also admits 12.2); keep the caller's own choice.
         # Enter the parent directory, then test a relative no-space marker:
         # paths containing `..\tools` are unreliable in some Windows shells.
         $lines += 'if defined GHIDRA_INSTALL_DIR goto rea_ghidra_done'
@@ -1187,16 +1189,15 @@ function Install-GitHubZipTool {
     if ([string]$asset.name -notmatch '^[A-Za-z0-9._+ -]+$') { throw "unsafe asset filename: $($asset.name)" }
     $dest = Get-ToolDirectory $Tool.id
     $marker = '{0}|{1}' -f $release.tag_name, $asset.name
-    if ($Tool.needs_jdk -and -not $script:JavaHome) { $script:JavaHome = Install-Jdk -Major ([int]$Tool.needs_jdk) }
+    if ($Tool.needs_jdk -and -not $script:JavaHome) {
+        $script:JavaHome = Install-Jdk -Major ([int]$Tool.needs_jdk)
+        Write-Log "jdk home $($script:JavaHome)"
+    }
     $newer = Get-NewerReleaseRecord -Tool $Tool -Directory $dest -Version $release.tag_name
     if ($newer) { return $newer }
     if (Test-AlreadyInstalled -Dest $dest -Marker $marker) {
         Write-Log "skip $($Tool.id) $marker"
         return $script:CachedRecord
-    }
-    if ($Tool.needs_jdk -and -not $script:JavaHome) {
-        $script:JavaHome = Install-Jdk -Major ([int]$Tool.needs_jdk)
-        Write-Log "jdk home $($script:JavaHome)"
     }
     $zip = Join-Path $TmpDir $asset.name
     Write-Log "get $($Tool.id) $($release.tag_name) $($asset.name)"
@@ -1480,6 +1481,10 @@ function Install-NpmTool {
     $dest = Get-ToolDirectory $Tool.id
     if (Test-AlreadyInstalled -Dest $dest -Marker 'present') { return $script:CachedRecord }
     $node = Initialize-SharedNode ($Tool.id -eq 'rea')
+    if ($Tool.needs_jdk -and -not $script:JavaHome) {
+        $script:JavaHome = Install-Jdk -Major ([int]$Tool.needs_jdk)
+        Write-Log "jdk home $($script:JavaHome)"
+    }
     New-Item -ItemType Directory -Force -Path $dest | Out-Null
     $prev = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'

@@ -14,7 +14,15 @@ The upstream agent skill for the same release ships in
 its `UPSTREAM.md`). Read its `SKILL.md` for the step-by-step run: reuse an
 earlier capture, preflight, capture in the background, verify, iterate.
 
-What changed in 0.16.0 that matters here:
+What changed in 0.17.0 that matters here:
+
+- Headed `chrome-mcp` runs can attach to a Chrome on another host or in a
+  container: set `chrome_browser_url` (or `RAE_CHROME_BROWSER_URL`) to its
+  DevTools address; unset, runs auto-connect locally as before.
+- `opentelemetry-api` floor raised to 1.45.2 (denial-of-service fix).
+- The upstream agent skill is byte-identical to 0.16.0.
+
+From 0.16.0:
 
 - New `hermes` backend for `engineer` (see [Model provider](#model-provider)).
 - New `codex` backend through the `[codex]` extra, which this catalog entry

@@ -1,3 +1,29 @@
+## 1.19.2 (2026-12-01)
+
+- REA could not drive the kit Ghidra. The `rea` shim took the caller's
+  `JAVA_HOME` (here JDK 21) although Ghidra 12.2 needs JDK 25, so
+  `rea doctor --provider ghidra` reported `healthy: false` with `ghidra-java`
+  config drift. The catalog entry now declares `needs_jdk: 25` like Ghidra, the
+  npm install path provisions that JDK, and the shim carries the kit-selected
+  JDK. Regression case in `tests/test_installer.ps1` failed before the fix.
+- `rea-agents` 6.9.0 -> 7.0.0 (exact npm pin + integrity). Verified from an
+  isolated install on the kit Ghidra 12.2 with JDK 25: `rea doctor` healthy, a
+  read-only `list-procedures` of a `notepad.exe` copy (853 procedures) and
+  `rea mcp doctor` (274 tools, 6 prompts). REA 7 refuses to launch Ghidra when
+  its install path contains cmd metacharacters (`!`, `(`, `)`); documented.
+- `reverse-api-engineer` 0.16.0 -> 0.17.0 (OpenTelemetry API floor 1.45.2,
+  remote Chrome via `chrome_browser_url`). The vendored skill at `v0.17.0` is
+  byte-identical; provenance updated. `--version`, `list --json` and the
+  headless `agent --dry-run` pass through the kit shim.
+- `scripts/check_upstreams.py` reported the caller's `JAVA_HOME` as the JDK
+  REA and Ghidra use; it now reads the JDK recorded in `installed.json` (what
+  the shims set) first. REA baseline 7.0.0, Java baseline 25.
+- Removed the duplicate `companions` workflow: `maintenance` already runs
+  `check_companions.py` on the same weekly schedule and on demand.
+- Removed an unreachable second JDK block in `Install-GitHubZipTool`.
+- `tests/test_catalog.py` now fails when the README diagram or STATE.md quotes
+  a tool count different from the catalog; the README said 95 (catalog: 96).
+
 ## 1.19.1 (2026-11-29)
 
 - `docs/clean-room.md` corrected against the 0.6.1 build. Deep mode needs no engine;

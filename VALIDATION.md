@@ -25,6 +25,15 @@ Run before every release; CI runs the same on both Windows PowerShell 5.1 and Po
 
 `build_release.py` pins `core.autocrlf=false` and `core.eol=lf`, so a Windows build has the same file contents (and `RELEASE.json`) as the CI build. Zip bytes can still differ across hosts because Python builds ship different deflate libraries; compare extracted contents or `RELEASE.json`, not the zip hash. CI compares two builds on the same runner byte for byte.
 
+## 1.19.2 audit (2026-12-01)
+
+- Baseline @ 96c8389 before changes: 13 Python and 7 PowerShell suites, `-SelfTest`, Doctor 96 OK exit 0, `tests/test_tool_smoke.ps1` 8/8 PASS, full live `Install-Modkit.ps1` ok=94 failed=0 (no asset drift); remote ci/CodeQL/release green, alerts 0/0/0.
+- REA JDK defect: live `sandbox/bin/rea.cmd doctor --provider ghidra` -> `healthy: false`, `ghidra-java` config_drift (JDK 21.0.13; Ghidra 12.2 accepts 25+). New `test_installer.ps1` case failed ("REA shim ignored the kit-selected Ghidra JDK") before the fix, passes after.
+- REA 7.0.0 from an isolated `-InstallRoot` (plain path): shim JAVA_HOME = Microsoft JDK 25.0.5; `rea doctor --provider ghidra` healthy (ghidra-version 12.2, ghidra-java 25); `list-procedures` on a `notepad.exe` copy exit 0, 853 procedures, 184 s; `rea mcp doctor` healthy, 274 tools / 6 prompts. From a root containing `!` and parentheses REA fails with "Windows Ghidra P0 paths cannot contain command-interpreter metacharacters".
+- reverse-api-engineer 0.17.0 isolated install: `--version` 0.17.0, `list --json` exit 0, `agent -p ... -u https://example.com --dry-run --headless` status ok; `opentelemetry-api` 1.45.3. Upstream skill at v0.17.0 (5868cae) byte-identical to the vendored files.
+- `check_upstreams.py` java row: before 21 / below-baseline (caller JAVA_HOME); after 25 from `installed.json`. New test failed before the fix.
+- README count guard: `test_catalog.py` printed "README diagram says 95 tools; catalog has 96" before the README fix.
+
 ## 1.18.1 audit fixes (2026-11-15)
 
 - Baseline before changes: 12 Python and 9 PowerShell suites green under Windows PowerShell 5.1; Doctor 95 OK in 123 s.

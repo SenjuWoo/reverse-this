@@ -12,7 +12,7 @@ Upstream snapshots supplied alongside this kit were reviewed on 2026-11-15. Loca
 
 | Snapshot | Upstream | Owner and decision |
 |---|---|---|
-| REA source | [morluto/rea](https://github.com/morluto/rea) | Catalogued here as `rea`, installed from the integrity-pinned npm release (6.9.0), never built from a source snapshot. |
+| REA source | [morluto/rea](https://github.com/morluto/rea) | Catalogued here as `rea`, installed from the integrity-pinned npm release (7.0.0), never built from a source snapshot. |
 | FModel MCP | [MayankS-Code/fmodel-mcp](https://github.com/MayankS-Code/fmodel-mcp) | Catalogued here as `fmodel-mcp` (release zip, digest-checked; no client registration). Route in [unreal-mcp.md](unreal-mcp.md). |
 | FModel | [4sval/FModel](https://github.com/4sval/FModel) | Catalogued here as `fmodel`; a loose `FModel.exe` copy is not a second install. |
 | UEFormat | [h4lfheart/UEFormat](https://github.com/h4lfheart/UEFormat) | Blender add-on and Unreal plugin that import FModel's UEFormat exports. DCC side; documented in [unreal-mcp.md](unreal-mcp.md), not installed. |
