@@ -24,7 +24,7 @@ Baseline @ 96c8389: 13 Python suites, 7 PowerShell suites and `-SelfTest` pass u
 - A3: `README.md:147` "95 tools"; `test_catalog.py` prints "96 tools". `STATE.md:5` "installed kit at 1.18.1"; `sandbox/installed.json` `kit_version` 1.19.1.
 - B1: `.github/workflows/companions.yml` (cron Mon 06:00) and `maintenance.yml` step "catalog, encyclopedia and bundle contract" (cron Mon 06:17) both run `python scripts/check_companions.py`. Prior STATE already listed it as left.
 - B2: `Install-Modkit.ps1:1190` sets `$script:JavaHome` when `needs_jdk`; `:1197-1200` repeats the identical condition after the cache check, so it is unreachable; keep its log line on the first.
-- Left deliberately: `Get-Normalized` exists in both `Maintain.ps1` and `Register-Maintenance.ps1` (standalone scripts, no shared module; not worth coupling). Doctor speed (~80k files walked). A second, unused Craft Anything 0.6.1 portable copy outside the repo at `Tools/Github/craft-anything-0.6.1-windows-x64-portable`: deleting it is outside this repo and destructive, so it is reported, not removed. CI runs the cross-platform Python suites on both Ubuntu and Windows on purpose (OS coverage, not overlap).
+- Left deliberately: `Get-Normalized` exists in both `Maintain.ps1` and `Register-Maintenance.ps1` (standalone scripts, no shared module; not worth coupling). Doctor speed (~80k files walked). The unused Craft Anything 0.6.1 portable copy at `Tools/Github/` was sent to the Recycle Bin on the user's go-ahead (2026-12-01). CI runs the cross-platform Python suites on both Ubuntu and Windows on purpose (OS coverage, not overlap).
 
 ## Standing items
 
