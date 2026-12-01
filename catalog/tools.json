@@ -1102,8 +1102,9 @@
       "job": "Optional static-analysis CLI; no provider setup or global MCP registration.",
       "method": "npm-tool",
       "package": "rea-agents",
-      "package_version": "6.9.0",
-      "npm_integrity": "sha512-KqDn1UR5BMqHoQ3MGAnPuWiSKwgdFaz1L/uUNgrKt+1W8kPtgYP8AWEOXIF1lDIOBVyPuYIIst2iamo1Wf3r8g==",
+      "package_version": "7.0.0",
+      "npm_integrity": "sha512-aIQx6EVG94lYF0B6CR9LZY0Su+rfhekljIgEdCrAvB/YwIeL9heJYgDDXvKn/2XIbuggNLAs512JmWmAodGMng==",
+      "needs_jdk": 25,
       "shims": [
         {
           "name": "rea",
@@ -1118,7 +1119,7 @@
       "job": "Optional website HTTP API reconstruction into a typed client. No browser or MCP service is started at install time.",
       "method": "pip-venv",
       "package": "reverse-api-engineer",
-      "package_version": "0.16.0",
+      "package_version": "0.17.0",
       "shims": [
         {
           "name": "reverse-api-engineer",

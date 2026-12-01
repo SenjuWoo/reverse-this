@@ -24,7 +24,7 @@ STATE = ROOT / "sandbox" / "installed.json"
 CATALOG = ROOT / "catalog" / "tools.json"
 TEST_PIN = ROOT / "requirements-test.txt"
 
-BASELINES = {"dotnet": "10", "capstone": "5.0.9", "rea": "6.9.0", "java": "21"}
+BASELINES = {"dotnet": "10", "capstone": "5.0.9", "rea": "7.0.0", "java": "25"}
 ENDPOINTS = {
     "ghidra": "https://api.github.com/repos/NationalSecurityAgency/ghidra/releases/latest",
     "ghidra-mcp": "https://api.github.com/repos/LaurieWired/GhidraMCP/releases/latest",
@@ -35,11 +35,12 @@ ENDPOINTS = {
     "capstone": "https://pypi.org/pypi/capstone/json",
     "java": None,
 }
-# Stable REA 6.9.0 verifies Ghidra 12.1.4 and admits any 12.x >= 12.1 (its
-# doctor reports 12.2 as compatible); JDK 21 is its verified major.
-REA_STABLE = (6, 9, 0)
+# Stable REA 7.0.0 still names Ghidra 12.1.4 as its tested build and admits
+# 12.x >= 12.1 (its doctor reports the kit's 12.2 healthy, 2026-12-01). The kit
+# Ghidra 12.2 declares JDK 25 as its minimum, so 25 is the verified major.
+REA_STABLE = (7, 0, 0)
 REA_GHIDRA_LINE = (12, 1)
-REA_JAVA_MAJOR = 21
+REA_JAVA_MAJOR = 25
 
 
 def version_tuple(value: str | None):
@@ -181,8 +182,24 @@ def _java_version_at(path: str) -> str | None:
     return _parse_java_major((result.stdout or "") + "\n" + (result.stderr or ""))
 
 
+def _recorded_java_home() -> str | None:
+    """The JDK the installer recorded; Ghidra and REA shims hard-set it."""
+    if not STATE.is_file():
+        return None
+    try:
+        home = json.loads(STATE.read_text(encoding="utf-8-sig")).get("java_home")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return home if isinstance(home, str) and home else None
+
+
 def _selected_java() -> tuple[str | None, str | None]:
-    """The JDK REA/Ghidra actually use: a valid JAVA_HOME, else PATH."""
+    """The JDK REA/Ghidra actually use: the kit-recorded JDK, else a valid JAVA_HOME, else PATH."""
+    recorded = _recorded_java_home()
+    if recorded:
+        candidate = Path(recorded) / "bin" / ("java.exe" if os.name == "nt" else "java")
+        if candidate.is_file():
+            return str(candidate), "installed.json"
     home = os.environ.get("JAVA_HOME")
     if home:
         candidate = Path(home) / "bin" / ("java.exe" if os.name == "nt" else "java")

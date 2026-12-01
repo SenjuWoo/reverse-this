@@ -885,6 +885,18 @@ public static class AtomicJsonLockFixture {
         $env:GHIDRA_INSTALL_DIR = 'C:\caller-ghidra'
         Assert-True ((& cmd /d /c "`"$reaShim`"" | Out-String).Trim() -eq 'C:\caller-ghidra') 'REA shim replaced the caller GHIDRA_INSTALL_DIR'
     } finally { $env:GHIDRA_INSTALL_DIR = $oldGhidra; Remove-Item -LiteralPath $reaShim -Force -ErrorAction SilentlyContinue }
+    # REA drives the kit Ghidra, so its shim must carry the JDK the kit selected
+    # for Ghidra, not whatever older JDK the caller's JAVA_HOME names.
+    $oldJavaHomeVar = $script:JavaHome
+    try {
+        $script:JavaHome = 'C:\kit-selected-jdk-25'
+        $jdkShim = Write-Shim -Name 'rea' -Target $reaTarget
+        Assert-True ((Get-Content -LiteralPath $jdkShim -Raw).Contains('set "JAVA_HOME=C:\kit-selected-jdk-25"')) 'REA shim ignored the kit-selected Ghidra JDK'
+        Remove-Item -LiteralPath $jdkShim -Force -ErrorAction SilentlyContinue
+    } finally { $script:JavaHome = $oldJavaHomeVar }
+    $reaCatalog = @((Get-Content -LiteralPath (Join-Path $sourceRoot 'catalog\tools.json') -Raw | ConvertFrom-Json).tools)
+    $ghidraJdk = [int](@($reaCatalog | Where-Object { $_.id -eq 'ghidra' })[0].needs_jdk)
+    Assert-True ([int](@($reaCatalog | Where-Object { $_.id -eq 'rea' })[0].needs_jdk) -eq $ghidraJdk) 'REA catalog entry does not require the JDK the kit Ghidra needs'
     $oldGh=$env:GH_TOKEN; $oldGithub=$env:GITHUB_TOKEN
     try {
         function gh { $global:LASTEXITCODE = 1; 'not logged in' }

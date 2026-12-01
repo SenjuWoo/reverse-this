@@ -164,6 +164,18 @@ def main():
     if ff_urls != [ff_expect]:
         errors.append("fighter factory topic fixture resolved {0}".format(ff_urls))
 
+    # Current-state docs must quote the real catalog size; dated history may not.
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    for count in re.findall(r"catalog/tools\.json<br/>(\d+) tools|catalog-(\d+)%20tools", readme):
+        count = next(c for c in count if c)
+        if int(count) != len(ids):
+            errors.append("README says {0} tools; catalog has {1}".format(count, len(ids)))
+    state_path = ROOT / "STATE.md"
+    if state_path.is_file():
+        for count in re.findall(r"(\d+) catalog tools", state_path.read_text(encoding="utf-8")):
+            if int(count) != len(ids):
+                errors.append("STATE.md says {0} catalog tools; catalog has {1}".format(count, len(ids)))
+
     if errors:
         print("\n".join(errors))
         return 1

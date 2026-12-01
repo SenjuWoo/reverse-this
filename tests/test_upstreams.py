@@ -74,6 +74,24 @@ class CurrencyTests(unittest.TestCase):
         self.assertEqual(evidence["rea"]["status"], "valid")
 
 
+    def test_selected_java_prefers_the_kit_recorded_jdk_over_caller_java_home(self):
+        # The Ghidra and REA shims hard-set the JDK recorded in installed.json, so
+        # the report must describe that JDK, not the caller's JAVA_HOME.
+        with tempfile.TemporaryDirectory() as td:
+            kit_jdk, caller_jdk = Path(td) / "kit-jdk", Path(td) / "caller-jdk"
+            for home in (kit_jdk, caller_jdk):
+                exe = home / "bin" / ("java.exe" if os.name == "nt" else "java")
+                exe.parent.mkdir(parents=True)
+                exe.write_text("", encoding="utf-8")
+            self.state.parent.mkdir(parents=True, exist_ok=True)
+            self.state.write_text(json.dumps({"schema": 1, "kit_root": str(self.root), "java_home": str(kit_jdk), "tools": {}}), encoding="utf-8")
+            with mock.patch.dict(os.environ, {"JAVA_HOME": str(caller_jdk)}):
+                selected, source = check_upstreams._selected_java()
+                self.assertEqual((Path(selected).parent.parent, source), (kit_jdk, "installed.json"))
+            self.state.write_text(json.dumps({"schema": 1, "java_home": str(Path(td) / "gone"), "tools": {}}), encoding="utf-8")
+            with mock.patch.dict(os.environ, {"JAVA_HOME": str(caller_jdk)}):
+                self.assertEqual(check_upstreams._selected_java()[1], "JAVA_HOME")
+
     def test_selected_java_prefers_a_valid_java_home_over_mismatched_path(self):
         with tempfile.TemporaryDirectory() as td:
             home = Path(td)
@@ -166,28 +184,28 @@ class CurrencyTests(unittest.TestCase):
 
     def test_compatibility_uses_published_stable_range(self):
         cases = [
-            ({"rea": "6.9.0", "ghidra": "12.1.4"}, "compatible"),
-            ({"rea": "6.9.0", "ghidra": "12.2"}, "compatible"),
-            ({"rea": "6.9.0", "ghidra": "12.0.3"}, "incompatible"),
-            ({"rea": "6.9.0", "ghidra": None}, "missing-ghidra"),
-            ({"rea": "6.9.0", "ghidra": "11.4"}, "unknown-ghidra"),
+            ({"rea": "7.0.0", "ghidra": "12.1.4"}, "compatible"),
+            ({"rea": "7.0.0", "ghidra": "12.2"}, "compatible"),
+            ({"rea": "7.0.0", "ghidra": "12.0.3"}, "incompatible"),
+            ({"rea": "7.0.0", "ghidra": None}, "missing-ghidra"),
+            ({"rea": "7.0.0", "ghidra": "11.4"}, "unknown-ghidra"),
             ({"rea": "6.8.0", "ghidra": "12.2"}, "unknown-version"),
-            ({"rea": "7.0.0", "ghidra": "12.2"}, "unknown-version"),
+            ({"rea": "7.1.0", "ghidra": "12.2"}, "unknown-version"),
             ({"rea": None, "ghidra": "12.1"}, "not-evaluated"),
         ]
         for observed, expected in cases:
             self.assertEqual(check_upstreams.compatibility_status("rea", observed), expected, observed)
         self.assertEqual(check_upstreams.java_compatibility(
-            {"rea": "6.9.0", "java": "21"}, {"min": 21, "max": None}), "within-ghidra-bounds")
+            {"rea": "7.0.0", "java": "21"}, {"min": 21, "max": None}), "within-ghidra-bounds")
         self.assertEqual(check_upstreams.java_compatibility(
-            {"rea": "6.9.0", "java": "25"}, {"min": 21, "max": None}), "within-ghidra-bounds")
+            {"rea": "7.0.0", "java": "25"}, {"min": 21, "max": None}), "within-ghidra-bounds")
         self.assertEqual(check_upstreams.java_compatibility(
-            {"rea": "6.9.0", "java": "17"}, {"min": 21, "max": None}), "outside-ghidra-bounds")
+            {"rea": "7.0.0", "java": "17"}, {"min": 21, "max": None}), "outside-ghidra-bounds")
         self.assertEqual(check_upstreams.java_compatibility(
-            {"rea": "6.9.0", "java": "25"}, {"min": 21, "max": 25}), "within-ghidra-bounds")
+            {"rea": "7.0.0", "java": "25"}, {"min": 21, "max": 25}), "within-ghidra-bounds")
         self.assertEqual(check_upstreams.java_compatibility(
-            {"rea": "6.9.0", "java": "21"}), "unverified-bounds")
-        self.assertEqual(check_upstreams.java_compatibility({"rea": "6.9.0"}), "missing-java")
+            {"rea": "7.0.0", "java": "21"}), "unverified-bounds")
+        self.assertEqual(check_upstreams.java_compatibility({"rea": "7.0.0"}), "missing-java")
 
 
 if __name__ == "__main__":
