@@ -34,6 +34,10 @@ Run before every release; CI runs the same on both Windows PowerShell 5.1 and Po
 - `check_upstreams.py` java row: before 21 / below-baseline (caller JAVA_HOME); after 25 from `installed.json`. New test failed before the fix.
 - README count guard: `test_catalog.py` printed "README diagram says 95 tools; catalog has 96" before the README fix.
 
+- Release: v1.19.2 published from fb5b49c after all 8 checks on that SHA passed (catalog, installer 5.1 and 7, installer gate, CodeQL x3, Publish release). `Reverse-This-1.19.2.zip` 201,451 bytes, SHA-256 `a4f86cb982874e44b636550217ce66dfa8de8828de9825b9fa0112672f2c1fc1` (re-download matches SHA256SUMS), `gh attestation verify` exit 0; open alerts 0/0/0.
+- Fresh install from the published ZIP extracted under `x (1)!`: `-SelfTest` ok, `-InstallRoot "kit (fresh)!" -Only pe-recon,triage,die` ok=3 failed=0, Doctor exit 0, shared pointer hash unchanged, `re-triage notepad.exe` -> pe-native/high.
+- Live kit: full install ok=94 failed=0, Doctor 96 OK exit 0, `rea doctor --provider ghidra` healthy (ghidra-java 25), `reverse-api-engineer --version` 0.17.0, `check_upstreams` rea 7.0.0 current/compatible.
+
 ## 1.18.1 audit fixes (2026-11-15)
 
 - Baseline before changes: 12 Python and 9 PowerShell suites green under Windows PowerShell 5.1; Doctor 95 OK in 123 s.

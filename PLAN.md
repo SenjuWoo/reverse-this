@@ -11,7 +11,7 @@ Baseline @ 96c8389: 13 Python suites, 7 PowerShell suites and `-SelfTest` pass u
 | B2 | Remove dead duplicate JDK block in `Install-GitHubZipTool` (second `needs_jdk` check can never fire) | complete | - | cmd:powershell -NoProfile -ExecutionPolicy Bypass -File tests/test_installer.ps1 | cmd:powershell -NoProfile -ExecutionPolicy Bypass -File tests/test_installer.ps1 @ c021c6e exit=0 |
 | A0 | REA shim took caller JAVA_HOME (JDK 21); kit Ghidra 12.2 needs 25 -> rea doctor unhealthy. needs_jdk 25 on rea, npm path provisions JDK, shim uses kit JDK | complete | - | cmd:powershell -NoProfile -ExecutionPolicy Bypass -File tests/test_installer.ps1 | cmd:powershell -NoProfile -ExecutionPolicy Bypass -File tests/test_installer.ps1 @ c021c6e exit=0 (failed first: "REA shim ignored the kit-selected Ghidra JDK") |
 | A4 | check_upstreams java row read caller JAVA_HOME (21), not the kit-recorded JDK the shims use (25) | complete | - | cmd:python tests/test_upstreams.py | cmd:python tests/test_upstreams.py @ c021c6e exit=0 (new test failed first) |
-| C1 | Version 1.19.2, CHANGELOG, VALIDATION, STATE; full gate; push; exact-SHA checks; release; local install + Doctor | pending | A1,A2,A3,B1,B2 | file:VALIDATION.md | - |
+| C1 | Version 1.19.2, CHANGELOG, VALIDATION, STATE; full gate; push; exact-SHA checks; release; local install + Doctor | complete | A1,A2,A3,B1,B2 | file:VALIDATION.md | file:VALIDATION.md (1.19.2 release section); release run 46705646855 @ fb5b49c success; 8/8 checks; live Doctor exit=0 |
 
 ## Decisions / findings
 
