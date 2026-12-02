@@ -1,6 +1,6 @@
-# Reverse THIS! agent contract
+# Binary Analysis Workbench agent contract
 
-You are in a reverse-engineering and modding workbench. Check the installed manifest; catalog entries alone do not prove tools are installed. Do not search the disk.
+You are in a binary analysis and inspection workbench. Check the installed manifest; catalog entries alone do not prove tools are installed. Do not search the disk.
 
 The `sandbox` directory is not process isolation. Tools and targets inherit the launching account's permissions. Inspect unknown targets in a separate VM or Windows Sandbox when isolation is needed; do not claim this folder provides it.
 
@@ -18,7 +18,7 @@ The `sandbox` directory is not process isolation. Tools and targets inherit the 
 
 ## Composition
 
-This repository is the optional reverse-engineering layer. It owns REA, the analysis payload catalog, `sandbox/bin` shims, the target workspace and the encyclopedia. It also provides an optional, thin adapter around `reverse-api-engineer` for website HTTP API reconstruction; it does not install provider skills or register browser/MCP services. It does not own provider setup, shared compilers/runtimes, general skills or GitHub/work-hygiene routing (the Starter Bundle owns those), and it does not own Skyrim records, Papyrus, assets, xEdit, LOOT, the Creation Kit or houseCARL (Skyrim Forge and other forges own those).
+This repository is the optional binary analysis layer. It owns REA, the analysis payload catalog, `sandbox/bin` shims, the target workspace and the encyclopedia. It also provides an optional, thin adapter around `reverse-api-engineer` for website HTTP API reconstruction; it does not install provider skills or register browser/MCP services. It does not own provider setup, shared compilers/runtimes, general skills or GitHub/work-hygiene routing (the Starter Bundle owns those), and it does not own Skyrim records, Papyrus, assets, xEdit, LOOT, the Creation Kit or houseCARL (Skyrim Forge and other forges own those).
 
 - Route Skyrim work to Forge; route provider, general-skill and GitHub work to the bundle.
 - Reuse `UABS_PYTHON`, `UABS_TOOL_ROOTS` and an existing `um` installation. Do not install a second base interpreter beside a working one.
@@ -188,7 +188,7 @@ Use those for the workflow. Use this repo for the tools on disk. The current Sta
 
 Do not commit or publish game files or decompiled output. The kit does not contain game executables. TheoryEngine and the Sleeping Dogs SDK are source. HD2 and R2API are the public mod tools. Whether a mod can be published is the user's call.
 
-Distinguish recovery from reimplementation: native decompilers output approximations, extracted bytecode may not decompile, and absent source/assets/build systems cannot be invented from nothing: recover them from the target or an archive, or reconstruct them and label the reconstruction. Reverse engineering does not grant permission to relicense third-party code as open source. Record provenance and license separately from technical findings, and keep target files and private analysis out of releases.
+Distinguish recovery from reimplementation: native decompilers output approximations, extracted bytecode may not decompile, and absent source/assets/build systems cannot be invented from nothing: recover them from the target or an archive, or reconstruct them and label the reconstruction. Binary analysis does not grant permission to relicense third-party code as open source. Record provenance and license separately from technical findings, and keep target files and private analysis out of releases.
 
 ## When a tool fails
 
