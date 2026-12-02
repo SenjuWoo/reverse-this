@@ -1,4 +1,4 @@
-# Plan (2026-12-01 audit, target 1.19.2)
+# Plan (2026-12-01 audit; 1.19.2 released, 1.20.0 routing)
 
 Baseline @ 96c8389: 13 Python suites, 7 PowerShell suites and `-SelfTest` pass under Windows PowerShell 5.1; remote ci/CodeQL/release green; open alerts 0/0/0; live kit 1.19.1, `-Doctor` 96 OK exit 0. No red baseline.
 
@@ -12,6 +12,8 @@ Baseline @ 96c8389: 13 Python suites, 7 PowerShell suites and `-SelfTest` pass u
 | A0 | REA shim took caller JAVA_HOME (JDK 21); kit Ghidra 12.2 needs 25 -> rea doctor unhealthy. needs_jdk 25 on rea, npm path provisions JDK, shim uses kit JDK | complete | - | cmd:powershell -NoProfile -ExecutionPolicy Bypass -File tests/test_installer.ps1 | cmd:powershell -NoProfile -ExecutionPolicy Bypass -File tests/test_installer.ps1 @ c021c6e exit=0 (failed first: "REA shim ignored the kit-selected Ghidra JDK") |
 | A4 | check_upstreams java row read caller JAVA_HOME (21), not the kit-recorded JDK the shims use (25) | complete | - | cmd:python tests/test_upstreams.py | cmd:python tests/test_upstreams.py @ c021c6e exit=0 (new test failed first) |
 | C1 | Version 1.19.2, CHANGELOG, VALIDATION, STATE; full gate; push; exact-SHA checks; release; local install + Doctor | complete | A1,A2,A3,B1,B2 | file:VALIDATION.md | file:VALIDATION.md (1.19.2 release section); release run 46705646855 @ fb5b49c success; 8/8 checks; live Doctor exit=0 |
+
+| D1 | Native route: Craft Anything built-in inventory as the fast first look in `re-triage --run`, REA first deep step; REA MCP (native families) registered in Claude Code via the kit shim; precedence documented | complete | - | cmd:python tests/test_triage.py | cmd:python tests/test_triage.py exit=0 (new routing test failed first); full gate 12 Py + 7 PS + SelfTest exit=0; verifier FAIL round 1 (stray line in docs/reverse-engineering.md) fixed |
 
 ## Decisions / findings
 

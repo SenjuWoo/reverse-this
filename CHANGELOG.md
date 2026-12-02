@@ -1,3 +1,24 @@
+## 1.20.0 (2026-12-01)
+
+- One route for native analysis: a fast first look, then REA for depth.
+  `re-triage --run` now runs Craft Anything's built-in function inventory
+  (`craft-anything-cli --deep native-functions-list`, read-only, about a
+  second), and REA (`rea list-procedures`) is the first deep step it suggests
+  for PE, ELF, Mach-O and IL2CPP targets, ahead of a raw `analyzeHeadless`.
+  Covered by a new routing test in `tests/test_triage.py`.
+- Why, measured on copies of `notepad.exe` and `curl.exe`: both tools hand
+  pseudo-C to the same kit Ghidra 12.2, so the decompiled code matches. REA
+  found more function bodies (474 vs 423, 1,781 vs 1,744) and returns typed
+  dossiers; in an MCP session it opens a binary in 2.5 s, analyses once
+  (~45 s) and then decompiles a function in ~0.2 s, where Craft Anything's
+  Ghidra pseudo-code took 10-99 s per call. Craft Anything lists every
+  function in under a second. The two run side by side without conflict.
+- AGENTS.md, `docs/clean-room.md` and `docs/reverse-engineering.md` state the
+  precedence: REA for depth, Craft Anything for the quick inventory and for
+  clean-room study and rebuilds. The REA MCP sizes are documented (274 tools /
+  413 KB for everything, 111 / 139 KB for `direct,native,session`) with a
+  registration line that goes through the kit shim.
+
 ## 1.19.2 (2026-12-01)
 
 - REA could not drive the kit Ghidra. The `rea` shim took the caller's

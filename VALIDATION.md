@@ -25,6 +25,24 @@ Run before every release; CI runs the same on both Windows PowerShell 5.1 and Po
 
 `build_release.py` pins `core.autocrlf=false` and `core.eol=lf`, so a Windows build has the same file contents (and `RELEASE.json`) as the CI build. Zip bytes can still differ across hosts because Python builds ship different deflate libraries; compare extracted contents or `RELEASE.json`, not the zip hash. CI compares two builds on the same runner byte for byte.
 
+## 1.20.0 REA vs Craft Anything (2026-12-01)
+
+Single runs on a busy machine, copies of `notepad.exe` (360 KB) and `curl.exe` (830 KB), kit shims, REA 7.0.0 and Craft Anything 0.6.1 (deep mode), both on the kit Ghidra 12.2 / JDK 25. Read the timings as orders of magnitude.
+
+| Measure | notepad | curl |
+|---|---|---|
+| Function bodies (imports and thunks removed): REA / Craft / shared | 474 / 423 / 414 | 1,781 / 1,744 / 1,730 |
+| Craft `native-functions-list` (built-in engine) | 0.5 s | 0.9 s |
+| Craft `native-function-pseudocode` (hands off to Ghidra) | 99 s entry | 52 s entry; 16 s for a 4 KB function |
+| REA CLI per call (`analyze`, `list-procedures`, `function`; Ghidra relaunch each time, `--snapshot` did not help) | 176-240 s | 72-177 s |
+| REA MCP session (`direct,native,session`) on curl | - | `open_binary` 2.5 s; first `procedure_pseudo_code` 47.6 s (738 lines); next 0.2 s (796 lines) |
+
+- Same 4 KB curl function (`0x14000f334`): Craft-via-Ghidra 724 lines, REA 738 lines, same Ghidra output modulo REA's analysis options. REA's dossier lists 311 referenced names to Craft's built-in study's 11; Craft's study is register-level and untyped.
+- MCP `tools/list`: REA all families 274 tools / 412,684 B; `direct,native,session` 111 / 138,590 B; `native,session` 69 / 98,567 B. Craft default 39 / 40,382 B.
+- Concurrency: REA `function` and Craft `native-function-pseudocode` on the same target at the same time, both exit 0 (160 s and 10 s). No clash at runtime; the clash was routing: Craft Anything registered in 8 clients with its skill, REA in none.
+- `re-triage --run curl.exe` with the new route: pe-recon 0.12 s, diec 11.4 s, rz-bin 1.6 s, craft-anything-cli 0.21 s (1,772 functions); first next step `rea list-procedures`.
+- Craft Anything without `--project` wrote no file under `CraftAnythingData` or `sandbox/work` (checked with a timestamp marker).
+
 ## 1.19.2 audit (2026-12-01)
 
 - Baseline @ 96c8389 before changes: 13 Python and 7 PowerShell suites, `-SelfTest`, Doctor 96 OK exit 0, `tests/test_tool_smoke.ps1` 8/8 PASS, full live `Install-Modkit.ps1` ok=94 failed=0 (no asset drift); remote ci/CodeQL/release green, alerts 0/0/0.

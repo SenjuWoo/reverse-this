@@ -263,6 +263,20 @@ class Routing(Fixture):
         self.assertEqual(report["analyzers"][0]["shim"], "ilspycmd")
         self.assertEqual(report["target"]["kind"], "folder")
 
+    def test_native_route_is_fast_first_look_then_rea_for_depth(self):
+        # Measured 2026-12-01 (VALIDATION.md): Craft Anything's built-in engine lists every
+        # function in about a second; REA over the kit Ghidra finds more function bodies,
+        # returns typed dossiers and decompiles in ~0.2 s once its session is warm.
+        self.assertTrue(triage.ANALYZERS["craft-anything-cli"][2], "the fast first look must run under --run")
+        self.assertIn("{target}", triage.ANALYZERS["craft-anything-cli"][1])
+        self.assertFalse(triage.ANALYZERS["rea"][2], "REA analysis is minutes long; never a quick step")
+        for fmt in ("pe-native", "elf", "macho"):
+            names = triage.FORMATS[fmt][2]
+            self.assertLess(names.index("craft-anything-cli"), names.index("rea"), fmt)
+            self.assertLess(names.index("rea"), names.index("analyzeHeadless"), fmt)
+            deep = [n for n in names if not triage.ANALYZERS[n][2]]
+            self.assertEqual(deep[0], "rea", "%s: REA must be the first deep analyzer" % fmt)
+
     def test_every_format_routes_to_known_analyzers(self):
         for fmt, (_family, _title, names) in triage.FORMATS.items():
             for name in names:
