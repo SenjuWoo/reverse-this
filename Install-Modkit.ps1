@@ -932,7 +932,9 @@ function Write-Shim {
     $rel = (Resolve-Path -LiteralPath $Target).Path
     # REA runs the kit Ghidra, so it needs the JDK selected for Ghidra (catalog
     # needs_jdk), not the caller's possibly older JAVA_HOME.
-    if ($Name -eq 'rea' -and -not $JavaHome) {
+    # rea-mcp is rea plus `mcp`: the single command every agent registers.
+    $isRea = $Name -in @('rea', 'rea-mcp')
+    if ($isRea -and -not $JavaHome) {
         $JavaHome = if ($script:JavaHome) { $script:JavaHome } else { Find-JdkHome 25 }
     }
     $from = (Resolve-Path -LiteralPath $BinDir).Path
@@ -954,7 +956,7 @@ function Write-Shim {
         $lines += 'set "DOTNET_ROOT_X64=%DOTNET_ROOT%"'
     }
     if ($NodeHome) { $lines += 'set "PATH=' + $NodeHome.Replace('%', '%%') + ';%PATH%"' }
-    if ($Name -eq 'rea') {
+    if ($isRea) {
         # REA finds Ghidra only through GHIDRA_INSTALL_DIR. Prefer the isolated
         # 12.1.4 copy that REA lists as tested (7.0.0 also admits 12.2); keep the caller's own choice.
         # Enter the parent directory, then test a relative no-space marker:
@@ -968,13 +970,18 @@ function Write-Shim {
         $lines += ':rea_ghidra_done'
         $lines += 'if not defined GHIDRA_INSTALL_DIR set "GHIDRA_INSTALL_DIR=%~dp0..\tools\ghidra"'
     }
+    if ($Name -eq 'rea-mcp') {
+        # Every family is 274 tools (~413 KB of tools/list); the native set is 111 (~139 KB).
+        # A caller or client registration that sets its own families wins.
+        $lines += 'if not defined REA_MCP_TOOL_FAMILIES set "REA_MCP_TOOL_FAMILIES=direct,native,session"'
+    }
     # Chain batch targets directly; CALL expands percent signs in paths a second time.
     $call = ''
     if ($PythonScript) { $call = '"' + $PythonExe.Replace('%', '%%') + '" ' }
     elseif ($JavaJar) { $call = '"%JAVA_HOME%\bin\java.exe" -jar ' }
-    $arguments = if ($Name -eq 'capa') { '-r "' + (Get-ToolDirectory 'capa-rules').Replace('%','%%') + '" -s "' + (Join-Path (Get-ToolDirectory 'capa-source') 'sigs').Replace('%','%%') + '" %*' } else { '%*' }
+    $arguments = if ($Name -eq 'rea-mcp') { 'mcp %*' } elseif ($Name -eq 'capa') { '-r "' + (Get-ToolDirectory 'capa-rules').Replace('%','%%') + '" -s "' + (Join-Path (Get-ToolDirectory 'capa-source') 'sigs').Replace('%','%%') + '" %*' } else { '%*' }
     $lines += $call + '"%~dp0' + $relative + '" ' + $arguments
-    if ($Name -eq 'rea') {
+    if ($isRea) {
         # cmd /c gives REA its own environment scope; the outer setlocal still
         # prevents PATH/JAVA_HOME/GHIDRA_INSTALL_DIR from leaking to the caller.
         $lines[-1] = 'cmd /d /c ""%~dp0' + $relative + '" ' + $arguments + '"'
@@ -1454,7 +1461,9 @@ function Get-ExternalRea {
         if ($null -eq $comparison -or $comparison -lt 0 -or ([version]$match.Value).Major -ne ([version]$Tool.package_version).Major) { $unmanaged += ($command.Source + ' version ' + $match.Value); continue }
         $nodeHome = if ($script:Node) { Split-Path -Parent $script:Node.node } else { $null }
         $shim = Write-Shim -Name 'rea' -Target $command.Source -NodeHome $nodeHome
-        return [pscustomobject]@{ id='rea'; version=$match.Value; source='existing-path'; owned=$false; command=$command.Source; command_sha256=(Get-Sha256Hex $command.Source); dir=$null; shims=@{rea=(Get-RelativeKitPath $shim)} }
+        # Doctor checks every catalog shim, so the reused REA also gets the agent launcher.
+        $mcpShim = Write-Shim -Name 'rea-mcp' -Target $command.Source -NodeHome $nodeHome
+        return [pscustomobject]@{ id='rea'; version=$match.Value; source='existing-path'; owned=$false; command=$command.Source; command_sha256=(Get-Sha256Hex $command.Source); dir=$null; shims=@{rea=(Get-RelativeKitPath $shim); 'rea-mcp'=(Get-RelativeKitPath $mcpShim)} }
     }
     if ($unmanaged.Count) { throw "Existing unowned REA needs its owner's update or compatibility verification: $($unmanaged -join ', '). It was preserved; no duplicate was installed. A verified owner tool receipt can be supplied with -ToolDirectories." }
     return $null

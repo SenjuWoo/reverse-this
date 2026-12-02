@@ -14,6 +14,7 @@ Baseline @ 96c8389: 13 Python suites, 7 PowerShell suites and `-SelfTest` pass u
 | C1 | Version 1.19.2, CHANGELOG, VALIDATION, STATE; full gate; push; exact-SHA checks; release; local install + Doctor | complete | A1,A2,A3,B1,B2 | file:VALIDATION.md | file:VALIDATION.md (1.19.2 release section); release run 46705646855 @ fb5b49c success; 8/8 checks; live Doctor exit=0 |
 
 | D1 | Native route: Craft Anything built-in inventory as the fast first look in `re-triage --run`, REA first deep step; REA MCP (native families) registered in Claude Code via the kit shim; precedence documented | complete | - | cmd:python tests/test_triage.py | cmd:python tests/test_triage.py exit=0 (new routing test failed first); full gate 12 Py + 7 PS + SelfTest exit=0; verifier FAIL round 1 (stray line in docs/reverse-engineering.md) fixed |
+| D2 | `rea-mcp` launcher (native families by default) registered in every agent client; external-REA path writes it too | complete | D1 | cmd:powershell -NoProfile -ExecutionPolicy Bypass -File tests/test_installer.ps1 | cmd:powershell -NoProfile -ExecutionPolicy Bypass -File tests/test_installer.ps1 exit=0 (rea-mcp and external-REA cases failed first); full gate exit=0; verifier FAIL round 1 (STATE path split, external REA missing rea-mcp) fixed |
 
 ## Decisions / findings
 

@@ -855,6 +855,10 @@ public static class AtomicJsonLockFixture {
     try {
         $external=Get-ExternalRea ([pscustomobject]@{id='rea';package_version='6.8.0'})
         Assert-True ($external.owned -eq $false -and $external.source -eq 'existing-path') 'Global REA was not kept unowned'
+        # Doctor checks every catalog shim, so a reused REA needs rea-mcp as well as rea.
+        Assert-True ($external.shims.ContainsKey('rea-mcp') -and (Test-Path -LiteralPath (Join-Path $KitRoot $external.shims['rea-mcp']))) 'Reused global REA did not get the rea-mcp shim'
+        Assert-True ((Get-Content -LiteralPath (Join-Path $KitRoot $external.shims['rea-mcp']) -Raw).Contains(' mcp %*')) 'rea-mcp for a reused REA does not start the MCP server'
+        Assert-True (-not (Get-Content -LiteralPath (Join-Path $KitRoot $external.shims['rea']) -Raw).Contains('REA_MCP_TOOL_FAMILIES')) 'the plain rea shim gained MCP settings'
         Assert-True ((Get-Content -LiteralPath (Join-Path $extBin 'rea.cmd') -Raw).Contains('6.8.0')) 'Global REA was modified'
         $env:PATH=$extBin
         Write-Utf8 -Path (Join-Path $extBin 'rea.cmd') -Text "@echo off`r`necho 6.9.0`r`n"
@@ -894,7 +898,24 @@ public static class AtomicJsonLockFixture {
         Assert-True ((Get-Content -LiteralPath $jdkShim -Raw).Contains('set "JAVA_HOME=C:\kit-selected-jdk-25"')) 'REA shim ignored the kit-selected Ghidra JDK'
         Remove-Item -LiteralPath $jdkShim -Force -ErrorAction SilentlyContinue
     } finally { $script:JavaHome = $oldJavaHomeVar }
+    # rea-mcp is the one command every agent registers: same JDK and Ghidra as rea,
+    # the native tool families unless the caller chose others, and `mcp` appended.
+    $mcpProbe = Join-Path $TmpDir 'rea-mcp-probe.cmd'
+    Write-Utf8 -Path $mcpProbe -Text "@echo off`r`necho %REA_MCP_TOOL_FAMILIES%^|%GHIDRA_INSTALL_DIR%^|%*`r`n"
+    $oldFamilies = $env:REA_MCP_TOOL_FAMILIES; $oldGhidra = $env:GHIDRA_INSTALL_DIR
+    try {
+        $env:REA_MCP_TOOL_FAMILIES = $null; $env:GHIDRA_INSTALL_DIR = $null
+        $mcpShim = Write-Shim -Name 'rea-mcp' -Target $mcpProbe
+        $parts = ((& cmd /d /c "`"$mcpShim`" --extra" | Out-String).Trim()) -split '\|'
+        Assert-True ($parts[0] -eq 'direct,native,session') "rea-mcp did not default the native tool families: $($parts[0])"
+        Assert-True ($parts[1] -eq ((Join-Path $BinDir '..\tools\ghidra') -replace '\\\\','\')) 'rea-mcp did not default to the kit Ghidra'
+        Assert-True ($parts[2] -eq 'mcp --extra') "rea-mcp did not start the MCP server: $($parts[2])"
+        $env:REA_MCP_TOOL_FAMILIES = 'native,session'
+        Assert-True ((((& cmd /d /c "`"$mcpShim`"" | Out-String).Trim()) -split '\|')[0] -eq 'native,session') 'rea-mcp replaced the caller tool families'
+        Remove-Item -LiteralPath $mcpShim -Force -ErrorAction SilentlyContinue
+    } finally { $env:REA_MCP_TOOL_FAMILIES = $oldFamilies; $env:GHIDRA_INSTALL_DIR = $oldGhidra }
     $reaCatalog = @((Get-Content -LiteralPath (Join-Path $sourceRoot 'catalog\tools.json') -Raw | ConvertFrom-Json).tools)
+    Assert-True (@(@($reaCatalog | Where-Object { $_.id -eq 'rea' })[0].shims | Where-Object { $_.name -eq 'rea-mcp' }).Count -eq 1) 'catalog rea entry does not install the rea-mcp shim'
     $ghidraJdk = [int](@($reaCatalog | Where-Object { $_.id -eq 'ghidra' })[0].needs_jdk)
     Assert-True ([int](@($reaCatalog | Where-Object { $_.id -eq 'rea' })[0].needs_jdk) -eq $ghidraJdk) 'REA catalog entry does not require the JDK the kit Ghidra needs'
     $oldGh=$env:GH_TOKEN; $oldGithub=$env:GITHUB_TOKEN
