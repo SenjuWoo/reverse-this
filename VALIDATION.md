@@ -41,6 +41,7 @@ Single runs on a busy machine, copies of `notepad.exe` (360 KB) and `curl.exe` (
 - MCP `tools/list`: REA all families 274 tools / 412,684 B; `direct,native,session` 111 / 138,590 B; `native,session` 69 / 98,567 B. Craft default 39 / 40,382 B.
 - Concurrency: REA `function` and Craft `native-function-pseudocode` on the same target at the same time, both exit 0 (160 s and 10 s). No clash at runtime; the clash was routing: Craft Anything registered in 8 clients with its skill, REA in none.
 - `re-triage --run curl.exe` with the new route: pe-recon 0.12 s, diec 11.4 s, rz-bin 1.6 s, craft-anything-cli 0.21 s (1,772 functions); first next step `rea list-procedures`.
+- Release: v1.20.0 from 2f20cf8 after all 8 checks on that SHA passed; asset 202,986 bytes, sha256 `0205da959178525439a95076d6330b5d5c19f50a1d8515a1ced5e9c2048577c5` matches SHA256SUMS on re-download; attestation verified; alerts 0/0/0. Live kit: `-Only triage,pe-recon,aob-gen,ghidra-mcp-up` ok=4, `re-triage --run notepad.exe` ran pe-recon, diec, rz-bin, craft-anything-cli with no failures and suggested `rea list-procedures` first; Doctor 96 OK.
 - Craft Anything without `--project` wrote no file under `CraftAnythingData` or `sandbox/work` (checked with a timestamp marker).
 
 ## 1.19.2 audit (2026-12-01)
