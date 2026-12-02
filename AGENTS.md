@@ -53,6 +53,16 @@ Put the game's decomp and extracts in `sandbox/work`. Do not commit that directo
 
 For a target you have not looked at yet, run `sandbox/bin/re-triage.cmd <file-or-folder>` first. It reads the bytes (or, for a folder, the engine markers), and returns JSON: the format and the evidence for it, which analyzers in this kit read that format and whether each is installed, and the exact commands to run next. Add `--run` to execute the quick read-only static analyzers and keep their output under `sandbox/work/<name>-<hash>/triage`. It never executes the target. `--timeout` (default 120 s per analyzer) ends the whole process tree a shim started. A tool listed as not installed is a fact to report or fix with `Install-Modkit.ps1 -Only <id>`, not a reason to stop. The table below is the manual route when you already know the format.
 
+## REA first, Craft Anything for speed and rebuilds
+
+For a native binary (PE, ELF, Mach-O, IL2CPP `GameAssembly`) the default is a fast first look, then REA:
+
+1. `re-triage --run` includes Craft Anything's built-in engine (`craft-anything-cli --deep native-functions-list`): every function with size, blocks and thunks in about a second, read-only, no project written.
+2. REA is the default for depth: `rea list-procedures` / `rea function <path> <address>` on the CLI, or its MCP session in an agent (open the binary once, then decompile, callers, xrefs and call paths). It finds more function bodies, returns typed dossiers and, once its session is warm, decompiles a function in about 0.2 s.
+3. Craft Anything stays the tool for clean-room study and an agent rebuild of a site, app or game (`docs/clean-room.md`), and for a quick inventory when Ghidra is not wanted.
+
+Measured on 2026-12-01 against copies of `notepad.exe` and `curl.exe` (`VALIDATION.md`). Both tools decompile through the same kit Ghidra 12.2, so the pseudo-C is effectively identical; they run side by side without conflict. Re-measure when either upstream changes its engine.
+
 ## Which tool
 
 | Job | Command or folder |

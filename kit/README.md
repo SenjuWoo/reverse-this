@@ -6,7 +6,7 @@ the selected script into `sandbox/tools/<id>/` and writes a versionless shim in
 
 | Tool | Shim | Runtime | What it does |
 |---|---|---|---|
-| `triage.py` | `re-triage.cmd` | shared Python, stdlib only | Identify a file or game folder from its bytes; list the installed analyzers that read it and the commands to run; `--run` keeps quick static results |
+| `triage.py` | `re-triage.cmd` | shared Python, stdlib only | Identify a file or game folder from its bytes; list the installed analyzers that read it and the commands to run; `--run` keeps quick static results, including the Craft Anything function inventory as the fast first look; REA is the first deep next step |
 | `pe_recon.py` | `pe-recon.cmd` | shared Python, stdlib only | JSON PE fingerprint: bitness, graphics APIs, anti-cheat markers, RTTI strings, proxy DLL candidates |
 | `aob_gen.py` | `aob-gen.cmd` | `capstone` venv | Wildcard AOB signature from an RVA or byte pattern; masks relocatable bytes only |
 | `ghidra_mcp_up.py` | `ghidra-mcp-up.cmd` | shared Python, stdlib only | Probes the Ghidra plugin (8080) and MCP bridge (8081); `--launch` waits only when `GHIDRA_MCP_CMD` or an optional start.cmd exists. MCP is optional; unattended Ghidra uses `analyzeHeadless`. |

@@ -41,7 +41,12 @@ ANALYZERS = {
     "floss": ("decoded and stack strings (minutes on a large binary)", ["-j", "{target}"], False),
     "yara": ("match your own rules", ["<rules.yar>", "{target}"], False),
     "analyzeHeadless": ("Ghidra decompile without a GUI", ["<project-dir>", "<project-name>", "-import", "{target}"], False),
-    "rea": ("agent-driven native analysis over Ghidra", ["analyze", "{target}"], False),
+    # Fast first look, then depth: Craft Anything's built-in engine lists every function in
+    # about a second and writes nothing without --project; REA over the kit Ghidra is the
+    # default for depth (more function bodies, typed dossiers, ~0.2 s decompiles once its
+    # MCP session is warm). Measured 2026-12-01; see VALIDATION.md.
+    "craft-anything-cli": ("fast first look: every function with size, blocks and thunks in about a second (built-in engine, read-only)", ["--deep", "native-functions-list", "{target}", "--limit", "5000"], True),
+    "rea": ("default deep analysis: REA over the kit Ghidra (function bodies, typed decompile, callers, call paths); agents use its MCP session", ["list-procedures", "{target}", "--provider", "ghidra"], False),
     "ilspycmd": (".NET decompile to C#", ["-p", "-o", "<out-dir>", "{target}"], False),
     "dnspy": (".NET debug and edit (GUI)", ["{target}"], False),
     "il2cppdumper": ("IL2CPP: recover type and method names from GameAssembly + global-metadata.dat", ["<GameAssembly.dll>", "<global-metadata.dat>", "<out-dir>"], False),
@@ -78,13 +83,13 @@ ANALYZERS = {
 
 # format id -> (family, title, analyzers in the order to reach for them)
 FORMATS = {
-    "pe-native": ("executable", "Windows PE, native code", ["pe-recon", "diec", "rz-bin", "capa", "floss", "analyzeHeadless", "rea", "x64dbg", "yara"]),
+    "pe-native": ("executable", "Windows PE, native code", ["pe-recon", "diec", "rz-bin", "craft-anything-cli", "rea", "capa", "floss", "analyzeHeadless", "x64dbg", "yara"]),
     "pe-dotnet": ("executable", "Windows PE, .NET assembly", ["diec", "ilspycmd", "dnspy", "pe-recon", "rz-bin"]),
     "pe-go": ("executable", "Windows PE, Go", ["gore-sym", "pe-recon", "diec", "rz-bin", "analyzeHeadless"]),
     "pe-pyinstaller": ("executable", "Windows PE, PyInstaller bundle", ["pyinstxtractor-ng", "diec", "pe-recon"]),
     "pe-upx": ("executable", "Windows PE, UPX packed", ["upx", "diec", "pe-recon", "rz-bin"]),
-    "elf": ("executable", "ELF", ["diec", "rz-bin", "capa", "floss", "analyzeHeadless", "rea"]),
-    "macho": ("executable", "Mach-O", ["diec", "rz-bin", "analyzeHeadless", "rea"]),
+    "elf": ("executable", "ELF", ["diec", "rz-bin", "craft-anything-cli", "rea", "capa", "floss", "analyzeHeadless"]),
+    "macho": ("executable", "Mach-O", ["diec", "rz-bin", "craft-anything-cli", "rea", "analyzeHeadless"]),
     "wasm": ("executable", "WebAssembly module", ["wasm-tools", "rz-bin"]),
     "java-class": ("bytecode", "Java class file", ["vineflower", "jadx"]),
     "dex": ("bytecode", "Android DEX", ["jadx"]),
@@ -116,7 +121,7 @@ FORMATS = {
 }
 
 ENGINES = {
-    "unity-il2cpp": ("Unity, IL2CPP", ["il2cppdumper", "assetripper", "analyzeHeadless", "rea"]),
+    "unity-il2cpp": ("Unity, IL2CPP", ["il2cppdumper", "assetripper", "rea", "analyzeHeadless"]),
     "unity-mono": ("Unity, Mono", ["ilspycmd", "dnspy", "assetripper"]),
     "unreal": ("Unreal Engine", ["fmodel", "repak", "retoc", "uassetgui"]),
     "godot": ("Godot", ["gdre"]),

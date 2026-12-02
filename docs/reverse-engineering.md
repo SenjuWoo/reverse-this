@@ -53,10 +53,24 @@ Windows native Ghidra support is experimental with specific Ghidra/JDK/format
 requirements; discover the existing kit and check REA's provider doctor before
 using that route. REA 7.0.0 passed `rea doctor --provider ghidra`, a read-only `notepad.exe` analysis (`list-procedures`, 853 procedures) and `rea mcp doctor` (274 tools, 6 prompts) with the kit default Ghidra 12.2 on JDK 25 (2026-12-01; 6.9.0 had passed the same checks on 12.1.4 and 12.2). On Windows REA refuses to launch Ghidra when its install path or the Ghidra path contains cmd metacharacters (`!`, `(`, `)`, `&`, `%`); install the kit under a plain path.
 
+REA is the kit's default for native depth; `re-triage --run` gives the fast first look first
+(see `AGENTS.md`, "REA first, Craft Anything for speed and rebuilds").
+
 CLI-first avoids attaching a large MCP inventory to ordinary chats. A needed MCP
 must be scoped and filtered using the current host's supported features. Measure
 the installed version's actual schemas; old inventory sizes are not current
-tool counts or billing measurements.
+tool counts or billing measurements. REA 7.0.0 measured 2026-12-01: every family
+advertises 274 tools (413 KB of `tools/list`); `REA_MCP_TOOL_FAMILIES=direct,native,session`
+advertises 111 (139 KB), `native,session` 69 (99 KB). Craft Anything's default list is 39
+tools (40 KB). Register REA through the kit shim so it keeps the kit JDK, never the
+packaged `npx rea-agents mcp` line:
+
+```powershell
+claude mcp add --scope user -e REA_MCP_TOOL_FAMILIES=direct,native,session rea -- "<kit>\sandbox\bin\rea.cmd" mcp
+```
+
+A warm session on `curl.exe`: `open_binary` 2.5 s, first analysis ~45 s, then
+`procedure_pseudo_code` ~0.2 s per function (738- and 796-line functions).
 
 The official [REA 7.0.0 npm record](https://registry.npmjs.org/rea-agents/7.0.0)
 was verified against the catalog integrity; the matching upstream tag is
