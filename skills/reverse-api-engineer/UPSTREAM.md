@@ -18,7 +18,5 @@ diffed directly. Kit-specific differences:
   `~/.reverse-api/config.json` with the user's agreement, or add `--headless`
   for public data.
 
-Agents reach this skill through the Starter Bundle's `reverse-engineering`
-skill and `docs/web-api.md`; Reverse THIS! does not install it into provider
-skill folders. To refresh: change the pin, fetch the same folder at the new
+Agents reach this skill through the Starter Bundle's `binary-analysis` skill and `docs/web-api.md`; Reverse THIS! does not install it into provider skill folders. To refresh: change the pin, fetch the same folder at the new
 tag, diff, rerun `tests/test_web_api.py` and the dry runs in `docs/web-api.md`.

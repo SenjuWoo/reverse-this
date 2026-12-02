@@ -10,7 +10,7 @@ first; use Craft Anything when the question is "how does this thing behave, and 
 
 Default route for native analysis (measured 2026-12-01, `VALIDATION.md`): `re-triage --run` already
 runs Craft Anything's built-in function inventory as the fast first look (about a second, read-only).
-Depth goes to REA (`docs/reverse-engineering.md`): on copies of `notepad.exe` and `curl.exe` it found
+Depth goes to REA (`docs/binary-analysis.md`): on copies of `notepad.exe` and `curl.exe` it found
 474 / 1,781 function bodies against Craft Anything's 423 / 1,744, and its warm MCP session decompiled a
 function in about 0.2 s where `native-function-pseudocode` took 10-99 s per call (both use the kit
 Ghidra 12.2, so the pseudo-C itself matches).

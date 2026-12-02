@@ -1,4 +1,4 @@
-# Binary Analysis Workbench agent contract
+# Reverse THIS! agent contract
 
 You are in a binary analysis and inspection workbench. Check the installed manifest; catalog entries alone do not prove tools are installed. Do not search the disk.
 

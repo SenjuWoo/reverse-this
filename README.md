@@ -1,6 +1,6 @@
 <div align="center">
 
-![Binary Analysis Workbench: the steel-blue terminal mark beside the tagline 'A one-click Windows binary analysis and inspection workbench for you and your AI agents', over the chips Ghidra · Frida, Unity · Unreal, re-triage and hash-checked](assets/presentation/hero.png)
+![Reverse THIS!: the steel-blue terminal mark beside the tagline 'A one-click Windows binary analysis and inspection workbench for you and your AI agents', over the chips Ghidra · Frida, Unity · Unreal, re-triage and hash-checked](assets/presentation/hero.png)
 
 [![CI](https://github.com/SenjuWoo/reverse-this/actions/workflows/ci.yml/badge.svg)](https://github.com/SenjuWoo/reverse-this/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/SenjuWoo/reverse-this?label=release&color=33566E&labelColor=0d1117)](https://github.com/SenjuWoo/reverse-this/releases/latest)
@@ -12,9 +12,9 @@
 
 </div>
 
-Binary Analysis Workbench installs the useful parts of a binary analysis bench in one place: Ghidra, x64dbg, Frida, decompilers, Unity/Unreal extractors, archive tools, game-specific converters and stable command shims in `sandbox/bin`. Your agent reads the catalog, picks the right tool and follows a documented route instead of guessing.
+Reverse THIS! installs the useful parts of a binary analysis bench in one place: Ghidra, x64dbg, Frida, decompilers, Unity/Unreal extractors, archive tools, game-specific converters and stable command shims in `sandbox/bin`. Your agent reads the catalog, picks the right tool and follows a documented route instead of guessing.
 
-It is the **binary analysis add-on** for the [Ultimate AI Starter Bundle](https://github.com/SenjuWoo/Ultimate-AI-Starter-Bundle). The Bundle is the recommended foundation for shared runtimes, providers and skills; Binary Analysis Workbench also installs and runs alone when you already have your own harness.
+It is the **binary analysis add-on** for the [Ultimate AI Starter Bundle](https://github.com/SenjuWoo/Ultimate-AI-Starter-Bundle). The Bundle is the recommended foundation for shared runtimes, providers and skills; Reverse THIS! also installs and runs alone when you already have your own harness.
 
 ## What you get
 
@@ -88,17 +88,17 @@ The full catalog is [catalog/tools.json](catalog/tools.json), with scope and lim
 
 ## A kit, not a silo
 
-Binary Analysis Workbench is deliberately narrow: extraction, inspection, instrumentation and conversion. It does not install game-authoring suites, AI providers, Unity MCPs, image-generation stacks or DCC applications.
+Reverse THIS! is deliberately narrow: extraction, inspection, instrumentation and conversion. It does not install game-authoring suites, AI providers, Unity MCPs, image-generation stacks or DCC applications.
 
 | Owner | Owns |
 |---|---|
 | [Ultimate AI Starter Bundle](https://github.com/SenjuWoo/Ultimate-AI-Starter-Bundle) | Shared runtimes, AI provider wiring, general skills, work hygiene |
-| **Binary Analysis Workbench** | REA, analysis/conversion tools, `sandbox/bin`, target workspace, encyclopedia |
+| **Reverse THIS!** | REA, analysis/conversion tools, `sandbox/bin`, target workspace, encyclopedia |
 | [Skyrim Forge](https://github.com/SenjuWoo/SkyrimForge) and other forges | Game-specific authoring, loaders, records, packaging and deployment |
 
-All three install independently. The bundle’s optional `reverse` pack calls this installer and reuses its `kit.json`; no Binary Analysis Workbench release requires a bundle release. Forge projects may reference this kit’s `7z` and DirectXTex shims instead of installing duplicates.
+All three install independently. The bundle’s optional `reverse` pack calls this installer and reuses its `kit.json`; no Reverse THIS! release requires a bundle release. Forge projects may reference this kit’s `7z` and DirectXTex shims instead of installing duplicates.
 
-Binary Analysis Workbench installs **no Skyrim tools** and no game-authoring stack; Skyrim Forge remains the owner. For general mod-loop field notes, see [universal-modder](https://github.com/rehan-remade/universal-modder).
+Reverse THIS! installs **no Skyrim tools** and no game-authoring stack; Skyrim Forge remains the owner. For general mod-loop field notes, see [universal-modder](https://github.com/rehan-remade/universal-modder).
 
 ## Self-maintaining by default
 

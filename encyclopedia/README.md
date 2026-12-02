@@ -1,4 +1,4 @@
-# AI Game Modding & Reverse Engineering Encyclopedia
+# AI Game Modding & Reverse THIS! Encyclopedia
 
 This directory is the local knowledge base for the Reverse THIS! workbench; read it from disk. `context7.json` makes it indexable by Context7 once the repository is submitted there (not yet indexed as of 2026-11-03). It is written for an agent that has to make a decision and run a command, not for a reader who wants an overview.
 
