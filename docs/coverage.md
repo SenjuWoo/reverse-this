@@ -1,6 +1,6 @@
 # Coverage and remaining routes
 
-Reverse THIS! supplies local analysis tools. [Universal Modder](https://github.com/rehan-remade/universal-modder) supplies the game workflow and field notes. [Ultimate AI Starter Bundle](https://github.com/SenjuWoo/Ultimate-AI-Starter-Bundle) supplies provider setup, skills and scoped MCPs, and already includes `um` and the shared Universal Modder skill. Reuse those instead of registering duplicate plugins or fal servers. This installer does not edit provider configuration or trust.
+Binary Analysis Workbench supplies local analysis tools. [Universal Modder](https://github.com/rehan-remade/universal-modder) supplies the game workflow and field notes. [Ultimate AI Starter Bundle](https://github.com/SenjuWoo/Ultimate-AI-Starter-Bundle) supplies provider setup, skills and scoped MCPs, and already includes `um` and the shared Universal Modder skill. Reuse those instead of registering duplicate plugins or fal servers. This installer does not edit provider configuration or trust.
 
 The catalog is an install plan; `sandbox/installed.json` records what a run installed. A successful install proves neither target compatibility nor a working modification. Verify the chosen command and then one small target change.
 
@@ -8,7 +8,7 @@ The catalog is an install plan; `sandbox/installed.json` records what a run inst
 
 | Target or job | Included tools | Limit to verify |
 |---|---|---|
-| Native PE, ELF and other supported executable formats | Ghidra, Detect It Easy, ImHex, PE-bear, capa | Decompiled C is an approximation; symbols, types and build details may be absent. Confirm capability-rule matches. |
+| Native PE, ELF and other supported executable formats | Ghidra, Detect It Easy, ImHex, PE-bear, capa | Analyzed C is an approximation; symbols, types and build details may be absent. Confirm capability-rule matches. |
 | Windows debugging and instrumentation | x64dbg, Frida, MinHook, SafetyHook | Architecture and target version matter; hooks require target-specific evidence. |
 | .NET and Unity Mono | ILSpy, ilspycmd, dnSpyEx, BepInEx 5 | Current [ilspycmd](https://www.nuget.org/packages/ilspycmd) targets .NET 10; the installer provisions its SDK when absent, including on UABS setups with only older .NET versions. Obfuscation, runtime changes and missing dependencies can prevent a rebuild. |
 | Unity IL2CPP and assets | Il2CppDumper, AssetRipper, UABEA, MelonLoader, UnityExplorer variants | Metadata does not recover native method bodies. Choose plugins for the actual loader/runtime. |
@@ -51,7 +51,7 @@ The catalog is an install plan; `sandbox/installed.json` records what a run inst
 | App or game study, evidence journal and rebuild | `craft-anything` (catalog, optional) | Apache-2.0/MIT portable GUI and CLI with a stdio MCP server. Studies a website, app or game and has an enabled agent CLI rebuild it in a new project folder; clean room by default, deep mode reads the target's files. The build is portable, so its settings and engine store live in `sandbox\tools\craft-anything\CraftAnythingData` and are replaced by a version bump; projects stay outside the kit. No agent registration at install time. Read `docs/clean-room.md`. |
 | Website HTTP API reconstruction | `reverse-api-engineer` (catalog-pinned) | Optional MIT tool in a private venv. Discovers a site's private HTTP API and generates a client; use only when no official API/SDK exists. A browser/provider and model authentication are task-time requirements, not installation side effects. Prefer a reusable HAR; `chrome-mcp` runs have no reusable HAR. Read `docs/web-api.md` for commands, output privacy and limits. |
 
-The game-specific SDKs, fighting-game tools and art editors remain in the catalog. They do not extend generic app decompilation. Bethesda and Skyrim tooling is owned by [Skyrim Forge](https://github.com/SenjuWoo/SkyrimForge); this kit does not duplicate xEdit, LOOT or the Creation Kit.
+The game-specific SDKs, fighting-game tools and art editors remain in the catalog. They do not extend generic app binary analysis. Bethesda and Skyrim tooling is owned by [Skyrim Forge](https://github.com/SenjuWoo/SkyrimForge); this kit does not duplicate xEdit, LOOT or the Creation Kit.
 
 ## Added tool sources and runtimes
 
@@ -115,7 +115,7 @@ These are primary upstream entry points checked on 2026-10-11. Resolve current v
 | Unreal asset extraction beyond the installed tools | [CUE4Parse](https://github.com/FabianFG/CUE4Parse) | Source library used by the Ultron workspace; not a portable installer. Keep the target's mappings file and build it per project. |
 | Xbox 360 XEX/PPC static recompilation | [ReXGlue SDK](https://github.com/rexglue/rexglue-sdk) | BSD-3-Clause-style; a per-game SDK, not a push-button converter. The v0.10.0 Windows ZIP is 44.7 MB, but its official `rexruntime.dll` is a known Defender heuristic false positive (28/71 engines, upstream issue #485, 2026-10-07), so this kit does not auto-install it. Rebuild from the v0.10.0 tag or use the reported-clean nightly after checking hashes; it needs VS 2022 C++/Clang 20, CMake 3.25+ and Ninja, and unresolved functions and kernel imports need manual work. Own game files only. |
 | Rizin GUI | [Cutter](https://github.com/rizinorg/cutter) | GPL-3.0; the `Cutter-v*-Windows-x86_64.zip` GUI over the installed `rizin` CLI. Optional when Ghidra already covers GUI analysis. |
-| Second native decompiler | [RetDec](https://github.com/avast/retdec) | MIT; last release v5.0 (2023) ships a Windows 7z. Ghidra and Rizin are the maintained defaults; use RetDec only for a target where its output helps. |
+|| Second native analyzer | [RetDec](https://github.com/avast/retdec) | MIT; last release v5.0 (2023) ships a Windows 7z. Ghidra and Rizin are the maintained defaults; use RetDec only for a target where its output helps. |
 | JVM bytecode editing | [Recaf](https://github.com/Col-E/Recaf/releases/tag/4.0.0-alpha) | MIT; 4.x is explicitly a preview despite GitHub marking its tag as a normal release. Windows artifact `recaf-4x-alpha-win-86-x64.jar`, Java 22+. Do not relabel it stable. |
 | File, registry and process activity | [Microsoft Process Monitor](https://learn.microsoft.com/en-us/sysinternals/downloads/procmon) | Separate Sysinternals license and first-run acceptance; monitoring can require elevation and a driver. Current 4.11 requires Windows 11; it is not part of this kit's Windows 10 baseline. |
 | Windows dumps and system debugging | [WinDbg](https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/) | Microsoft-managed installation and symbol setup; not a portable payload here. Preserve private dumps and symbol caches outside source. |
