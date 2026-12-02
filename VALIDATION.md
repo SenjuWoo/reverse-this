@@ -28,7 +28,7 @@ Run before every release; CI runs the same on both Windows PowerShell 5.1 and Po
 ## 1.21.0 rea-mcp in every agent (2026-12-01)
 
 - `sandbox/bin/rea-mcp.cmd` through a stdio probe: `initialize` 0.7 s, `tools/list` 111 tools / 138,590 B (native families defaulted).
-- Registered with `rea mcp add` in Codex, Gemini CLI, GitHub Copilot CLI, Antigravity, Grok Build and Kimi Code (from this session) and VS Code and Hermes (from the Terminal panel; the desktop app's MSIX package made `mcp add` refuse `AppData` writes, and no redirected copy exists under the package's LocalCache). Each config read back: `rea` -> `<kit>\sandboxinea-mcp.cmd`, no args; `craft-anything` still present. Claude Code: `claude mcp get rea` Connected.
+- Registered with `rea mcp add` in Codex, Gemini CLI, GitHub Copilot CLI, Antigravity, Grok Build and Kimi Code (from this session) and VS Code and Hermes (from the Terminal panel; the desktop app's MSIX package made `mcp add` refuse `AppData` writes, and no redirected copy exists under the package's LocalCache). Each config read back: `rea` -> `<kit>\sandbox\bin\rea-mcp.cmd`, no args; `craft-anything` still present. Claude Code: `claude mcp get rea` Connected.
 - First attempt from Windows PowerShell 5.1 split the launcher path at its spaces (inner quotes dropped); re-registered through Python and verified.
 - Release: v1.21.0 from 22b5502 after all 8 checks passed; asset 203,886 bytes, sha256 `4ff77e3287198c5688577ad806e9fd5d1dae1756acb6fcc78d9ee980a1c8b81b` matches SHA256SUMS; attestation verified; alerts 0/0/0. Live kit `-Only rea,...` ok=5, receipt lists both shims, Doctor 96 OK (`OK rea 7.0.0 (verified 2 file(s))`).
 
