@@ -62,12 +62,30 @@ the installed version's actual schemas; old inventory sizes are not current
 tool counts or billing measurements. REA 7.0.0 measured 2026-12-01: every family
 advertises 274 tools (413 KB of `tools/list`); `REA_MCP_TOOL_FAMILIES=direct,native,session`
 advertises 111 (139 KB), `native,session` 69 (99 KB). Craft Anything's default list is 39
-tools (40 KB). Register REA through the kit shim so it keeps the kit JDK, never the
-packaged `npx rea-agents mcp` line:
+tools (40 KB). Register REA through the kit's `rea-mcp` launcher (1.21.0+), never the
+packaged `npx rea-agents mcp` line: it runs `rea mcp` with the kit JDK and Ghidra and
+defaults `REA_MCP_TOOL_FAMILIES` to `direct,native,session` unless the client sets its
+own. One command fits every client, so REA's own writer can register it:
 
-```powershell
-claude mcp add --scope user -e REA_MCP_TOOL_FAMILIES=direct,native,session rea -- "<kit>\sandbox\bin\rea.cmd" mcp
+```python
+import subprocess
+bin_dir = r"<kit>\sandbox\bin"
+clients = ["codex", "gemini", "github-copilot", "antigravity", "grok", "kimi", "vscode", "hermes"]
+subprocess.run([bin_dir + r"\rea.cmd", "mcp", "add", *sum([["--agent", c] for c in clients], []),
+                "--command", '"%s"' % (bin_dir + r"\rea-mcp.cmd")], check=True)
 ```
+
+Claude Code: `claude mcp add-json --scope user rea` with
+`{"type":"stdio","command":"<kit>\\sandbox\\bin\\rea-mcp.cmd","args":[]}`.
+
+Pass the quoted launcher path through Python (or PowerShell 7): Windows PowerShell 5.1
+drops the inner quotes and REA then splits the path at its spaces. Clients whose
+settings live under `AppData` (VS Code, Hermes) must be registered from a terminal the
+Claude desktop app did not start: that app runs as an MSIX package, which redirects
+writes under `AppData` into its private storage, and `rea mcp add` refuses rather than
+write there. `rea doctor` reports these registrations as `config_drift` /
+`command_identity: foreign` because the launcher is the kit wrapper rather than REA's
+own script; that is expected.
 
 A warm session on `curl.exe`: `open_binary` 2.5 s, first analysis ~45 s, then
 `procedure_pseudo_code` ~0.2 s per function (738- and 796-line functions).

@@ -1110,6 +1110,11 @@
           "name": "rea",
           "exe_glob": "rea.cmd",
           "prefer_path": "node_modules/.bin"
+        },
+        {
+          "name": "rea-mcp",
+          "exe_glob": "rea.cmd",
+          "prefer_path": "node_modules/.bin"
         }
       ]
     },

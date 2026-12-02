@@ -1,3 +1,17 @@
+## 1.21.0 (2026-12-01)
+
+- New `sandbox/bin/rea-mcp.cmd`, installed with `rea`: the one command an
+  agent registers for REA's MCP server. It runs `rea mcp` with the kit JDK and
+  Ghidra and defaults `REA_MCP_TOOL_FAMILIES` to `direct,native,session`
+  (111 tools, ~139 KB of `tools/list` instead of 274 / ~413 KB); a client
+  that sets its own families keeps them. Regression cases in
+  `tests/test_installer.ps1` failed before the change.
+- `docs/reverse-engineering.md` shows how to register it in every client with
+  REA's own `mcp add`, and the two traps found doing so: Windows PowerShell 5.1
+  drops the quotes around a launcher path with spaces, and a process started by
+  the Claude desktop app (an MSIX package) cannot write `AppData` client
+  settings, so VS Code and Hermes are registered from a separate terminal.
+
 ## 1.20.0 (2026-12-01)
 
 - One route for native analysis: a fast first look, then REA for depth.
