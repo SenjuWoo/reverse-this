@@ -1,7 +1,7 @@
 {
   "$schema": "https://context7.com/schema/context7.json",
-  "projectTitle": "AI Game Modding & Reverse Engineering Encyclopedia",
-  "description": "Deterministic engine fingerprints, passthrough shader math, IPC seqlocks, wildcard AOB signatures, and Ghidra/Frida reverse engineering workflows for AI coding agents.",
+  "projectTitle": "AI Game Modding & Reverse THIS! Encyclopedia",
+  "description": "Deterministic engine fingerprints, passthrough shader math, IPC seqlocks, wildcard AOB signatures, and Ghidra/Frida binary analysis workflows for AI coding agents.",
   "folders": ["encyclopedia"],
   "excludeFolders": ["sandbox", "bin", ".git", "tests", "node_modules", "**/temp"],
   "excludeFiles": ["CHANGELOG.md", "LICENSE"],

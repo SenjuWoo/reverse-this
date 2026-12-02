@@ -1,6 +1,6 @@
-# Reverse-engineering routes, on demand
+# Binary analysis routes, on demand
 
-Pick the operation, not every tool with an RE label. All supported providers use
+Pick the operation, not every tool with an analysis label. All supported providers use
 these same CLIs; no RE MCP is registered globally by this recipe.
 
 ## Agent runs the tools
@@ -21,7 +21,7 @@ The user installs once and then asks. Do not hand the user a command list or ask
 
 ## Reuse Reverse THIS!
 
-Resolve `%LOCALAPPDATA%\ReverseThis\kit.json`, parse its `kit_root`, and verify
+Resolve `%LOCALAPPDATA%\\ReverseThis\\kit.json`, parse its `kit_root`, and verify
 that root, `sandbox/installed.json` and the selected `sandbox/bin` shim exist.
 An explicit verified conversation path is a fallback. Do not search entire
 drives or reinstall another Ghidra/Java/.NET/tool suite. Run the selected shim's
