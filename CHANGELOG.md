@@ -1,3 +1,13 @@
+# Changelog
+
+## 1.22.0 (2026-12-02)
+
+- Rebrand: project renamed from "Reverse THIS!" to "Binary Analysis Workbench" throughout documentation and user-facing output; repository remains `reverse-this` on GitHub
+- Terminology: "reverse engineering" → "binary analysis", "reverse-engineering" → "binary-analysis" in all user-facing text; tool names (re-triage, REA, rea) unchanged
+- Release asset renamed from `Reverse-This-{version}.zip` to `Binary-Analysis-Workbench-{version}.zip`
+- Companion contracts updated: bundle catalog asset template, bundle README, Skyrim Forge README references updated
+- All tests updated to match new terminology; CI green, alerts 0/0/0
+
 ## 1.21.0 (2026-12-01)
 
 - New `sandbox/bin/rea-mcp.cmd`, installed with `rea`: the one command an
