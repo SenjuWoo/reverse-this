@@ -25,6 +25,13 @@ Run before every release; CI runs the same on both Windows PowerShell 5.1 and Po
 
 `build_release.py` pins `core.autocrlf=false` and `core.eol=lf`, so a Windows build has the same file contents (and `RELEASE.json`) as the CI build. Zip bytes can still differ across hosts because Python builds ship different deflate libraries; compare extracted contents or `RELEASE.json`, not the zip hash. CI compares two builds on the same runner byte for byte.
 
+## 1.21.0 rea-mcp in every agent (2026-12-01)
+
+- `sandbox/bin/rea-mcp.cmd` through a stdio probe: `initialize` 0.7 s, `tools/list` 111 tools / 138,590 B (native families defaulted).
+- Registered with `rea mcp add` in Codex, Gemini CLI, GitHub Copilot CLI, Antigravity, Grok Build and Kimi Code (from this session) and VS Code and Hermes (from the Terminal panel; the desktop app's MSIX package made `mcp add` refuse `AppData` writes, and no redirected copy exists under the package's LocalCache). Each config read back: `rea` -> `<kit>\sandboxinea-mcp.cmd`, no args; `craft-anything` still present. Claude Code: `claude mcp get rea` Connected.
+- First attempt from Windows PowerShell 5.1 split the launcher path at its spaces (inner quotes dropped); re-registered through Python and verified.
+- Release: v1.21.0 from 22b5502 after all 8 checks passed; asset 203,886 bytes, sha256 `4ff77e3287198c5688577ad806e9fd5d1dae1756acb6fcc78d9ee980a1c8b81b` matches SHA256SUMS; attestation verified; alerts 0/0/0. Live kit `-Only rea,...` ok=5, receipt lists both shims, Doctor 96 OK (`OK rea 7.0.0 (verified 2 file(s))`).
+
 ## 1.20.0 REA vs Craft Anything (2026-12-01)
 
 Single runs on a busy machine, copies of `notepad.exe` (360 KB) and `curl.exe` (830 KB), kit shims, REA 7.0.0 and Craft Anything 0.6.1 (deep mode), both on the kit Ghidra 12.2 / JDK 25. Read the timings as orders of magnitude.
