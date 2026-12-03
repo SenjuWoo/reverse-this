@@ -2,7 +2,7 @@
 
 ## 1.23.0 (2026-12-03)
 
-Doctor finds dead runtimes and is fast, one command verifies the source, and the kit stops piling up rollback copies.
+Doctor finds dead runtimes, one command verifies the source, and the kit stops piling up rollback copies.
 
 - `-Doctor` checks that the runtime each shim is bound to still exists. A shim records the
   JDK, .NET, Node or Python found at install time; after a runtime update renamed that
@@ -17,12 +17,12 @@ Doctor finds dead runtimes and is fast, one command verifies the source, and the
   Measured on a full kit (96 tools, 82,000 files) with a warm file cache: 10.1 s before,
   5.0 s after, identical output. A cold run on a hard disk is bound by the disk either way.
 - One rollback per tool. The installer kept every replaced payload forever (33 copies,
-  1.8 GB on the maintainer's kit). Each run now keeps the newest rollback copy of a tool
-  for 14 days and the newest pre-update manifest, logs what it pruned, keeps every copy of
-  a tool that failed in that run, and refuses a copy that contains a link. `maintain.cmd`
-  reports with the same rule; source rollbacks written by the updater count as one group
+  1.8 GB on one long-lived kit). Each run now keeps the newest rollback copy of every tool
+  and the newest pre-update manifest, logs what it pruned, keeps every copy of a tool that
+  failed in that run, and refuses a copy that contains a link. `maintain.cmd` reports with
+  the same rule (it kept two); source rollbacks written by the updater count as one group
   (each version used to be its own group and was never pruned). A rollback is dated from
-  the moment it was set aside, not from the old install.
+  the moment it was set aside, so "newest" means the last one replaced.
 - `python scripts/verify.py` runs every check CI requires and ends with a `failures` list
   (check, file, one-line cause). `--quick` is the offline subset (about 5 s), `--live`
   adds the installed kit, `--json` prints one document, `--only` picks checks. CI and the

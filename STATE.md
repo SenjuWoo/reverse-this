@@ -9,7 +9,7 @@
 
 ## What 1.23.0 changed (details in CHANGELOG.md)
 
-Doctor checks bound runtimes, names cause group and fix, has `-Json`, and reads each tool tree once; one rollback per tool for 14 days, pruned by the installer; `scripts/verify.py`; host-independent release zip; `AGENTS.md` routes to `docs/tools.md`.
+Doctor checks bound runtimes, names cause group and fix, has `-Json`, and reads each tool tree once; the newest rollback of each tool is kept and older ones are pruned by the installer; `scripts/verify.py`; host-independent release zip; `AGENTS.md` routes to `docs/tools.md`.
 
 ## Live kit on this machine
 
