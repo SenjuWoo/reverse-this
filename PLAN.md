@@ -6,20 +6,20 @@ The previous audit (1.19.2-1.21.0) is complete; its original per-task evidence i
 
 | ID | Task | Status | Depends on | Verify | Evidence |
 |---|---|---|---|---|---|
-| F1 | Guards: doc refs resolve, no `\|\|` table rows, no doubled-backslash pointer path, internal plan docs never enter the product | pending | - | cmd:python tests/test_catalog.py && python tests/test_delivery.py | - |
-| B1 | Remove `docs/superpowers/` and `docs/TERMINOLOGY_MAP.md` from the repo (local ignored copy kept); builder excludes `docs/superpowers/`; `.gitignore` it | pending | F1 | cmd:python tests/test_delivery.py | - |
-| B2 | `AGENTS.md:118` dangling `docs/reverse-engineering.md` -> `docs/binary-analysis.md` | pending | F1 | cmd:python tests/test_catalog.py | - |
-| B3 | Broken table rows `docs/coverage.md:118`, `encyclopedia/CLAIMS.md:23` | pending | F1 | cmd:python tests/test_catalog.py && python tests/test_encyclopedia.py | - |
-| B4 | `skills/reverse-api-engineer/UPSTREAM.md:21` names a nonexistent bundle skill `binary-analysis`; the bundle skill is `reverse-engineering` | pending | F1 | cmd:python tests/test_web_api.py && python tests/test_catalog.py | - |
+| F1 | Guards: doc refs resolve, no `\|\|` table rows, no doubled-backslash pointer path, internal plan docs never enter the product | complete | - | cmd:python tests/test_catalog.py && python tests/test_delivery.py | cmd:python tests/test_catalog.py && python tests/test_delivery.py @ 00cfad8 exit=0 (both failed first) |
+| B1 | Remove `docs/superpowers/` and `docs/TERMINOLOGY_MAP.md` from the repo (local ignored copy kept); builder excludes `docs/superpowers/`; `.gitignore` it | complete | F1 | cmd:python tests/test_delivery.py | cmd:python tests/test_delivery.py @ 00cfad8 exit=0 (fixture failed first); verifier: built zip has no superpowers/TERMINOLOGY entries |
+| B2 | `AGENTS.md:118` dangling `docs/reverse-engineering.md` -> `docs/binary-analysis.md` | complete | F1 | cmd:python tests/test_catalog.py | cmd:python tests/test_catalog.py @ 00cfad8 exit=0 (failed first) |
+| B3 | Broken table rows `docs/coverage.md:118`, `encyclopedia/CLAIMS.md:23` | complete | F1 | cmd:python tests/test_catalog.py && python tests/test_encyclopedia.py | cmd:python tests/test_catalog.py && python tests/test_encyclopedia.py @ 00cfad8 exit=0 (failed first) |
+| B4 | `skills/reverse-api-engineer/UPSTREAM.md:21` names a nonexistent bundle skill `binary-analysis`; the bundle skill is `reverse-engineering` | complete | F1 | cmd:python tests/test_web_api.py && python tests/test_catalog.py | cmd:python tests/test_web_api.py && python tests/test_catalog.py @ 00cfad8 exit=0 (failed first) |
 | B6 | PLAN.md evidence falsified by 1.22.0; pointer to original evidence | complete | - | file:PLAN.md | file:PLAN.md (this header) |
-| B7 | CHANGELOG 1.22.0 claims "All tests updated" (no test changed); correct it, add 1.22.1 | pending | all | cmd:python tests/test_catalog.py | - |
+| B7 | CHANGELOG 1.22.0 claims "All tests updated" (no test changed); correct it, add 1.22.1 | complete | all | cmd:python tests/test_catalog.py | cmd:python tests/test_catalog.py @ 00cfad8 exit=0 |
 | B8 | STATE.md stale (1.21.0, stray `SHA:` line), CURRENT.txt 1.21.0, no VALIDATION 1.22.x record | pending | release | file:VALIDATION.md | - |
-| B9 | Catalog `job` text for ilspy, ilspycmd, jadx, vineflower, crowbar, undertalemodtool, ghidra: accurate neutral wording (source recovery) consistent with AGENTS/triage | pending | - | cmd:python tests/test_catalog.py | - |
-| B10 | `docs/binary-analysis.md:24` doubled backslashes; `:36` "resolve from PATH" contradicts the shim contract | pending | F1 | cmd:python tests/test_catalog.py | - |
-| B11 | README hero alt text describes a tagline the image does not show | pending | - | file:README.md | - |
-| B12 | re-triage Switch: `HEAD` checked at offset 0 (XCI has it at 0x100), NSP (`PFS0`) never detected | pending | - | cmd:python tests/test_triage.py | - |
-| F2 | Field report: docs instruct user-scope REA/Craft Anything MCP; recommend on-demand (bundle toolbox or project `.mcp.json`); live `~/.claude.json` untouched | pending | - | cmd:python tests/test_catalog.py | - |
-| F3 | `Update-ReverseThis.ps1:93,102` metadata/download calls have no timeout/stall limit (pwsh 7 can hang); use the installer's curl stall flags | pending | - | cmd:powershell -NoProfile -ExecutionPolicy Bypass -File tests/test_standalone.ps1 | - |
+| B9 | Catalog `job` text for ilspy, ilspycmd, jadx, vineflower, crowbar, undertalemodtool, ghidra: accurate neutral wording (source recovery) consistent with AGENTS/triage | complete | - | cmd:python tests/test_catalog.py | cmd:python tests/test_catalog.py @ 00cfad8 exit=0; verifier diff check |
+| B10 | `docs/binary-analysis.md:24` doubled backslashes; `:36` "resolve from PATH" contradicts the shim contract | complete | F1 | cmd:python tests/test_catalog.py | cmd:python tests/test_catalog.py @ 00cfad8 exit=0 (failed first) |
+| B11 | README hero alt text describes a tagline the image does not show | complete | - | file:README.md | file:README.md @ 00cfad8 |
+| B12 | re-triage Switch: `HEAD` checked at offset 0 (XCI has it at 0x100), NSP (`PFS0`) never detected | complete | - | cmd:python tests/test_triage.py | cmd:python tests/test_triage.py @ 00cfad8 exit=0 (failed first) |
+| F2 | Field report: docs instruct user-scope REA/Craft Anything MCP; recommend on-demand (bundle toolbox or project `.mcp.json`); live `~/.claude.json` untouched | complete | - | cmd:python tests/test_catalog.py | cmd:python tests/test_catalog.py @ 00cfad8 exit=0 |
+| F3 | `Update-ReverseThis.ps1:93,102` metadata/download calls have no timeout/stall limit (pwsh 7 can hang); use the installer's curl stall flags | complete | - | cmd:powershell -NoProfile -ExecutionPolicy Bypass -File tests/test_standalone.ps1 | cmd:powershell -NoProfile -ExecutionPolicy Bypass -File tests/test_standalone.ps1 @ 00cfad8 exit=0; test_delivery UpdaterNetworkTests failed first |
 | R1 | VERSION 1.22.1, full gate, push, exact-SHA checks, release, asset verify, local install + Doctor | pending | all | file:VALIDATION.md | - |
 
 ## Decisions / findings
