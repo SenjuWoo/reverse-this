@@ -1,5 +1,0 @@
-version: 1.21.0
-installed: sandbox/installed.json
-bin: sandbox/bin
-pointer: %LOCALAPPDATA%\ReverseThis\kit.json
-log: sandbox/log/modkit.log
