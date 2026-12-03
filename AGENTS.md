@@ -65,7 +65,7 @@ Measured on 2026-12-01 against copies of `notepad.exe` and `curl.exe` (`VALIDATI
 
 ## Which tool
 
-`docs/tools.md` is the full job-to-command table (about 85 rows), with runtime requirements and the retired ids the installer no longer downloads. Read it when you know the format; run `re-triage` when you do not. The routes used most:
+`docs/tools.md` is the full job-to-command table (about 80 rows), with runtime requirements and the retired ids the installer no longer downloads. Read it when you know the format; run `re-triage` when you do not. The routes used most:
 
 | Job | Command |
 |---|---|

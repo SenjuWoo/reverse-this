@@ -4,7 +4,7 @@ One command runs every check and ends with a `failures` list (check, file, one-l
 
 | Gate | Command |
 |---|---|
-| Everything CI requires (13 Python suites, `-SelfTest`, `-Plan`, 7 PowerShell suites) | `python scripts/verify.py` |
+| Everything CI requires (14 Python suites, `-SelfTest`, `-Plan`, 7 PowerShell suites) | `python scripts/verify.py` |
 | Fast offline subset while iterating (about 5 s) | `python scripts/verify.py --quick` |
 | Full gate plus the installed kit (Doctor, tool smoke) | `python scripts/verify.py --live` |
 | Named checks, or the table itself | `python scripts/verify.py --only triage,catalog`, `--list` |

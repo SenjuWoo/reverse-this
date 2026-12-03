@@ -1216,7 +1216,7 @@ function Install-LocalScriptTool {
         Copy-Item -LiteralPath $source -Destination $stage
         Move-FlattenedStage -Stage $stage -Dest $dest
     } finally {
-        # Move-FlattenedStage empties the stage; the folder itself used to stay in sandbox	mp after every run.
+        # Move-FlattenedStage empties the stage; the folder itself used to stay in sandbox\tmp after every run.
         if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue }
     }
     $shims = Install-Shims -Tool $Tool -Dest $dest
@@ -1964,7 +1964,8 @@ function Get-VenvBaseGap {
 # lines other functions print are kept as notes.
 function Write-DoctorLine {
     param([string]$Text)
-    if ($Json) { return }
+    # Warnings that are not failures (a legacy shim, the changed file's name) stay visible as notes.
+    if ($Json) { if ($Text -match '^(UNVERIFIED|CHANGED) ') { [void]$script:JsonNotes.Add($Text) }; return }
     Write-Host $Text
 }
 # With -Json a failure before the per-tool checks (bad owner pointer, unknown id) is still one
@@ -1976,7 +1977,9 @@ trap {
         elseif ($cause -match '-Json applies') { 'Install-Modkit.ps1 -Doctor -Json' }
         elseif ($cause -match 'owner|pointer|Linked') { 'maintain.cmd -Apply repairs the owner records after a move; a linked path has to be replaced by a real folder' }
         else { 'run the same command without -Json for the full error' }
-    $report = [ordered]@{ schema = 1; ok = $false; notes = @($script:JsonNotes | Where-Object { $_ })
+    $report = [ordered]@{ schema = 1; kit_version = $kitVersion; kit_root = $KitRoot; ok = $false
+        counts = [ordered]@{ ok = 0; unverified = 0; failed = 0; not_installed = 0 }; tools = @(); not_installed = @()
+        notes = @($script:JsonNotes | Where-Object { $_ })
         failures = @([ordered]@{ check = 'kit'; group = 'kit'; file = $KitRoot; cause = $cause; fix = $fix }) }
     [Console]::Out.WriteLine(($report | ConvertTo-Json -Depth 5))
     exit 1
@@ -2083,7 +2086,7 @@ if ($Doctor) {
                 $gone = Get-ShimRuntimeGap $where
                 if ($gone) { throw "shim $($shim.name) is bound to a runtime that is gone: $gone" }
             }
-            if ($tool.method -eq 'pip-venv' -and $stage -ne 'external') {
+            if ($tool.method -eq 'pip-venv' -and -not ($row.source -eq 'existing-path' -and $row.owned -eq $false)) {
                 $where = Join-Path (Get-ToolDirectory $tool.id) 'pyvenv.cfg'
                 $gone = Get-VenvBaseGap $where
                 if ($gone) { $stage = 'venv'; throw "its virtual environment was built on a Python that is gone: $gone" }
