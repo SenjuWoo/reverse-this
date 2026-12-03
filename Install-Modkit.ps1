@@ -14,6 +14,7 @@ param(
     [switch]$Plan,
     [switch]$SelfTest,
     [switch]$Doctor,
+    [switch]$Json,
     [switch]$DebugLog,
     [switch]$Force,
     [switch]$NoUpdate,
@@ -703,6 +704,39 @@ function Get-PublishedHash {
     return $null
 }
 
+# One pass over a tool tree: its files (for executable lookups) and the first link, if any.
+# .NET reads attributes from the directory listing; three Get-ChildItem walks per tool made
+# Doctor take minutes on a full kit. Links are reported, never entered. Doctor is read-only,
+# so it caches each tree ($script:ToolTreeCache); install runs always read the disk again.
+function Get-ToolTree {
+    param([string]$Root)
+    $key = [IO.Path]::GetFullPath($Root).TrimEnd('\')
+    if ($script:ToolTreeCache -and $script:ToolTreeCache.ContainsKey($key)) { return $script:ToolTreeCache[$key] }
+    $files = New-Object 'System.Collections.Generic.List[System.IO.FileInfo]'
+    $link = $null
+    try {
+        $pending = New-Object 'System.Collections.Generic.Stack[System.IO.DirectoryInfo]'
+        $pending.Push((New-Object System.IO.DirectoryInfo $key))
+        while ($pending.Count) {
+            foreach ($entry in $pending.Pop().EnumerateFileSystemInfos()) {
+                if ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) { if (-not $link) { $link = $entry.FullName }; continue }
+                if ($entry -is [IO.DirectoryInfo]) { $pending.Push($entry) } else { $files.Add($entry) }
+            }
+        }
+    } catch {
+        # A path this API cannot read (too long, access denied): fall back to the slower provider walk.
+        $files.Clear()
+        $link = $null
+        foreach ($entry in @(Get-ChildItem -LiteralPath $key -Recurse -Force -ErrorAction SilentlyContinue)) {
+            if ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) { if (-not $link) { $link = $entry.FullName } }
+            elseif (-not $entry.PSIsContainer) { $files.Add($entry) }
+        }
+    }
+    $tree = [pscustomobject]@{ Files = $files; Link = $link }
+    if ($script:ToolTreeCache) { $script:ToolTreeCache[$key] = $tree }
+    return $tree
+}
+
 function Assert-OwnedToolPath {
     param([string]$Path)
     $root = [IO.Path]::GetFullPath($ToolsDir).TrimEnd('\') + '\'
@@ -711,8 +745,7 @@ function Assert-OwnedToolPath {
     if (-not $registered -and (-not $full.StartsWith($root, [StringComparison]::OrdinalIgnoreCase) -or
         (Split-Path -Parent $full) -ne $root.TrimEnd('\'))) { throw "not an owned tool directory: $Path" }
     if (Test-Path -LiteralPath $Path) {
-        $links = @(Get-Item -LiteralPath $Path -Force) + @(Get-ChildItem -LiteralPath $Path -Recurse -Force)
-        if ($links | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint }) {
+        if (((Get-Item -LiteralPath $Path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) -or (Get-ToolTree $Path).Link) {
             throw "refusing linked tool directory: $Path"
         }
     }
@@ -750,7 +783,7 @@ function Get-StaleVenvLauncher {
 function Assert-ToolPayload {
     param($Tool, [string]$Dest)
     if (-not (Test-Path -LiteralPath $Dest -PathType Container)) { throw "missing tool directory: $Dest" }
-    $payload = @(Get-ChildItem -LiteralPath $Dest -Recurse -File -Force | Where-Object { $_.Name -notlike '.kit-*' } | Select-Object -First 1)
+    $payload = @((Get-ToolTree $Dest).Files | Where-Object { $_.Name -notlike '.kit-*' } | Select-Object -First 1)
     if (-not $payload.Count) { throw "$($Tool.id) has no payload files" }
     if ($Tool.method -eq 'pip-venv') {
         if (-not (Test-Path -LiteralPath (Join-Path $Dest 'Scripts\python.exe'))) { throw "$($Tool.id) missing Python interpreter" }
@@ -800,6 +833,8 @@ function Move-FlattenedStage {
         if (Test-Path -LiteralPath $Dest) {
             New-Item -ItemType Directory -Force -Path (Split-Path -Parent $backup) | Out-Null
             Move-Item -LiteralPath $Dest -Destination $backup
+            # A rename keeps the folder's old times; retention counts from the moment it became a rollback.
+            (Get-Item -LiteralPath $backup -Force).LastWriteTime = Get-Date
             $script:PromotedBackup = $backup
         }
         try { Move-Item -LiteralPath $fresh -Destination $Dest } catch {
@@ -898,7 +933,9 @@ function Install-Jdk {
 
 function Find-ToolFile {
     param([string]$Root, [string]$Glob, [string]$Prefer)
-    $hits = @(Get-ChildItem -LiteralPath $Root -Recurse -File -Filter $Glob -ErrorAction SilentlyContinue)
+    if (-not $Glob -or -not (Test-Path -LiteralPath $Root -PathType Container)) { return $null }
+    $pattern = New-Object System.Management.Automation.WildcardPattern ($Glob, [System.Management.Automation.WildcardOptions]::IgnoreCase)
+    $hits = @((Get-ToolTree $Root).Files | Where-Object { $pattern.IsMatch($_.Name) -and -not ($_.Attributes -band [IO.FileAttributes]::Hidden) })
     if ($hits.Count -eq 0) { return $null }
     if ($Prefer) {
         $preferred = @($hits | Where-Object { $_.FullName -match $Prefer })
@@ -1174,8 +1211,13 @@ function Install-LocalScriptTool {
     }
     $stage = Join-Path $TmpDir ('local-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Force -Path $stage | Out-Null
-    Copy-Item -LiteralPath $source -Destination $stage
-    Move-FlattenedStage -Stage $stage -Dest $dest
+    try {
+        Copy-Item -LiteralPath $source -Destination $stage
+        Move-FlattenedStage -Stage $stage -Dest $dest
+    } finally {
+        # Move-FlattenedStage empties the stage; the folder itself used to stay in sandbox	mp after every run.
+        if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue }
+    }
     $shims = Install-Shims -Tool $Tool -Dest $dest
     Write-Marker -Dest $dest -Marker $marker
     return [pscustomobject]@{
@@ -1848,6 +1890,91 @@ function Merge-ExtraInstalled {
     $script:ExtraInstalled = @()
 }
 
+# Retention after a run: one rollback payload per tool and none older than -Days, one
+# pre-update manifest. A tool that failed in this run keeps every copy. Maintain.ps1 reports with
+# the same rule; nothing outside sandbox\backups and the manifest snapshots is ever a candidate.
+function Remove-OldRollback {
+    param([string[]]$FailedIds = @(), [int]$Days = 14)
+    $removed = 0
+    $bytes = [int64]0
+    $stale = @()
+    $backups = Join-Path $Sandbox 'backups'
+    if ((Test-Path -LiteralPath $backups -PathType Container) -and
+        -not ((Get-Item -LiteralPath $backups -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        $groups = Get-ChildItem -LiteralPath $backups -Directory -Force | Group-Object {
+            $name = if ($_.Name -match '^(.*?)-[0-9a-f]{8,}$') { $Matches[1] } else { $_.Name }
+            if ($name -match '^source-\d+\.\d+\.\d+$') { 'source' } else { $name }
+        }
+        foreach ($group in $groups) {
+            if ($FailedIds -contains $group.Name) { continue }
+            $ordered = @($group.Group | Sort-Object LastWriteTime -Descending)
+            $stale += @($ordered | Select-Object -Skip 1)
+            if ($ordered[0].LastWriteTime -lt (Get-Date).AddDays(-$Days)) { $stale += $ordered[0] }
+        }
+    }
+    $stale += @(Get-ChildItem -LiteralPath $Sandbox -File -Filter 'installed.json.pre-*.json' -ErrorAction SilentlyContinue |
+        Sort-Object LastWriteTime -Descending | Select-Object -Skip 1)
+    foreach ($item in $stale) {
+        try {
+            $size = $item.Length
+            if ($item.PSIsContainer) {
+                # Windows PowerShell 5.1 deletes through a junction nested in the tree: one link keeps the whole copy.
+                $children = @(Get-ChildItem -LiteralPath $item.FullName -Recurse -Force)
+                if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+                    ($children | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint })) { throw 'contains a link' }
+                $size = ($children | Where-Object { -not $_.PSIsContainer } | Measure-Object -Property Length -Sum).Sum
+            }
+            Remove-Item -LiteralPath $item.FullName -Recurse -Force
+            $removed++
+            $bytes += [int64]$size
+        } catch { Write-Log "WARN old rollback kept: $($item.FullName): $($_.Exception.Message)" }
+    }
+    if ($removed) { Write-Log ("pruned {0} old rollback item(s), {1:N1} MB (one rollback per tool, {2} days)" -f $removed, ($bytes / 1MB), $Days) }
+}
+
+# A shim binds the runtime found at install time. When that JDK, .NET, Node or Python is later
+# upgraded or removed its folder is gone and the tool cannot start although its files verify.
+# Returns the first bound runtime executable that no longer exists, or $null.
+function Get-ShimRuntimeGap {
+    param([string]$ShimPath)
+    foreach ($line in [IO.File]::ReadAllLines($ShimPath)) {
+        $probe = $null
+        if ($line -match '^set "JAVA_HOME=(.+)"$') { $probe = Join-Path $Matches[1].Replace('%%', '%') 'bin\java.exe' }
+        elseif ($line -match '^set "DOTNET_ROOT=([^%].*)"$') { $probe = Join-Path $Matches[1].Replace('%%', '%') 'dotnet.exe' }
+        elseif ($line -match '^set "PATH=([^%;][^;]*);%PATH%"$') { $probe = Join-Path $Matches[1].Replace('%%', '%') 'node.exe' }
+        elseif ($line -match '^"([A-Za-z]:\\[^"]+\.exe)" "') { $probe = $Matches[1].Replace('%%', '%') }
+        if ($probe -and -not (Test-Path -LiteralPath $probe -PathType Leaf)) { return $probe }
+    }
+    return $null
+}
+
+# A venv keeps running only while the base interpreter named in pyvenv.cfg exists.
+function Get-VenvBaseGap {
+    param([string]$ConfigPath)
+    if (-not (Test-Path -LiteralPath $ConfigPath -PathType Leaf)) { return $null }
+    foreach ($line in [IO.File]::ReadAllLines($ConfigPath)) {
+        if ($line -match '^\s*home\s*=\s*(.+?)\s*$') {
+            $base = Join-Path $Matches[1] 'python.exe'
+            if (-not (Test-Path -LiteralPath $base -PathType Leaf)) { return $base }
+        }
+    }
+    return $null
+}
+
+# Doctor text goes to the host; with -Json the only stdout is one JSON document and the
+# lines other functions print are kept as notes.
+function Write-DoctorLine {
+    param([string]$Text)
+    if ($Json) { return }
+    Write-Host $Text
+}
+if ($Json) {
+    if (-not $Doctor -and -not $Offline) { throw '-Json applies to -Doctor. Example: Install-Modkit.ps1 -Doctor -Json' }
+    $script:JsonNotes = New-Object System.Collections.ArrayList
+    # Set through the function: drive so this override exists only in a -Json run.
+    Set-Item -Path function:script:Write-Host -Value { [void]$script:JsonNotes.Add(($args | Where-Object { $_ -is [string] }) -join ' ') }
+}
+
 if ($SelfTest) { Invoke-SelfTest }
 if ($Plan) { Invoke-Plan }
 if ($Force -and $NoUpdate) { throw 'Force and NoUpdate are mutually exclusive.' }
@@ -1878,26 +2005,36 @@ if ($Only) {
 }
 Initialize-ExternalTools $catalog
 if ($Doctor) {
-    $missing = 0
+    $script:ToolTreeCache = @{}
     $unverified = 0
     $notInstalled = @()
+    $rows = New-Object System.Collections.ArrayList
+    $failures = New-Object System.Collections.ArrayList
     $state = New-State
+    $script:Self = 'powershell -NoProfile -ExecutionPolicy Bypass -File "' + (Join-Path $SourceRoot 'Install-Modkit.ps1') + '"'
     foreach ($tool in $selected) {
+        # The stage names the cause group of a failure: missing, dependency, external, payload, shim, toolchain.
+        $stage = 'missing'
+        $where = Get-ToolDirectory $tool.id
+        $row = $state.tools.($tool.id)
+        # A tool named with -Only must be installed; an unselected catalog tool is optional, not broken.
+        if (-not $row -and -not $Only) { $notInstalled += $tool.id; continue }
         try {
             $proof = ''
-            $row = $state.tools.($tool.id)
-            # A tool named with -Only must be installed; an unselected catalog tool is optional, not broken.
-            if (-not $row -and -not $Only) { $notInstalled += $tool.id; continue }
             if (-not $row) { throw 'not installed' }
+            $stage = 'dependency'
             foreach ($id in (ConvertTo-Array $tool.requires)) {
                 if (-not $state.tools.$id) { throw "missing dependency: $id" }
                 $dependency = $catalog.tools | Where-Object { $_.id -eq $id }
                 Assert-ToolPayload -Tool $dependency -Dest (Get-ToolDirectory $id)
             }
             if ($row.source -eq 'existing-path' -and $row.owned -eq $false) {
+                $stage = 'external'
+                $where = [string]$row.command
                 if (-not (Test-Path -LiteralPath $row.command -PathType Leaf)) { throw 'external command missing' }
                 if ($row.command_sha256 -and (Get-Sha256Hex $row.command) -ne $row.command_sha256) { throw 'external command hash changed' }
             } else {
+                $stage = 'payload'
                 $toolDir = Get-ToolDirectory $tool.id
                 Assert-OwnedToolPath $toolDir
                 Assert-ToolPayload -Tool $tool -Dest $toolDir
@@ -1908,31 +2045,74 @@ if ($Doctor) {
                 foreach ($file in $receipt) {
                     $path = Join-Path $toolDir $file.Name
                     if (-not (Test-Path -LiteralPath $path -PathType Leaf) -or (Get-Sha256Hex $path) -ne [string]$file.Value) {
-                        Write-Host "CHANGED $($tool.id): $($file.Name) differs from its install receipt; reinstall with -Only $($tool.id) -Force"
+                        $where = $path
+                        Write-DoctorLine "CHANGED $($tool.id): $($file.Name) differs from its install receipt; reinstall with -Only $($tool.id) -Force"
                         throw 'changed after install'
                     }
                 }
                 if (-not $proof) { $proof = "verified $($receipt.Count) file(s)" }
             }
+            $stage = 'shim'
             foreach ($shim in (ConvertTo-Array $tool.shims)) {
-                if (-not (Test-Path -LiteralPath (Join-Path $BinDir ($shim.name + '.cmd')))) { throw "missing shim $($shim.name)" }
+                $where = Join-Path $BinDir ($shim.name + '.cmd')
+                if (-not (Test-Path -LiteralPath $where)) { throw "missing shim $($shim.name)" }
             }
             $shimStatus = Get-ShimStatus -Tool $tool -Row $row
+            if ($shimStatus -match '^(missing|changed|linked):(.+)$') { $where = Join-Path $BinDir ($Matches[2] + '.cmd') }
             if ($shimStatus -like 'missing:*') { throw "missing shim $($shimStatus.Substring(8))" }
             if ($shimStatus -like 'changed:*') { throw "changed shim $($shimStatus.Substring(8)); regenerate it with -Only $($tool.id) (no -Force needed)" }
             if ($shimStatus -like 'linked:*') { throw "linked shim $($shimStatus.Substring(7)); refusing a reparse-point shim" }
-            if ($shimStatus -eq 'legacy') { Write-Host "UNVERIFIED shim $($tool.id): legacy state has no shim digest; regenerate with -Only $($tool.id)" }
+            if ($shimStatus -eq 'legacy') { Write-DoctorLine "UNVERIFIED shim $($tool.id): legacy state has no shim digest; regenerate with -Only $($tool.id)" }
+            # Files and receipts can all verify while the JDK, .NET, Node or Python a shim was bound to is gone.
+            $stage = 'toolchain'
+            foreach ($shim in (ConvertTo-Array $tool.shims)) {
+                $where = Join-Path $BinDir ($shim.name + '.cmd')
+                $gone = Get-ShimRuntimeGap $where
+                if ($gone) { throw "shim $($shim.name) is bound to a runtime that is gone: $gone" }
+            }
+            if ($tool.method -eq 'pip-venv' -and $stage -ne 'external') {
+                $where = Join-Path (Get-ToolDirectory $tool.id) 'pyvenv.cfg'
+                $gone = Get-VenvBaseGap $where
+                if ($gone) { $stage = 'venv'; throw "its virtual environment was built on a Python that is gone: $gone" }
+            }
             if ($proof -eq 'UNVERIFIED') {
-                Write-Host "UNVERIFIED $($tool.id) $($row.version): no file receipt; reinstall with -Only $($tool.id) -Force to record one"
+                Write-DoctorLine "UNVERIFIED $($tool.id) $($row.version): no file receipt; reinstall with -Only $($tool.id) -Force to record one"
                 $unverified++
-            } else { Write-Host ("OK $($tool.id) $($row.version)" + $(if ($proof) { " ($proof)" } else { '' })) }
-        } catch { Write-Host "FAIL $($tool.id): $($_.Exception.Message)"; $missing++ }
+                [void]$rows.Add([ordered]@{ id = $tool.id; status = 'unverified'; version = [string]$row.version })
+            } else {
+                Write-DoctorLine ("OK $($tool.id) $($row.version)" + $(if ($proof) { " ($proof)" } else { '' }))
+                [void]$rows.Add([ordered]@{ id = $tool.id; status = 'ok'; version = [string]$row.version })
+            }
+        } catch {
+            $fix = switch ($stage) {
+                'external' { "repair the external copy at $where, or drop its folder from -ToolDirectories / UABS_TOOL_ROOTS and run $script:Self -Only $($tool.id)" }
+                'payload' { "$script:Self -Only $($tool.id) -Force" }
+                'venv' { "$script:Self -Only $($tool.id) -Force" }
+                default { "$script:Self -Only $($tool.id)" }
+            }
+            $group = if ($stage -eq 'venv') { 'toolchain' } else { $stage }
+            Write-DoctorLine "FAIL $($tool.id): $($_.Exception.Message)"
+            Write-DoctorLine "  cause: $group  fix: $fix"
+            [void]$rows.Add([ordered]@{ id = $tool.id; status = 'failed'; version = [string]$row.version })
+            [void]$failures.Add([ordered]@{ check = $tool.id; group = $group; file = $where; cause = $_.Exception.Message; fix = $fix })
+        }
     }
-    Write-Host 'Doctor re-hashes the files each install receipt binds (shimmed executables and key files) and checks the rest for presence; run the relevant tool on a lab sample for runtime proof.'
-    if ($unverified) { Write-Host "$unverified tool(s) have no file receipt and were not digest-verified." }
-    if ($notInstalled.Count -eq $selected.Count) { Write-Host 'FAIL: no catalog tool is installed in this kit; run install.cmd'; $missing++ }
-    elseif ($notInstalled.Count) { Write-Host "NOT INSTALLED (optional) $($notInstalled.Count): $($notInstalled -join ', '). Add one with -Only <id>." }
-    if ($missing) { exit 1 }
+    Write-DoctorLine 'Doctor re-hashes the files each install receipt binds (shimmed executables and key files), checks the rest for presence and that each bound runtime still exists; run the relevant tool on a lab sample for runtime proof.'
+    if ($unverified) { Write-DoctorLine "$unverified tool(s) have no file receipt and were not digest-verified." }
+    if ($notInstalled.Count -eq $selected.Count) {
+        Write-DoctorLine 'FAIL: no catalog tool is installed in this kit; run install.cmd'
+        [void]$failures.Add([ordered]@{ check = 'kit'; group = 'missing'; file = $StatePath; cause = 'no catalog tool is installed in this kit'; fix = $script:Self })
+    }
+    elseif ($notInstalled.Count) { Write-DoctorLine "NOT INSTALLED (optional) $($notInstalled.Count): $($notInstalled -join ', '). Add one with -Only <id>." }
+    if ($Json) {
+        $report = [ordered]@{
+            schema = 1; kit_version = $kitVersion; kit_root = $KitRoot; ok = ($failures.Count -eq 0)
+            counts = [ordered]@{ ok = @($rows | Where-Object { $_.status -eq 'ok' }).Count; unverified = $unverified; failed = @($rows | Where-Object { $_.status -eq 'failed' }).Count; not_installed = $notInstalled.Count }
+            tools = @($rows); not_installed = @($notInstalled); notes = @($script:JsonNotes); failures = @($failures)
+        }
+        [Console]::Out.WriteLine(($report | ConvertTo-Json -Depth 5))
+    }
+    if ($failures.Count) { exit 1 }
     exit 0
 }
 
@@ -1944,6 +2124,11 @@ $lockPath = Join-Path $Sandbox '.install.lock'
 try { $lock = [IO.File]::Open($lockPath, 'OpenOrCreate', 'ReadWrite', 'None') }
 catch { throw 'Another installer is using this kit. Wait for it to finish.' }
 try {
+# The log explains the last failures, not the kit's whole life: past 2 MB the old part becomes modkit.log.1.
+if ((Test-Path -LiteralPath $LogPath -PathType Leaf) -and (Get-Item -LiteralPath $LogPath -Force).Length -gt 2MB -and
+    -not ((Get-Item -LiteralPath $LogPath -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+    Move-Item -LiteralPath $LogPath -Destination ($LogPath + '.1') -Force
+}
 Write-Log "reverse-this $kitVersion  root=$KitRoot"
 if (Test-Path -LiteralPath $StatePath) {
     $stateBackup = $StatePath + '.pre-' + $kitVersion + '.json'
@@ -1983,6 +2168,7 @@ foreach ($tool in $selected) {
         Save-State $state
     }
 }
+try { Remove-OldRollback -FailedIds $bad } catch { Write-Log "WARN rollback retention skipped: $($_.Exception.Message)" }
 Write-Log ("done ok={0} failed={1}" -f $ok.Count, $bad.Count)
 # Machine-readable result for callers (the bundle reports a partial run as degraded
 # instead of parsing this log). Failed tools keep any previously installed version.

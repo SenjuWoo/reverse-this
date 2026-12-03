@@ -45,11 +45,13 @@ def build(root: Path, output: Path, commit: str = 'HEAD') -> dict:
     files['RELEASE.json'] = (json.dumps(manifest,indent=2)+'\n').encode()
     output.parent.mkdir(parents=True,exist_ok=True)
     with output.open('xb') as stream:
-        with zipfile.ZipFile(stream,'w',zipfile.ZIP_DEFLATED,compresslevel=9) as archive:
+        # Stored, not deflated: deflate output depends on the zlib a Python build ships (zlib-ng on
+        # Windows 3.14, zlib on Linux 3.12), so only a stored archive has the same bytes on every host.
+        with zipfile.ZipFile(stream,'w',zipfile.ZIP_STORED) as archive:
             for name,data in sorted(files.items()):
                 info=zipfile.ZipInfo(f'Reverse-This-{version}/'+name,(2026,10,27,0,0,0))
                 info.create_system=3; info.external_attr=0o100644<<16
-                archive.writestr(info,data,compress_type=zipfile.ZIP_DEFLATED,compresslevel=9)
+                archive.writestr(info,data,compress_type=zipfile.ZIP_STORED)
     with zipfile.ZipFile(output) as archive:
         if archive.testzip():
             raise ValueError('Product archive CRC failure')

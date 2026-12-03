@@ -74,6 +74,15 @@ def doc_integrity_errors():
                 errors.append("{0} names missing file {1}".format(rel, match.group(1)))
         if "%LOCALAPPDATA%\\\\ReverseThis" in text:
             errors.append("{0} doubles the backslashes in the owner pointer path".format(rel))
+    # docs/tools.md is the job-to-command table AGENTS.md points at: every shim the catalog
+    # installs has a row, and AGENTS.md still routes to the table.
+    tool_map = (ROOT / "docs/tools.md").read_text(encoding="utf-8")
+    for tool in load("catalog/tools.json")["tools"]:
+        for shim in tool.get("shims", []):
+            if (shim["name"] + ".cmd") not in tool_map:
+                errors.append("docs/tools.md has no row for the {0} shim ({1})".format(shim["name"], tool["id"]))
+    if "`docs/tools.md`" not in (ROOT / "AGENTS.md").read_text(encoding="utf-8"):
+        errors.append("AGENTS.md no longer points at docs/tools.md")
     upstream = (ROOT / "skills/reverse-api-engineer/UPSTREAM.md").read_text(encoding="utf-8")
     # The Starter Bundle's routing skill for this kit is `reverse-engineering`.
     if "`reverse-engineering`" not in upstream:

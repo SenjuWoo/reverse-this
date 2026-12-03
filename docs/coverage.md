@@ -90,7 +90,7 @@ Selecting `capa`, `capa-rules` or `capa-source` for installation updates the ent
 
 `Install-Modkit.ps1 -Doctor` checks records and required files. It does not import every library or prove target compatibility. For LIEF, run `.\sandbox\tools\lief\Scripts\python.exe -c "import lief; print(lief.__version__)"` and then a small parse on a copied target. Java, Python, .NET and Node prerequisites on the host do not automatically become available in a Windows Sandbox guest.
 
-Installer diagnostics are in `sandbox/log/modkit.log`; `-DebugLog` enables detailed package/archive output. Updates retain previous payloads in `sandbox/backups` and save a pre-update manifest. Keep the rollback copy until the new tool works on your target.
+Installer diagnostics are in `sandbox/log/modkit.log`; `-DebugLog` enables detailed package/archive output. Updates keep the previous payload of each tool in `sandbox/backups` for 14 days and the newest pre-update manifest; copy it elsewhere if you need the old version longer. The log rolls over to `modkit.log.1` past 2 MB.
 
 ## Optional routes, not installed by this kit
 

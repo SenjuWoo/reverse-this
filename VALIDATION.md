@@ -1,29 +1,24 @@
 # Validation gates
 
-Run before every release; CI runs the same on both Windows PowerShell 5.1 and PowerShell 7.
+One command runs every check and ends with a `failures` list (check, file, one-line cause; the full output of a failed check is kept under the temp folder and printed in CI):
 
 | Gate | Command |
 |---|---|
-| Catalog, encyclopedia, delivery, kit helpers | `python tests/test_catalog.py`, `test_encyclopedia.py`, `test_delivery.py` (needs committed VERSION), `test_kit_tools.py` |
-| Ghidra health/MCP probes | `python tests/test_ghidra_mcp_up.py` |
-| AOB masking, PE bounds, overlap and section fixtures | `python tests/test_aob_gen.py` (Capstone test dependency) |
-| PE parser malformed/valid fixtures | `python tests/test_pe_recon.py` |
-| Target triage: formats, engines, routing, `--run` boundary | `python tests/test_triage.py` |
-| Companion parser fixtures (live checker is scheduled/manual) | `python tests/test_companions.py` |
-| Upstream currency report fixtures | `python tests/test_upstreams.py` |
-| Optional adapters: web API pin/skill, FModel MCP route | `python tests/test_web_api.py`, `python tests/test_unreal_mcp.py` |
-| Installer regressions (offline) | `tests/test_installer.ps1` |
-| Isolation, entrypoint, .NET, standalone | `tests/test_isolation.ps1`, `test_entrypoint.ps1`, `test_dotnet_prerequisite.ps1`, `test_standalone.ps1` |
-| Maintenance ownership, retention and scheduled previews | `tests/test_maintain.ps1`, `tests/test_register_maintenance.ps1` |
-| Windows release delivery | `python tests/test_delivery.py` with `PSHOST` set to `powershell.exe` or `pwsh` |
-| Runtime smoke (installed kit) | `tests/test_tool_smoke.ps1` |
+| Everything CI requires (13 Python suites, `-SelfTest`, `-Plan`, 7 PowerShell suites) | `python scripts/verify.py` |
+| Fast offline subset while iterating (about 5 s) | `python scripts/verify.py --quick` |
+| Full gate plus the installed kit (Doctor, tool smoke) | `python scripts/verify.py --live` |
+| Named checks, or the table itself | `python scripts/verify.py --only triage,catalog`, `--list` |
+| Machine-readable result | `python scripts/verify.py --json` |
+| Under PowerShell 7 | `python scripts/verify.py --pshost pwsh` (CI runs both hosts) |
 | Companion live contract | `python scripts/check_companions.py` (scheduled/manual) |
 | Critical upstream currency | `python scripts/check_upstreams.py` (read-only report) |
-| Live kit | `Install-Modkit.ps1` then `-Doctor` |
+| Live kit, machine-readable | `Install-Modkit.ps1 -Doctor -Json` |
+
+`scripts/verify.py` holds the only suite list; CI and the weekly maintenance workflow call it, and `tests/test_verify.py` fails when a `tests/test_*` file is missing from it. `test_delivery.py` needs a committed VERSION; the AOB fixtures need the pinned Capstone test dependency (`requirements-test.txt`).
 
 ## Comparing a local build with a release
 
-`build_release.py` pins `core.autocrlf=false` and `core.eol=lf`, so a Windows build has the same file contents (and `RELEASE.json`) as the CI build. Zip bytes can still differ across hosts because Python builds ship different deflate libraries; compare extracted contents or `RELEASE.json`, not the zip hash. CI compares two builds on the same runner byte for byte.
+`build_release.py` pins `core.autocrlf=false` and `core.eol=lf` and, since 1.23.0, stores entries uncompressed, so `python scripts/build_release.py <zip> --commit <tag>` produces the published bytes on any host and Python version: compare the SHA-256 with `SHA256SUMS.txt`. Releases up to 1.22.1 were deflated, and deflate output differs between the zlib builds Python ships (zlib-ng on Windows 3.14, zlib on Linux 3.12); for those compare extracted contents or `RELEASE.json`.
 
 ## 1.22.1 repair of the 1.22.0 wording pass (2026-12-03)
 

@@ -112,6 +112,28 @@ try {
     $doctor=Invoke-Doctor
     Assert-True ($doctor.Code -eq 0 -and $doctor.Text -match 'UNVERIFIED repak') "A missing receipt was not reported as unverified: $($doctor.Text)"
 
+    # Files can verify while the runtime a shim was bound to is gone (a JDK patch update renames
+    # its folder). Doctor names the cause group and the fix, in text and as one JSON document.
+    Write-DoctorState @{'repak.exe'=(Get-FileHash -LiteralPath $doctorExe -Algorithm SHA256).Hash.ToLowerInvariant()}
+    Write-TestFile (Join-Path $doctorBin 'repak.cmd') ("@echo off`r`nset `"JAVA_HOME=" + (Join-Path $testRoot 'gone-jdk') + "`"`r`n")
+    $doctor=Invoke-Doctor
+    Assert-True ($doctor.Code -eq 1 -and $doctor.Text -match 'FAIL repak: shim repak is bound to a runtime that is gone' -and
+        $doctor.Text -match 'cause: toolchain\s+fix: .+Install-Modkit\.ps1" -Only repak') "Doctor passed a shim whose runtime is gone: $($doctor.Text)"
+    function Invoke-DoctorJson {
+        $prior=$ErrorActionPreference
+        try { $ErrorActionPreference='Continue'; $output=@(& $shell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'Install-Modkit.ps1') -Doctor -Json -InstallRoot $doctorKit -Only repak 2>&1); $code=$LASTEXITCODE }
+        finally { $ErrorActionPreference=$prior }
+        return [pscustomobject]@{Code=$code;Report=(($output | Out-String) | ConvertFrom-Json)}
+    }
+    $doctor=Invoke-DoctorJson
+    Assert-True ($doctor.Code -eq 1 -and $doctor.Report.ok -eq $false -and $doctor.Report.counts.failed -eq 1 -and
+        $doctor.Report.failures[0].check -eq 'repak' -and $doctor.Report.failures[0].group -eq 'toolchain' -and
+        $doctor.Report.failures[0].file -like '*repak.cmd' -and $doctor.Report.failures[0].fix -like '*-Only repak') "Doctor -Json did not report the toolchain failure: $($doctor.Report | ConvertTo-Json -Depth 5)"
+    Write-TestFile (Join-Path $doctorBin 'repak.cmd') '@echo off'
+    $doctor=Invoke-DoctorJson
+    Assert-True ($doctor.Code -eq 0 -and $doctor.Report.ok -eq $true -and $doctor.Report.failures.Count -eq 0 -and
+        $doctor.Report.tools[0].id -eq 'repak' -and $doctor.Report.tools[0].status -eq 'ok') "Doctor -Json did not report a healthy tool: $($doctor.Report | ConvertTo-Json -Depth 5)"
+
     # A partial kit (installed with -Only) passes plain -Doctor; unselected tools are optional, an empty kit still fails.
     Write-DoctorState @{'repak.exe'=(Get-FileHash -LiteralPath $doctorExe -Algorithm SHA256).Hash.ToLowerInvariant()}
     $prior=$ErrorActionPreference
