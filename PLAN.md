@@ -13,14 +13,14 @@ The previous audit (1.19.2-1.21.0) is complete; its original per-task evidence i
 | B4 | `skills/reverse-api-engineer/UPSTREAM.md:21` names a nonexistent bundle skill `binary-analysis`; the bundle skill is `reverse-engineering` | complete | F1 | cmd:python tests/test_web_api.py && python tests/test_catalog.py | cmd:python tests/test_web_api.py && python tests/test_catalog.py @ 00cfad8 exit=0 (failed first) |
 | B6 | PLAN.md evidence falsified by 1.22.0; pointer to original evidence | complete | - | file:PLAN.md | file:PLAN.md (this header) |
 | B7 | CHANGELOG 1.22.0 claims "All tests updated" (no test changed); correct it, add 1.22.1 | complete | all | cmd:python tests/test_catalog.py | cmd:python tests/test_catalog.py @ 00cfad8 exit=0 |
-| B8 | STATE.md stale (1.21.0, stray `SHA:` line), CURRENT.txt 1.21.0, no VALIDATION 1.22.x record | pending | release | file:VALIDATION.md | - |
+| B8 | STATE.md stale (1.21.0, stray `SHA:` line), CURRENT.txt 1.21.0, no VALIDATION 1.22.x record | complete | release | file:VALIDATION.md | file:VALIDATION.md (1.22.1 section); release run 47045527992 @ 4530f89 success; live Doctor exit=0 |
 | B9 | Catalog `job` text for ilspy, ilspycmd, jadx, vineflower, crowbar, undertalemodtool, ghidra: accurate neutral wording (source recovery) consistent with AGENTS/triage | complete | - | cmd:python tests/test_catalog.py | cmd:python tests/test_catalog.py @ 00cfad8 exit=0; verifier diff check |
 | B10 | `docs/binary-analysis.md:24` doubled backslashes; `:36` "resolve from PATH" contradicts the shim contract | complete | F1 | cmd:python tests/test_catalog.py | cmd:python tests/test_catalog.py @ 00cfad8 exit=0 (failed first) |
 | B11 | README hero alt text describes a tagline the image does not show | complete | - | file:README.md | file:README.md @ 00cfad8 |
 | B12 | re-triage Switch: `HEAD` checked at offset 0 (XCI has it at 0x100), NSP (`PFS0`) never detected | complete | - | cmd:python tests/test_triage.py | cmd:python tests/test_triage.py @ 00cfad8 exit=0 (failed first) |
 | F2 | Field report: docs instruct user-scope REA/Craft Anything MCP; recommend on-demand (bundle toolbox or project `.mcp.json`); live `~/.claude.json` untouched | complete | - | cmd:python tests/test_catalog.py | cmd:python tests/test_catalog.py @ 00cfad8 exit=0 |
 | F3 | `Update-ReverseThis.ps1:93,102` metadata/download calls have no timeout/stall limit (pwsh 7 can hang); use the installer's curl stall flags | complete | - | cmd:powershell -NoProfile -ExecutionPolicy Bypass -File tests/test_standalone.ps1 | cmd:powershell -NoProfile -ExecutionPolicy Bypass -File tests/test_standalone.ps1 @ 00cfad8 exit=0; test_delivery UpdaterNetworkTests failed first |
-| R1 | VERSION 1.22.1, full gate, push, exact-SHA checks, release, asset verify, local install + Doctor | pending | all | file:VALIDATION.md | - |
+| R1 | VERSION 1.22.1, full gate, push, exact-SHA checks, release, asset verify, local install + Doctor | complete | all | file:VALIDATION.md | file:VALIDATION.md (1.22.1 section); release run 47045527992 @ 4530f89 success; live Doctor exit=0 |
 
 ## Decisions / findings
 

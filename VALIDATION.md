@@ -25,6 +25,15 @@ Run before every release; CI runs the same on both Windows PowerShell 5.1 and Po
 
 `build_release.py` pins `core.autocrlf=false` and `core.eol=lf`, so a Windows build has the same file contents (and `RELEASE.json`) as the CI build. Zip bytes can still differ across hosts because Python builds ship different deflate libraries; compare extracted contents or `RELEASE.json`, not the zip hash. CI compares two builds on the same runner byte for byte.
 
+## 1.22.1 repair of the 1.22.0 wording pass (2026-12-03)
+
+- Baseline @ c187af6: 13 Python suites, `-SelfTest`, 7 PowerShell suites, live `-Doctor` 96 OK; all green.
+- New guards failed first: `test_catalog.py` (dangling `docs/reverse-engineering.md`, two `||` rows, doubled pointer backslashes, wrong bundle skill name, tracked internal plans), `test_delivery.py` (internal plan packaged; unbounded updater download), `test_triage.py` (Switch NSP/XCI).
+- Full gate @ 00cfad8 under Windows PowerShell 5.1: 13 Python suites, `-SelfTest`, `-Plan`, 7 PowerShell suites and `test_tool_smoke.ps1` exit 0; ruff E9/F/B clean; independent verifier PASS (git-less guard crash fixed in 4530f89).
+- Release v1.22.1 from 4530f89: ci, CodeQL (3), installer (powershell, pwsh), catalog and Publish release succeeded; `Reverse-This-1.22.1.zip` 204,647 bytes, sha256 `b36e65fe83b9071284bf9f72c2bbd20b49bbd0f0ebf87e492621d0afd1511d9f`, re-downloaded `sha256sum -c` OK, `gh attestation verify` exit 0, 68 files with no `docs/superpowers` or `TERMINOLOGY_MAP`. Alerts 0/0/0.
+- Live kit: `Install-Modkit.ps1 -NoUpdate` ok=94 failed=0, `installed.json` kit_version 1.22.1, `-Doctor` 96 OK exit 0.
+- Not covered: PowerShell 7 locally (CI only); the updater's curl download path (static test only; `-Archive` end-to-end passes).
+
 ## 1.21.0 rea-mcp in every agent (2026-12-01)
 
 - `sandbox/bin/rea-mcp.cmd` through a stdio probe: `initialize` 0.7 s, `tools/list` 111 tools / 138,590 B (native families defaulted).
