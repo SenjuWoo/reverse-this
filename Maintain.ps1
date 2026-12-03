@@ -45,7 +45,6 @@ function Test-ReparsePoint {
 
 # `<tool-id>-<guid>` from the installer and `source-<version>-<guid>` from the updater:
 # every source rollback is one group, whatever version it came from.
-$RollbackDays = 14
 function Get-RollbackGroup {
     param([string]$Name)
     $group = if ($Name -match '^(.*?)-[0-9a-f]{8,}$') { $Matches[1] } else { $Name }
@@ -272,16 +271,15 @@ if (Test-Path -LiteralPath $sandbox -PathType Container) {
     }
     try {
         if ($Apply) { Repair-Owner }
-        # One rollback payload per tool, none older than $RollbackDays, and one state snapshot
-        # are the recovery floor (the installer applies the same rule after each run).
+        # The newest rollback payload of each tool and the newest state snapshot are the
+        # recovery floor (the installer applies the same rule after each run).
         $backups = Join-Path $sandbox 'backups'
         if (Test-Path -LiteralPath $backups) {
             $groups = Get-ChildItem -LiteralPath $backups -Directory -Force -ErrorAction SilentlyContinue |
                 Group-Object { Get-RollbackGroup $_.Name }
             foreach ($group in $groups) {
-                $ordered = @($group.Group | Sort-Object LastWriteTime -Descending)
-                $ordered | Select-Object -Skip 1 | ForEach-Object { Add-Stale $_.FullName 'old tool rollback' }
-                if ($ordered[0].LastWriteTime -lt (Get-Date).AddDays(-$RollbackDays)) { Add-Stale $ordered[0].FullName "tool rollback older than $RollbackDays days" }
+                $group.Group | Sort-Object LastWriteTime -Descending | Select-Object -Skip 1 |
+                    ForEach-Object { Add-Stale $_.FullName 'old tool rollback' }
             }
         }
         Get-ChildItem -LiteralPath $sandbox -File -Filter 'installed.json.pre-*.json' -ErrorAction SilentlyContinue |

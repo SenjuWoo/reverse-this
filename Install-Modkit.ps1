@@ -724,10 +724,11 @@ function Get-ToolTree {
             }
         }
     } catch {
-        # A path this API cannot read (too long, access denied): fall back to the slower provider walk.
+        # A path this API cannot read (too long for .NET Framework): the provider walk decides.
+        # A subtree nothing can read stays an error, as it was before this function existed.
         $files.Clear()
         $link = $null
-        foreach ($entry in @(Get-ChildItem -LiteralPath $key -Recurse -Force -ErrorAction SilentlyContinue)) {
+        foreach ($entry in @(Get-ChildItem -LiteralPath $key -Recurse -Force -ErrorAction Stop)) {
             if ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) { if (-not $link) { $link = $entry.FullName } }
             elseif (-not $entry.PSIsContainer) { $files.Add($entry) }
         }
@@ -833,7 +834,7 @@ function Move-FlattenedStage {
         if (Test-Path -LiteralPath $Dest) {
             New-Item -ItemType Directory -Force -Path (Split-Path -Parent $backup) | Out-Null
             Move-Item -LiteralPath $Dest -Destination $backup
-            # A rename keeps the folder's old times; retention counts from the moment it became a rollback.
+            # A rename keeps the folder's old times; the newest rollback is the one set aside last.
             (Get-Item -LiteralPath $backup -Force).LastWriteTime = Get-Date
             $script:PromotedBackup = $backup
         }
@@ -1890,11 +1891,11 @@ function Merge-ExtraInstalled {
     $script:ExtraInstalled = @()
 }
 
-# Retention after a run: one rollback payload per tool and none older than -Days, one
+# Retention after a run: the newest rollback payload of each tool and the newest
 # pre-update manifest. A tool that failed in this run keeps every copy. Maintain.ps1 reports with
 # the same rule; nothing outside sandbox\backups and the manifest snapshots is ever a candidate.
 function Remove-OldRollback {
-    param([string[]]$FailedIds = @(), [int]$Days = 14)
+    param([string[]]$FailedIds = @())
     $removed = 0
     $bytes = [int64]0
     $stale = @()
@@ -1907,9 +1908,7 @@ function Remove-OldRollback {
         }
         foreach ($group in $groups) {
             if ($FailedIds -contains $group.Name) { continue }
-            $ordered = @($group.Group | Sort-Object LastWriteTime -Descending)
-            $stale += @($ordered | Select-Object -Skip 1)
-            if ($ordered[0].LastWriteTime -lt (Get-Date).AddDays(-$Days)) { $stale += $ordered[0] }
+            $stale += @($group.Group | Sort-Object LastWriteTime -Descending | Select-Object -Skip 1)
         }
     }
     $stale += @(Get-ChildItem -LiteralPath $Sandbox -File -Filter 'installed.json.pre-*.json' -ErrorAction SilentlyContinue |
@@ -1929,7 +1928,7 @@ function Remove-OldRollback {
             $bytes += [int64]$size
         } catch { Write-Log "WARN old rollback kept: $($item.FullName): $($_.Exception.Message)" }
     }
-    if ($removed) { Write-Log ("pruned {0} old rollback item(s), {1:N1} MB (one rollback per tool, {2} days)" -f $removed, ($bytes / 1MB), $Days) }
+    if ($removed) { Write-Log ("pruned {0} old rollback item(s), {1:N1} MB (the newest rollback of each tool is kept)" -f $removed, ($bytes / 1MB)) }
 }
 
 # A shim binds the runtime found at install time. When that JDK, .NET, Node or Python is later
@@ -1967,6 +1966,20 @@ function Write-DoctorLine {
     param([string]$Text)
     if ($Json) { return }
     Write-Host $Text
+}
+# With -Json a failure before the per-tool checks (bad owner pointer, unknown id) is still one
+# JSON document; without it the error ends the script exactly as it would with no trap.
+trap {
+    if (-not $Json) { break }
+    $cause = $_.Exception.Message
+    $fix = if ($cause -match 'unknown tool id|Only matched nothing') { 'use an id that Install-Modkit.ps1 -Plan lists' }
+        elseif ($cause -match '-Json applies') { 'Install-Modkit.ps1 -Doctor -Json' }
+        elseif ($cause -match 'owner|pointer|Linked') { 'maintain.cmd -Apply repairs the owner records after a move; a linked path has to be replaced by a real folder' }
+        else { 'run the same command without -Json for the full error' }
+    $report = [ordered]@{ schema = 1; ok = $false; notes = @($script:JsonNotes | Where-Object { $_ })
+        failures = @([ordered]@{ check = 'kit'; group = 'kit'; file = $KitRoot; cause = $cause; fix = $fix }) }
+    [Console]::Out.WriteLine(($report | ConvertTo-Json -Depth 5))
+    exit 1
 }
 if ($Json) {
     if (-not $Doctor -and -not $Offline) { throw '-Json applies to -Doctor. Example: Install-Modkit.ps1 -Doctor -Json' }

@@ -34,10 +34,10 @@ try {
     & $hostExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot '../Maintain.ps1') -Root $root -PointerPath $pointer -Apply
     if ($LASTEXITCODE -ne 0) { throw 'Maintain.ps1 failed' }
     if (-not (Test-Path -LiteralPath (Join-Path $sandbox 'backups/tool-a-aaaaaaaa3'))) { throw 'newest backup removed' }
-    # One rollback per tool; a lone rollback survives until it is older than the age limit.
+    # One rollback per tool; a lone rollback is kept however old it is.
     foreach ($n in 1..2) { if (Test-Path -LiteralPath (Join-Path $sandbox "backups/tool-a-aaaaaaaa$n")) { throw "older backup $n kept" } }
     if (-not (Test-Path -LiteralPath (Join-Path $sandbox 'backups/tool-b-bbbbbbbb'))) { throw 'the only recent rollback was removed' }
-    if (Test-Path -LiteralPath (Join-Path $sandbox 'backups/tool-c-cccccccc')) { throw 'a rollback past the age limit was kept' }
+    if (-not (Test-Path -LiteralPath (Join-Path $sandbox 'backups/tool-c-cccccccc'))) { throw 'the only rollback of a tool was removed because it is old' }
     # Source rollbacks from different versions are one group.
     if (-not (Test-Path -LiteralPath (Join-Path $sandbox 'backups/source-1.0.2-dddddddd2'))) { throw 'newest source rollback removed' }
     if (Test-Path -LiteralPath (Join-Path $sandbox 'backups/source-1.0.1-dddddddd1')) { throw 'older source rollback kept' }

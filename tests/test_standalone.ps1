@@ -134,6 +134,14 @@ try {
     Assert-True ($doctor.Code -eq 0 -and $doctor.Report.ok -eq $true -and $doctor.Report.failures.Count -eq 0 -and
         $doctor.Report.tools[0].id -eq 'repak' -and $doctor.Report.tools[0].status -eq 'ok') "Doctor -Json did not report a healthy tool: $($doctor.Report | ConvertTo-Json -Depth 5)"
 
+    # A failure before the per-tool checks is still one JSON document with exit 1.
+    $prior=$ErrorActionPreference
+    try { $ErrorActionPreference='Continue'; $early=@(& $shell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'Install-Modkit.ps1') -Doctor -Json -InstallRoot $doctorKit -Only no-such-tool 2>&1); $earlyCode=$LASTEXITCODE }
+    finally { $ErrorActionPreference=$prior }
+    $earlyReport=($early | Out-String) | ConvertFrom-Json
+    Assert-True ($earlyCode -eq 1 -and $earlyReport.ok -eq $false -and $earlyReport.failures[0].cause -match 'unknown tool id: no-such-tool' -and
+        $earlyReport.failures[0].fix -match '-Plan') "An early Doctor failure was not reported as JSON: $($early | Out-String)"
+
     # A partial kit (installed with -Only) passes plain -Doctor; unselected tools are optional, an empty kit still fails.
     Write-DoctorState @{'repak.exe'=(Get-FileHash -LiteralPath $doctorExe -Algorithm SHA256).Hash.ToLowerInvariant()}
     $prior=$ErrorActionPreference

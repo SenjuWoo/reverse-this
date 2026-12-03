@@ -965,7 +965,7 @@ public static class AtomicJsonLockFixture {
     $ownPy = [IO.Path]::GetFullPath((Join-Path $venv 'Scripts\python.exe'))
     [IO.File]::WriteAllBytes($launcher, [Text.Encoding]::UTF8.GetBytes("MZ" + ('x' * 64) + "#!`"$ownPy`"`r`nPK"))
     Assert-True ($null -eq (Get-StaleVenvLauncher $venv)) 'a launcher naming its own venv was reported stale'
-    # Retention after a run: one rollback per tool, none past the age limit, a failed tool keeps
+    # Retention after a run: the newest rollback of each tool however old, a failed tool keeps
     # every copy, source rollbacks of any version are one group, one manifest snapshot.
     $rollbacks = Join-Path $Sandbox 'backups'
     function New-RollbackFixture {
@@ -992,20 +992,22 @@ public static class AtomicJsonLockFixture {
     New-Item -ItemType Directory -Force -Path $outsideRollback | Out-Null
     Set-Content -LiteralPath (Join-Path $outsideRollback 'sentinel.txt') -Value 'outside' -Encoding ASCII
     New-RollbackFixture 'ret-link-eeeeeeee1' 40
+    New-RollbackFixture 'ret-link-eeeeeeee2' 1
     $nestedLink = Join-Path $rollbacks 'ret-link-eeeeeeee1\sub\link'
     $linkMade = $false
     try { New-Item -ItemType Junction -Path $nestedLink -Target $outsideRollback -ErrorAction Stop | Out-Null; $linkMade = $true } catch { }
     (Get-Item -LiteralPath (Join-Path $rollbacks 'ret-link-eeeeeeee1')).LastWriteTime = (Get-Date).AddDays(-40)
     Remove-OldRollback -FailedIds @('ret-bad')
     $left = @(Get-ChildItem -LiteralPath $rollbacks -Directory | Where-Object { $_.Name -like 'ret-*' -or $_.Name -like 'source-9*' } | ForEach-Object Name | Sort-Object)
-    $expected = @('ret-a-aaaaaaaa3', 'ret-bad-cccccccc1', 'ret-bad-cccccccc2', 'source-9.0.2-dddddddd2')
+    $expected = @('ret-a-aaaaaaaa3', 'ret-old-bbbbbbbb1', 'ret-bad-cccccccc1', 'ret-bad-cccccccc2', 'source-9.0.2-dddddddd2')
+    $expected += 'ret-link-eeeeeeee2'
     if ($linkMade) { $expected += 'ret-link-eeeeeeee1' }
     Assert-True (($left -join ',') -eq (($expected | Sort-Object) -join ',')) "rollback retention kept: $($left -join ', ')"
     Assert-True (Test-Path -LiteralPath (Join-Path $outsideRollback 'sentinel.txt')) 'retention deleted through a nested link'
     if ($linkMade) { & cmd.exe /d /c ('rmdir "' + $nestedLink + '"') }
     $snapshots = @(Get-ChildItem -LiteralPath $Sandbox -File -Filter 'installed.json.pre-9.0.*.json' | ForEach-Object Name)
     Assert-True (($snapshots -join ',') -eq 'installed.json.pre-9.0.3.json') "manifest snapshots kept: $($snapshots -join ', ')"
-    # A rollback is dated from the moment it was moved aside, not from the old install.
+    # A rollback is dated from the moment it was moved aside, so the newest is the one set aside last.
     $agedTool = Join-Path $ToolsDir 'retstamp'
     New-Item -ItemType Directory -Force -Path $agedTool | Out-Null
     Set-Content -LiteralPath (Join-Path $agedTool 'old.txt') -Value 'old' -Encoding ASCII
