@@ -18,7 +18,7 @@ The previous plan (1.22.1 repair, all rows complete) is `git show abd04a9:PLAN.m
 | U10 | `pe-recon --help` exits 2; `re-triage` has no `--version` | complete | - | cmd:python scripts/verify.py --only pe-recon,triage,kit-tools || cmd:python scripts/verify.py --only pe-recon,triage,kit-tools @ f34fd12 exit=0; shims: pe-recon --help exit 0, re-triage --version |
 | U11 | Stale tracked files `AUDIT.md`, empty `CURRENT.txt`; STATE.md is 14.5 KB of history | complete | - | file:STATE.md || file:STATE.md @ f34fd12 (14,565 -> 4,3xx bytes); AUDIT.md and CURRENT.txt removed |
 | R1 | VERSION 1.23.0, full gate, verifier, push, exact-SHA checks, release, asset hash equals a local rebuild | complete | all | file:VALIDATION.md || file:VALIDATION.md (1.23.0 section); release run on f34fd12 success; v1.23.0 -> f34fd12; asset sha256 f11fadb0...0e3a = SHA256SUMS = local rebuild; alerts 0/0/0 |
-| R2 | Install 1.23.0 on the live kit + Doctor (first automatic prune: owner agrees first) | pending | R1 | cmd:powershell -NoProfile -ExecutionPolicy Bypass -File Install-Modkit.ps1 -Doctor -Json | - |
+| R2 | Install 1.23.0 on the live kit + Doctor (first automatic prune: owner agrees first) | complete | R1 | cmd:powershell -NoProfile -ExecutionPolicy Bypass -File Install-Modkit.ps1 -Doctor -Json || cmd:Install-Modkit.ps1 -NoUpdate @ 9514847 exit=0 (94 ok, 25 rollback items pruned); cmd:Install-Modkit.ps1 -Doctor -Json @ 9514847 exit=0 (96 ok, 0 failed); cmd:Maintain.ps1 -Apply exit=0 |
 
 ## Decisions / findings
 

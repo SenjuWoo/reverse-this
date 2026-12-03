@@ -5,7 +5,8 @@
 - Verify: `python scripts/verify.py` (full gate, ends with a `failures` list); `--quick` about 5 s; `--live` adds Doctor and tool smoke on the installed kit. This is the only suite list; CI calls it under Windows PowerShell 5.1 and PowerShell 7.
 - Run: `install.cmd` or `powershell -NoProfile -ExecutionPolicy Bypass -File Install-Modkit.ps1`; health: `-Doctor` (text) or `-Doctor -Json`. Logs: `sandbox/log/modkit.log` (rolls to `.1` past 2 MB); last run: `sandbox/last-run.json`.
 - Build/release: bump VERSION + CHANGELOG on main; the release workflow publishes after green CI (two identical builds, attestation, byte re-check). Manual build: `python scripts/build_release.py <zip> --commit <sha>`; since 1.23.0 its SHA-256 equals the published asset on any host.
-- NEXT ACTION: install 1.23.0 on the live kit (`Install-Modkit.ps1 -NoUpdate`, then `-Doctor -Json`). That first run prunes old rollback copies and manifest snapshots (dry-run list in PLAN.md), so the owner agrees first; `maintain.cmd -Apply` then clears the rest.
+- Live kit: 1.23.0 installed 2026-12-03 (`-NoUpdate`: 94 ok, 0 failed, 25 old rollback items pruned, 41.4 MB); `-Doctor -Json` ok, 96 ok, 0 failed; `Maintain.ps1 -Apply` exit 0. `sandboxackups` 33 -> 15 entries (about 1.7 GB, one newest rollback per tool).
+- NEXT ACTION: none open. Candidates: add ruff and PSScriptAnalyzer to `scripts/verify.py`; run `python scripts/verify.py --live` once.
 
 ## What 1.23.0 changed (details in CHANGELOG.md)
 
