@@ -12,9 +12,9 @@ The `sandbox` directory is not process isolation. Tools and targets inherit the 
 4. Tests use an explicit `-InstallRoot` and isolated state. That override never rewrites the shared pointer. An invalid owner receipt for another existing folder is a repair issue, not permission to create a duplicate kit. A pointer whose kit folder no longer exists (or that names this checkout after its `sandbox` was removed) is not an owner: the installer installs here and backs the old pointer up.
 5. Stop if none of those exist. Ask for the kit root. Do not scan `Program Files`, Downloads, or a personal tools dump.
 
-`Install-Modkit.ps1 -Plan` prints the catalog without network or writes. Normal runs update old owned release/pip/npm/NuGet tools while preserving pins, newer valid versions and rollback backups. `-NoUpdate` retains installed versions; missing selections can install. `-Doctor`/`-Offline` check receipts/files without network, setup or writes, not runtime behavior. Add `-DebugLog` for detailed diagnostics. The workbench provisions its own missing shared prerequisites; the bundle is optional. Read `docs/standalone.md` before changing ownership or using external tool receipts, and `docs/companions.md` for task routing and snapshot provenance.
+`Install-Modkit.ps1 -Plan` prints the catalog without network or writes. Normal runs update old owned release/pip/npm/NuGet tools while preserving pins and newer valid versions; each run keeps one rollback copy per tool for 14 days and one pre-update manifest. `-NoUpdate` retains installed versions; missing selections can install. `-Doctor`/`-Offline` check receipts, files and that the JDK, .NET, Node or Python each shim is bound to still exists, without network, setup or writes; each failure prints its cause group and the fix command, and `-Doctor -Json` returns one JSON document ending in a `failures` list. It does not prove runtime behavior. Add `-DebugLog` for detailed diagnostics. The workbench provisions its own missing shared prerequisites; the bundle is optional. Read `docs/standalone.md` before changing ownership or using external tool receipts, and `docs/companions.md` for task routing and snapshot provenance.
 
-`maintain.cmd` is dry-run by default. `maintain.cmd -Apply` removes only explicitly owned disposable files (temp, old rollback copies, and source caches), repairs the owner pointer and `sandbox/installed.json` independently after a directory move, and refuses linked or unknown paths. `-UpdateTools` refreshes the catalog and runs Doctor; `-Test` verifies only the packaged catalog/version contract, or catalog/encyclopedia in a source checkout; it is not the full integration suite. `Register-Maintenance.ps1` is the explicit opt-in for a weekly user task; it refuses tasks without the Reverse THIS! owner marker and honors `-WhatIf` for run, remove and registration.
+`maintain.cmd` is dry-run by default. `maintain.cmd -Apply` removes only explicitly owned disposable files (temp, rollback copies beyond the newest per tool or older than 14 days, and source caches), repairs the owner pointer and `sandbox/installed.json` independently after a directory move, and refuses linked or unknown paths. `-UpdateTools` refreshes the catalog and runs Doctor; `-Test` verifies only the packaged catalog/version contract, or catalog/encyclopedia in a source checkout; it is not the full integration suite. `Register-Maintenance.ps1` is the explicit opt-in for a weekly user task; it refuses tasks without the Reverse THIS! owner marker and honors `-WhatIf` for run, remove and registration.
 
 ## Composition
 
@@ -65,116 +65,28 @@ Measured on 2026-12-01 against copies of `notepad.exe` and `curl.exe` (`VALIDATI
 
 ## Which tool
 
-| Job | Command or folder |
-|---|---|
-| Native decompile | `sandbox/bin/analyzeHeadless.cmd` or `sandbox/bin/ghidra.cmd` |
-| .NET decompile | `sandbox/bin/ilspycmd.cmd` |
-| .NET debug or edit | `sandbox/bin/dnspy.cmd` |
-| IL2CPP metadata | `sandbox/bin/il2cppdumper.cmd` |
-| Unity extract | `sandbox/bin/assetripper.cmd` and `sandbox/tools/uabea` |
-| Unity Mono loader | `sandbox/tools/bepinex5` |
-| Unity IL2CPP loader | `sandbox/tools/melonloader` |
-| Unity live inspector | the matching folder under `sandbox/tools/unityexplorer-*` |
-| Unity asset scripting | `sandbox/tools/unitypy/Scripts/python.exe` with `import UnityPy` |
-| Unreal browse | `sandbox/bin/fmodel.cmd` |
-| Unreal browse/export for an agent (MCP) | `sandbox/bin/fmodel-mcp.cmd --config <json>`; see `docs/unreal-mcp.md` |
-| Unreal pak | `sandbox/bin/repak.cmd` |
-| Unreal IoStore | `sandbox/bin/retoc.cmd` |
-| Unreal assets | `sandbox/bin/uassetgui.cmd` |
-| Unreal Lua / dumper | `sandbox/tools/ue4ss` |
-| Source model compile/decompile | `sandbox/bin/crowbar.cmd` |
-| Source BSP decompile | `sandbox/bin/bspsrc.cmd` |
-| Source 2 assets | `sandbox/bin/source2viewer.cmd` or `sandbox/bin/source2viewer-cli.cmd` |
-| REDengine edit | `sandbox/bin/wolvenkit.cmd`; scripted work with `wolvenkit-cli.cmd` |
-| FromSoftware mod loading | `sandbox/bin/modengine2.cmd` |
-| FromSoftware params/maps | `sandbox/bin/smithbox.cmd` |
-| GameMaker `data.win` | `sandbox/bin/undertalemodtool.cmd` or `utmt-cli.cmd` |
-| Switch NSP/XCI/NCA/RomFS | `sandbox/bin/nstool.cmd` |
-| Switch BNTX/common formats | `sandbox/bin/switch-toolbox.cmd` |
-| League `.wad.client` | `sandbox/bin/wadtools.cmd` |
-| League BIN/model | `sandbox/bin/ritobin-tools.cmd`, `lol2gltf.cmd` |
-| Game audio streams | `sandbox/bin/vgmstream.cmd` |
-| NeoX NPK/EXPK | `sandbox/bin/neoxtractor.cmd` or `quickbms.cmd` |
-| Total War packs | `sandbox/bin/rpfm.cmd` |
-| File type | `sandbox/bin/diec.cmd` |
-| Hex | `sandbox/bin/imhex.cmd` |
-| Debugger | `sandbox/bin/x64dbg.cmd` |
-| PE | `sandbox/bin/pe-bear.cmd` |
-| Unpack a UPX target | `sandbox/bin/upx.cmd` |
-| Rule scan | `sandbox/bin/yara.cmd`; compile rules with `yarac.cmd` |
-| Go symbols | `sandbox/bin/gore-sym.cmd` |
-| DLL dependencies | `sandbox/bin/dependencies.cmd` or `dependencies-gui.cmd` |
-| Scripted binary analysis | `sandbox/bin/rizin.cmd`, `rz-bin.cmd`, `rz-diff.cmd`, `rz-asm.cmd` |
-| Live process, handle and module view | `sandbox/bin/systeminformer.cmd` |
-| Obfuscated strings | `sandbox/bin/floss.cmd` |
-| Identify an unknown target and route it | `sandbox/bin/re-triage.cmd` |
-| PE fingerprint (JSON) | `sandbox/bin/pe-recon.cmd` |
-| AOB signature | `sandbox/bin/aob-gen.cmd` |
-| Ghidra MCP status (optional) | `sandbox/bin/ghidra-mcp-up.cmd` |
-| Frame capture | `sandbox/bin/renderdoccmd.cmd` |
-| Hook, new C++ | `sandbox/tools/safetyhook` |
-| Hook, C | `sandbox/tools/minhook` |
-| Dynamic trace | `sandbox/bin/frida.cmd` |
-| Agent-driven static/runtime analysis (REA) | `sandbox/bin/rea.cmd` (`rea doctor`, `rea analyze <file>`). When the caller has not set `GHIDRA_INSTALL_DIR`, the shim uses the kit Ghidra (12.2) with the kit-selected JDK 25, which REA 7.0.0 accepts: doctor healthy, real analysis and MCP verified (2026-12-01). REA's own tested build is 12.1.4; REA refuses to launch Ghidra when its own install path or the Ghidra path contains cmd metacharacters (`!`, `(`, `)`, `&`, `%`), so keep the kit root free of them; drop an official 12.1.4 into `sandbox/tools/ghidra-12.1.4` and the shim prefers it. For agents, register `sandbox/bin/rea-mcp.cmd` (no arguments): `rea mcp` with the same JDK and Ghidra, native tool families by default; see `docs/binary-analysis.md`. MCP registration is the user's opt-in. |
-| Website HTTP API reconstruction | `sandbox/bin/reverse-api-engineer.cmd` (`list`, `show`, `agent --dry-run`, `agent --json-stream`, `engineer`, `run`). Optional catalog-pinned tool; read `docs/web-api.md`, then the vendored upstream skill `skills/reverse-api-engineer/SKILL.md`. Use only when no official API/SDK covers the task; run from an ignored work directory. |
-| Android / Java decompile | `sandbox/bin/jadx.cmd` or `sandbox/bin/jadx-gui.cmd` |
-| JVM decompile, second opinion | `sandbox/bin/vineflower.cmd` |
-| APK signing | `sandbox/bin/uber-apk-signer.cmd` |
-| Executable capability triage | `sandbox/bin/capa.cmd` (Python package, rules in `sandbox/tools/capa-rules`, signatures in `sandbox/tools/capa-source/sigs`) |
-| Binary format parser generation | `sandbox/bin/kaitai-struct-compiler.cmd` |
-| PyInstaller extraction | `sandbox/bin/pyinstxtractor-ng.cmd` |
-| APK resource/smali decode and rebuild | `sandbox/bin/apktool.cmd` |
-| Electron ASAR archives | `sandbox/bin/asar.cmd` |
-| WebAssembly modules and components | `sandbox/bin/wasm-tools.cmd` |
-| Programmatic binary parsing/patching | `sandbox/tools/lief/Scripts/python.exe` with `import lief` |
-| DDS | `sandbox/bin/texconv.cmd` |
-| Frostbite edit | `sandbox/bin/frosty-editor.cmd` |
-| Frostbite apply | `sandbox/bin/frosty-modmanager.cmd` |
-| Godot editor | `sandbox/bin/godot.cmd` |
-| Godot PCK recover | `sandbox/bin/gdre.cmd` |
-| Fighting-game engine | `sandbox/bin/ikemen-go.cmd` and `sandbox/bin/openbor.cmd` |
-| Sprite and move toolset | `sandbox/bin/fighter-factory.cmd` (x64 `ffs.exe`) |
-| Pixel art | `sandbox/bin/pixelorama.cmd` |
-| Level editor | `sandbox/bin/ldtk.cmd` |
-| Archives | `sandbox/bin/7z.cmd` |
-| Helldivers 2 runtime | `sandbox/tools/hd2-runtime`, `hd2-runtime-sdk`, `hd2-runtime-examples`, `hd2-runtime-template` |
-| Helldivers 2 builder | `sandbox/bin/hd2-modbuilder.cmd` |
-| Helldivers 2 community SDK | `sandbox/tools/hd2-sdk-community` |
-| Helldivers 2 loader | `sandbox/tools/bingus-shared-loader` |
-| Risk of Rain 2 API | `sandbox/tools/r2api` |
-| Sleeping Dogs engine source | `sandbox/tools/theoryengine` |
-| Sleeping Dogs SDK | `sandbox/tools/sleeping-dogs-sdk` and `sandbox/tools/sleeping-dogs-sdk-playground` |
-| Clean-room app recon / rebuild / parity diff (web and mobile app behavior, not binaries) | `sandbox/tools/replica-skill/replica-*` skills; load with `Copy-Item -Recurse sandbox\tools\replica-skill\replica-* $HOME\.claude\skills\`. Behavior only: do not copy the target's code, assets or copy. |
-| Study a site, app or game and rebuild it with an agent | `sandbox/bin/craft-anything.cmd` (GUI) or `sandbox/bin/craft-anything-cli.cmd` (`rebuild`, `triage`, `report`, `chat`, `doctor`, `capabilities`). Clean room by default; `--deep` reads the target's files. Evidence, unknowns and the journal live in a project folder; keep it under `sandbox/work`. Read `docs/clean-room.md`. |
-| Same, for an agent over MCP | `sandbox/bin/craft-anything-cli.cmd mcp` (stdio, protocol 2025-06-18; `tools/list` returns the Essentials plus enabled toolsets — 30 by default on 0.6.1, 108 with `--all-tools`; `--project`, `--inbox`, `--restricted`, `--deep`, `--clean-room`). Registration is the user's opt-in: `craft-anything-cli setup --client <name>`. |
+`docs/tools.md` is the full job-to-command table (about 85 rows), with runtime requirements and the retired ids the installer no longer downloads. Read it when you know the format; run `re-triage` when you do not. The routes used most:
 
-Ghidra, JADX, Apktool, Kaitai, Vineflower, BSPSource and uber-apk-signer shims set `JAVA_HOME` to the JDK the installer recorded. Use their shims. BSPSource needs Java 24+, Vineflower 17+ and uber-apk-signer 8+. ASAR needs Node 22.12+ and npm; capa and FLOSS need Python 3.10+, LIEF 3.9+, UnityPy 3.8+. capa uses `flare-capa` in a venv, with released `capa-rules` and the signature-bearing `capa-source` archive installed automatically even for `-Only capa`; its shim supplies the rules and signature directories. The source archive excludes the separate malware testfiles submodule. JADX does not guarantee complete decompilation; PyInstaller extraction produces files and bytecode, not automatically readable source. Confirm capa matches against actual code or observed behavior.
+| Job | Command |
+|---|---|
+| Unknown target | `sandbox/bin/re-triage.cmd` |
+| Native analysis | `sandbox/bin/rea.cmd` (agents: `rea-mcp.cmd`), `analyzeHeadless.cmd`, `ghidra.cmd` |
+| .NET | `sandbox/bin/ilspycmd.cmd`, `dnspy.cmd` |
+| Unity | `il2cppdumper.cmd`, `assetripper.cmd`, loaders under `sandbox/tools` |
+| Unreal | `fmodel.cmd`, `fmodel-mcp.cmd --config <json>` (`docs/unreal-mcp.md`), `repak.cmd`, `retoc.cmd` |
+| Android / Java | `jadx.cmd`, `apktool.cmd`, `vineflower.cmd` |
+| PE facts, signatures | `pe-recon.cmd`, `aob-gen.cmd`, `diec.cmd`, `capa.cmd`, `floss.cmd` |
+| Live process | `frida.cmd`, `x64dbg.cmd`, `systeminformer.cmd` |
+| Website HTTP API | `reverse-api-engineer.cmd` (`docs/web-api.md`) |
+| Clean-room study and rebuild | `craft-anything-cli.cmd` (`craft-anything-cli.cmd mcp` for agents; `docs/clean-room.md`) |
+
+Java, .NET, Node and Python tools run through shims that bind the runtime the installer recorded; call the shim, not the jar or script. REA needs a kit root without cmd metacharacters (`!`, `(`, `)`, `&`, `%`); details and the REA/MCP registration route are in `docs/binary-analysis.md`.
 
 The `encyclopedia/` directory at the kit root is the local knowledge base; read it from disk first (Context7 has not indexed `/senjuwoo/reverse-this` as of 2026-11-03, so a Context7 lookup is optional and one probe at most). It holds engine cards, the 6-tier route ladder, IPC/shader blueprints, Ghidra/Frida/AOB recipes, game field notes and the error registry. Read `encyclopedia/ROUTING.md` before choosing a route. `pe-recon`, `aob-gen` and `ghidra-mcp-up` are `local-script` tools copied from `kit/`; `aob-gen` depends on the `capstone` catalog tool. `ghidra-mcp-up` probes the official GhidraMCP JSON health endpoint at `127.0.0.1:8080/health` and the MCP initialize handshake at `127.0.0.1:8081/mcp`, accepting JSON or Streamable HTTP SSE. Its protocol probes are covered by offline fixtures, not by a real bridge handshake on Windows; report a live handshake separately and fall back to `analyzeHeadless`. Document limits as dated observations: name the tool, version, mechanism and escape hatch, and update the card when a newer tool removes the limit. Do not write "impossible" or "no way"; see `encyclopedia/CLAIMS.md`. Anti-cheat is a risk tier, not a blanket ban: read `encyclopedia/anticheat-risk.md`, record the current policy date and the account risk, keep online changes cosmetic and reversible, and do not ship competitive-advantage changes.
 
 Consult `docs/coverage.md` for optional tools and missing domains. `Start-IsolatedLab.ps1 -Plan` previews Windows Sandbox settings without writing files. Actual launch requires that Windows feature on a supported Pro/Enterprise/Education edition; Windows Home needs a separate VM. The launcher maps tools/input read-only, disables networking and other host integration, and only shares `sandbox/work/isolated` writable. It never starts a target. Host JDK/.NET/Python/Node prerequisites are not copied, so verify each guest tool before claiming it works there.
 
-ilspycmd uses a stable .NET 10 SDK/runtime, provisioned through winget when missing. Its shim binds the selected runtime without changing the caller's environment. Installing any of `capa`, `capa-rules` or `capa-source` updates the matched group together; Plan and Doctor still show individual entries.
-
-## Retired automatic routes
-
-The installer does not download these ids. Use the replacement or target-specific manual route documented in `docs/currency.md`; do not silently substitute an old artifact.
-
-- `assetstudio`
-- `dnspy` (the archived original; `dnspyex` is the one installed)
-- `uabe` (original; `uabea` is installed)
-- `umodel-ue4`
-- `cpp2il-2022-binary`
-- `ue4ss-stable`
-- `bepinex6-pre2`
-- `cheat-engine-download`
-- `reclass-rar`
-- `3dmigoto-tag`
-- `sinai-unityexplorer`
-- `frosty-rewrite` (no published binary; `frosty-editor` and `frosty-modmanager` are installed)
-- `ldtk-installer`
-- `openbor-rar`
-- `fighter-factory-installer`
+Retired ids (`assetstudio`, the archived `dnspy`, `uabe`, `umodel-ue4` and others) are listed in `docs/tools.md`; the installer does not download them and an old artifact is never a silent substitute.
 
 ## Companions
 
@@ -192,7 +104,7 @@ Distinguish recovery from reimplementation: native decompilers output approximat
 
 ## When a tool fails
 
-Read `sandbox/last-run.json` for the `ok`/`failed` ids of the last run, then `sandbox/log/modkit.log`. Fix the failed id, or re-run with `-Only <id> -DebugLog`. A missing shim means that tool's archive did not contain the expected executable; use `sandbox/installed.json` and the unpacked directory instead of guessing another install on the machine. Replaced payloads are retained under `sandbox/backups`; the pre-update manifest is `sandbox/installed.json.pre-<kit-version>.json`. Keep those until the new target workflow works, and do not publish them.
+Read `sandbox/last-run.json` for the `ok`/`failed` ids of the last run, then `sandbox/log/modkit.log`. Fix the failed id, or re-run with `-Only <id> -DebugLog`. A missing shim means that tool's archive did not contain the expected executable; use `sandbox/installed.json` and the unpacked directory instead of guessing another install on the machine. The replaced payload of each tool is kept under `sandbox/backups` for 14 days (newest copy only), and the newest pre-update manifest as `sandbox/installed.json.pre-<kit-version>.json`; copy one elsewhere if a target workflow needs it longer, and do not publish them. In a source checkout, `python scripts/verify.py` runs every check and ends with a `failures` list (`--quick` while iterating).
 
 ## Target project ownership and publication
 

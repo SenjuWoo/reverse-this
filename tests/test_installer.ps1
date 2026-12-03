@@ -965,6 +965,58 @@ public static class AtomicJsonLockFixture {
     $ownPy = [IO.Path]::GetFullPath((Join-Path $venv 'Scripts\python.exe'))
     [IO.File]::WriteAllBytes($launcher, [Text.Encoding]::UTF8.GetBytes("MZ" + ('x' * 64) + "#!`"$ownPy`"`r`nPK"))
     Assert-True ($null -eq (Get-StaleVenvLauncher $venv)) 'a launcher naming its own venv was reported stale'
+    # Retention after a run: one rollback per tool, none past the age limit, a failed tool keeps
+    # every copy, source rollbacks of any version are one group, one manifest snapshot.
+    $rollbacks = Join-Path $Sandbox 'backups'
+    function New-RollbackFixture {
+        param([string]$Name, [int]$DaysAgo)
+        $folder = Join-Path $rollbacks $Name
+        New-Item -ItemType Directory -Force -Path (Join-Path $folder 'sub') | Out-Null
+        Set-Content -LiteralPath (Join-Path $folder 'sub\payload.bin') -Value 'payload' -Encoding ASCII
+        (Get-Item -LiteralPath $folder).LastWriteTime = (Get-Date).AddDays(-$DaysAgo)
+    }
+    New-RollbackFixture 'ret-a-aaaaaaaa1' 3
+    New-RollbackFixture 'ret-a-aaaaaaaa2' 2
+    New-RollbackFixture 'ret-a-aaaaaaaa3' 1
+    New-RollbackFixture 'ret-old-bbbbbbbb1' 30
+    New-RollbackFixture 'ret-bad-cccccccc1' 30
+    New-RollbackFixture 'ret-bad-cccccccc2' 2
+    New-RollbackFixture 'source-9.0.1-dddddddd1' 3
+    New-RollbackFixture 'source-9.0.2-dddddddd2' 1
+    foreach ($n in 1..3) {
+        $snapshot = Join-Path $Sandbox "installed.json.pre-9.0.$n.json"
+        Set-Content -LiteralPath $snapshot -Value '{}' -Encoding ASCII
+        (Get-Item -LiteralPath $snapshot).LastWriteTime = (Get-Date).AddDays(-(5 - $n))
+    }
+    $outsideRollback = Join-Path $testRoot 'rollback-outside'
+    New-Item -ItemType Directory -Force -Path $outsideRollback | Out-Null
+    Set-Content -LiteralPath (Join-Path $outsideRollback 'sentinel.txt') -Value 'outside' -Encoding ASCII
+    New-RollbackFixture 'ret-link-eeeeeeee1' 40
+    $nestedLink = Join-Path $rollbacks 'ret-link-eeeeeeee1\sub\link'
+    $linkMade = $false
+    try { New-Item -ItemType Junction -Path $nestedLink -Target $outsideRollback -ErrorAction Stop | Out-Null; $linkMade = $true } catch { }
+    (Get-Item -LiteralPath (Join-Path $rollbacks 'ret-link-eeeeeeee1')).LastWriteTime = (Get-Date).AddDays(-40)
+    Remove-OldRollback -FailedIds @('ret-bad')
+    $left = @(Get-ChildItem -LiteralPath $rollbacks -Directory | Where-Object { $_.Name -like 'ret-*' -or $_.Name -like 'source-9*' } | ForEach-Object Name | Sort-Object)
+    $expected = @('ret-a-aaaaaaaa3', 'ret-bad-cccccccc1', 'ret-bad-cccccccc2', 'source-9.0.2-dddddddd2')
+    if ($linkMade) { $expected += 'ret-link-eeeeeeee1' }
+    Assert-True (($left -join ',') -eq (($expected | Sort-Object) -join ',')) "rollback retention kept: $($left -join ', ')"
+    Assert-True (Test-Path -LiteralPath (Join-Path $outsideRollback 'sentinel.txt')) 'retention deleted through a nested link'
+    if ($linkMade) { & cmd.exe /d /c ('rmdir "' + $nestedLink + '"') }
+    $snapshots = @(Get-ChildItem -LiteralPath $Sandbox -File -Filter 'installed.json.pre-9.0.*.json' | ForEach-Object Name)
+    Assert-True (($snapshots -join ',') -eq 'installed.json.pre-9.0.3.json') "manifest snapshots kept: $($snapshots -join ', ')"
+    # A rollback is dated from the moment it was moved aside, not from the old install.
+    $agedTool = Join-Path $ToolsDir 'retstamp'
+    New-Item -ItemType Directory -Force -Path $agedTool | Out-Null
+    Set-Content -LiteralPath (Join-Path $agedTool 'old.txt') -Value 'old' -Encoding ASCII
+    (Get-Item -LiteralPath $agedTool).LastWriteTime = (Get-Date).AddDays(-90)
+    $stampStage = Join-Path $TmpDir ('stamp-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Force -Path $stampStage | Out-Null
+    Set-Content -LiteralPath (Join-Path $stampStage 'new.txt') -Value 'new' -Encoding ASCII
+    $script:CurrentTool = [pscustomobject]@{ id = 'retstamp'; method = 'github-release'; shims = @() }
+    Move-FlattenedStage -Stage $stampStage -Dest $agedTool
+    $stamped = @(Get-ChildItem -LiteralPath $rollbacks -Directory -Filter 'retstamp-*')
+    Assert-True ($stamped.Count -eq 1 -and $stamped[0].LastWriteTime -gt (Get-Date).AddMinutes(-5)) 'a moved rollback kept the old install date'
     Write-Host 'installer regression checks ok'
 } finally {
     $resolved = [IO.Path]::GetFullPath($testRoot)

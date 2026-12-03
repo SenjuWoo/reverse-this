@@ -583,6 +583,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", help="folder for --run output (default: <kit>/sandbox/work/<name>-<hash>/triage)")
     parser.add_argument("--kit", help="kit root (default: the kit this script is installed in, then the owner pointer)")
     parser.add_argument("--timeout", type=float, default=120, help="seconds allowed per analyzer")
+    parser.add_argument("--version", action="version", version="re-triage schema %s" % VERSION)
     args = parser.parse_args(argv)
     target = Path(args.target)
     if not target.exists():

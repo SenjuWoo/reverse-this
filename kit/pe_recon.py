@@ -212,7 +212,7 @@ def security_indicators(data: bytes) -> dict[str, list[str]]:
 def main(argv: list[str]) -> int:
     if len(argv) < 2 or argv[1] in ("-h", "--help"):
         print((__doc__ or "").strip())
-        return 2
+        return 0 if len(argv) > 1 else 2  # asking for help succeeds; a missing target is a usage error
     path = Path(argv[1])
     try:
         data = path.read_bytes()

@@ -18,7 +18,7 @@ Thanks for taking the time to contribute! This is a personal, hobby-maintained p
 
 1. Fork the repo (or push a branch if you have write access).
 2. Make your change.
-3. If the project has tests or CI, make sure they pass.
+3. Run `python scripts/verify.py` (the full gate; `--quick` while iterating) and make sure it ends with `failures: none`.
 4. Open a pull request with a clear title and a description of what and why.
 5. Keep the PR scoped; reviewers will ask for changes if something is unclear.
 

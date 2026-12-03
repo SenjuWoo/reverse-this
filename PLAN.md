@@ -1,42 +1,38 @@
-# Plan (2026-12-03 audit of 1.22.0; target 1.22.1)
+# Plan (2026-12-03 upgrade audit of 1.22.1; target 1.23.0)
 
-Baseline @ c187af6 (v1.22.0): 13 Python suites, `-SelfTest`, 7 PowerShell suites pass under Windows PowerShell 5.1; live `-Doctor` 96 OK exit 0 (live kit 1.21.0); remote ci/release green; alerts 0/0/0; ruff E9/F/B clean; every pinned upstream current. No red baseline. Owner decisions (2026-12-03): keep the 1.22.0 wording and fix what it broke; remove the internal plan docs from repo and product (local copy kept, history untouched); MCP scope change in docs only; ship as 1.22.1.
+Baseline @ abd04a9 (v1.22.1): 13 Python suites, `-SelfTest`, `-Plan`, 7 PowerShell suites pass under Windows PowerShell 5.1; remote ci/release green on abd04a9; alerts 0/0/0; no open PRs or issues; every pinned upstream current (`check_upstreams`). No red baseline. PowerShell 7, ruff and PSScriptAnalyzer are not installed on this machine (CI covers PowerShell 7).
 
-The previous audit (1.19.2-1.21.0) is complete; its original per-task evidence is `git show 0dccf3b:PLAN.md` (the 1.22.0 commits overwrote it with a uniform `@ 0dccf3b exit=0`, see B6).
+The previous plan (1.22.1 repair, all rows complete) is `git show abd04a9:PLAN.md`.
 
 | ID | Task | Status | Depends on | Verify | Evidence |
 |---|---|---|---|---|---|
-| F1 | Guards: doc refs resolve, no `\|\|` table rows, no doubled-backslash pointer path, internal plan docs never enter the product | complete | - | cmd:python tests/test_catalog.py && python tests/test_delivery.py | cmd:python tests/test_catalog.py && python tests/test_delivery.py @ 00cfad8 exit=0 (both failed first) |
-| B1 | Remove `docs/superpowers/` and `docs/TERMINOLOGY_MAP.md` from the repo (local ignored copy kept); builder excludes `docs/superpowers/`; `.gitignore` it | complete | F1 | cmd:python tests/test_delivery.py | cmd:python tests/test_delivery.py @ 00cfad8 exit=0 (fixture failed first); verifier: built zip has no superpowers/TERMINOLOGY entries |
-| B2 | `AGENTS.md:118` dangling `docs/reverse-engineering.md` -> `docs/binary-analysis.md` | complete | F1 | cmd:python tests/test_catalog.py | cmd:python tests/test_catalog.py @ 00cfad8 exit=0 (failed first) |
-| B3 | Broken table rows `docs/coverage.md:118`, `encyclopedia/CLAIMS.md:23` | complete | F1 | cmd:python tests/test_catalog.py && python tests/test_encyclopedia.py | cmd:python tests/test_catalog.py && python tests/test_encyclopedia.py @ 00cfad8 exit=0 (failed first) |
-| B4 | `skills/reverse-api-engineer/UPSTREAM.md:21` names a nonexistent bundle skill `binary-analysis`; the bundle skill is `reverse-engineering` | complete | F1 | cmd:python tests/test_web_api.py && python tests/test_catalog.py | cmd:python tests/test_web_api.py && python tests/test_catalog.py @ 00cfad8 exit=0 (failed first) |
-| B6 | PLAN.md evidence falsified by 1.22.0; pointer to original evidence | complete | - | file:PLAN.md | file:PLAN.md (this header) |
-| B7 | CHANGELOG 1.22.0 claims "All tests updated" (no test changed); correct it, add 1.22.1 | complete | all | cmd:python tests/test_catalog.py | cmd:python tests/test_catalog.py @ 00cfad8 exit=0 |
-| B8 | STATE.md stale (1.21.0, stray `SHA:` line), CURRENT.txt 1.21.0, no VALIDATION 1.22.x record | complete | release | file:VALIDATION.md | file:VALIDATION.md (1.22.1 section); release run 47045527992 @ 4530f89 success; live Doctor exit=0 |
-| B9 | Catalog `job` text for ilspy, ilspycmd, jadx, vineflower, crowbar, undertalemodtool, ghidra: accurate neutral wording (source recovery) consistent with AGENTS/triage | complete | - | cmd:python tests/test_catalog.py | cmd:python tests/test_catalog.py @ 00cfad8 exit=0; verifier diff check |
-| B10 | `docs/binary-analysis.md:24` doubled backslashes; `:36` "resolve from PATH" contradicts the shim contract | complete | F1 | cmd:python tests/test_catalog.py | cmd:python tests/test_catalog.py @ 00cfad8 exit=0 (failed first) |
-| B11 | README hero alt text describes a tagline the image does not show | complete | - | file:README.md | file:README.md @ 00cfad8 |
-| B12 | re-triage Switch: `HEAD` checked at offset 0 (XCI has it at 0x100), NSP (`PFS0`) never detected | complete | - | cmd:python tests/test_triage.py | cmd:python tests/test_triage.py @ 00cfad8 exit=0 (failed first) |
-| F2 | Field report: docs instruct user-scope REA/Craft Anything MCP; recommend on-demand (bundle toolbox or project `.mcp.json`); live `~/.claude.json` untouched | complete | - | cmd:python tests/test_catalog.py | cmd:python tests/test_catalog.py @ 00cfad8 exit=0 |
-| F3 | `Update-ReverseThis.ps1:93,102` metadata/download calls have no timeout/stall limit (pwsh 7 can hang); use the installer's curl stall flags | complete | - | cmd:powershell -NoProfile -ExecutionPolicy Bypass -File tests/test_standalone.ps1 | cmd:powershell -NoProfile -ExecutionPolicy Bypass -File tests/test_standalone.ps1 @ 00cfad8 exit=0; test_delivery UpdaterNetworkTests failed first |
-| R1 | VERSION 1.22.1, full gate, push, exact-SHA checks, release, asset verify, local install + Doctor | complete | all | file:VALIDATION.md | file:VALIDATION.md (1.22.1 section); release run 47045527992 @ 4530f89 success; live Doctor exit=0 |
+| U1 | Doctor passes a tool whose bound runtime (JDK, .NET, Node, Python, venv base) is gone | pending | - | cmd:python scripts/verify.py --only standalone | - |
+| U2 | Doctor failures carry cause group + fix command; `-Doctor -Json` is one document with `failures` | pending | U1 | cmd:python scripts/verify.py --only standalone | - |
+| U3 | Rollback copies never pruned by the installer; Maintain kept two per tool and never grouped `source-<version>` | pending | - | cmd:python scripts/verify.py --only installer,maintain | - |
+| U4 | Local-script installs leak an empty `sandbox/tmp/local-*` folder per run | pending | - | cmd:python scripts/verify.py --only installer | - |
+| U5 | No single verify command; CI, maintenance workflow and VALIDATION.md each kept their own suite list | pending | - | cmd:python scripts/verify.py | - |
+| U6 | Doctor walks each tool tree up to three times with Get-ChildItem | pending | - | cmd:powershell -NoProfile -ExecutionPolicy Bypass -File Install-Modkit.ps1 -Doctor | - |
+| U7 | Release zip bytes differ between hosts (deflate depends on the Python build's zlib) | pending | - | cmd:python scripts/verify.py --only delivery | - |
+| U8 | AGENTS.md carries the 85-row tool table in every session; table missed 5 shims | pending | - | cmd:python scripts/verify.py --only catalog | - |
+| U9 | `modkit.log` never rotates (26k lines) | pending | - | cmd:python scripts/verify.py --only installer | - |
+| U10 | `pe-recon --help` exits 2; `re-triage` has no `--version` | pending | - | cmd:python scripts/verify.py --only pe-recon,triage,kit-tools | - |
+| U11 | Stale tracked files `AUDIT.md`, empty `CURRENT.txt`; STATE.md is 14.5 KB of history | pending | - | file:STATE.md | - |
+| R1 | VERSION 1.23.0, full gate, verifier, push, exact-SHA checks, release, asset hash equals a local rebuild | pending | all | file:VALIDATION.md | - |
+| R2 | Install 1.23.0 on the live kit + Doctor (first automatic prune: owner agrees first) | pending | R1 | cmd:powershell -NoProfile -ExecutionPolicy Bypass -File Install-Modkit.ps1 -Doctor -Json | - |
 
 ## Decisions / findings
 
-- B1: `python scripts/build_release.py <zip> --commit HEAD` lists `Reverse-This-1.22.0/docs/TERMINOLOGY_MAP.md` and `docs/superpowers/plans/2026-12-02-stealth-reverse-engineering-terminology.md` (published asset manifest equal to the local build, 69 files). `build_release.py` ships every tracked `docs/*`; `Update-ReverseThis.ps1` deploys every manifest path. `TERMINOLOGY_MAP.md` also claims REA means "Runtime Engine Analysis"; upstream `morluto/rea` README: "REA: Reverse Engineer Anything".
-- B2/B3/B10: ad-hoc link scan -> `AGENTS.md: ref -> docs/reverse-engineering.md`, `docs\coverage.md:118 table row starts with ||`, `encyclopedia\CLAIMS.md:23 table row starts with ||`.
-- B6/B7: `git diff 0dccf3b c187af6 -- tests` is empty; PLAN rows rewritten from `@ c021c6e ... (failed first: ...)` to `@ 0dccf3b exit=0`.
-- B12: XCI layout is a 0x100-byte RSA signature then `HEAD`; NSP is a PFS0 partition (`PFS0` at 0). `kit/triage.py:265` tests `head[:4] in (b"NSO0", b"NRO0", b"HEAD")`.
-- F2: `FIELD-REPORTS.md` (2026-12-02); `docs/binary-analysis.md` gives `claude mcp add-json --scope user rea`. Owner chose docs only.
-- F3: installer `Save-Url` uses curl `--speed-limit 1 --speed-time 120 --connect-timeout 30` (1.18.1); updater still `Invoke-WebRequest` with no limit.
-- Release check: the v1.22.0 `release` run on 10c44bd (CI cancelled) was the decide-step no-op, as designed.
-- Left deliberately: Python 3.14 vs CI 3.12 produce different ZIP container bytes with identical contents (zlib); `$args` reassignment at `Install-Modkit.ps1:104` and an indent at :181 are cosmetic; encyclopedia/context7 title wording is the owner's rebrand.
-- Not covered locally: PowerShell 7 (CI only), PSScriptAnalyzer (not installed), `tests/test_tool_smoke.ps1`.
+- U1: live shims bind `C:\Program Files\Microsoft\jdk-25.0.5.21-hotspot` (11 shims), `C:\Program Files\nodejs` (3), `C:\Program Files\dotnet` (1) and an absolute `python.exe` (4); `Install-Modkit.ps1` Doctor block checked receipts, payload and shim hashes only. A JDK patch update renames that folder. A plain `-Only <id>` run rewrites shims (`Test-AlreadyInstalled` calls `Install-Shims`), so that is the fix command; a venv on a missing base needs `-Force`.
+- U3: `Install-Modkit.ps1` wrote `sandbox/backups/<id>-<guid>` on every replaced payload (`Move-FlattenedStage`, `Install-One`) and never removed one: 33 copies, 1,837,296,457 bytes on the live kit. `Maintain.ps1` kept two per tool and grouped `source-1.22.1-<guid>` by version, so source rollbacks were never stale. A moved folder keeps its old timestamps, so rollbacks are now stamped when set aside. Rule chosen: newest copy per tool, 14 days, one manifest snapshot; a failed tool keeps all; a copy containing a link is refused (Windows PowerShell 5.1 deletes through nested junctions). Resolves the lesson `keep one rollback, prune older releases and backups`.
+- U6: warm-cache Doctor on the live kit (96 tools, 82,472 files, hard disk): 10.1 s at abd04a9, 5.0 s after, identical output (`Compare-Object` empty). Cold runs measured 92-295 s for either build: disk-bound, and other sessions' `rea-mcp` servers were reading the same disk. No cold-run claim is made.
+- U7: Python 3.14 on Windows ships zlib-ng 1.3.1; CI's 3.12 on Linux ships zlib. Stored entries remove the compressor: 205,005 -> 565,792 bytes at abd04a9. Proof of host independence is R1 (local rebuild hash equals the published asset).
+- U8: AGENTS.md 21,021 -> 14,401 bytes; table moved verbatim to `docs/tools.md` (ships in the product: `docs/` is packaged). Guard found shims with no row: `ilspy`, `texdiag`, `texassemble`, `qrenderdoc`, `peview`.
+- Left deliberately: the live user-scope REA/Craft Anything MCP registrations (owner decision 2026-12-03; 12 idle `rea mcp` servers were running during this audit, one per agent session); `$args` reassignment in `Test-SharedPython`; installer tests still write fixtures under the checkout's `sandbox/tmp`.
+- Cleanup report (dry run, not applied): `maintain.cmd` lists 46 stale items, 130.9 MB (19 old rollbacks, 1 rollback past 14 days, 5 manifest snapshots, 4 pointer backups, 12 leaked temp folders, 3 smoke runs, 1 cache). 32 `audit-*` scratch files (45 KB) from earlier sessions sit in `sandbox/log`; they are not installer-owned.
 
 ## Standing items (carried forward)
 
 1. Track rea-agents releases; bump the exact pin only after an isolated install plus `rea doctor`, a real analysis and `rea mcp doctor` pass.
-2. Track Craft Anything releases (catalog at 0.6.1); bump the asset pattern when upstream changes the portable zip name, and re-run `tests/test_clean_room.py`.
+2. Track Craft Anything releases (catalog at 0.6.1); bump the asset pattern when upstream changes the portable zip name, and re-run the `clean-room` check.
 3. Keep sibling owners (`Ai tools` Forges, Unity MCPs, Blender, `Bundle-Splits`) as documented links, not copied toolchains.
 4. Keep this file to open work only; finished work goes to CHANGELOG.md.

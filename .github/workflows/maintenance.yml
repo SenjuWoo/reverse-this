@@ -20,8 +20,7 @@ jobs:
           python-version: "3.12"
       - name: catalog, encyclopedia and bundle contract
         run: |
-          python tests/test_catalog.py
-          python tests/test_encyclopedia.py
+          python scripts/verify.py --only catalog,encyclopedia
           python scripts/check_companions.py
       - name: critical upstream currency report
         run: python scripts/check_upstreams.py --json

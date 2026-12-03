@@ -50,7 +50,7 @@ The first run installs the catalog into `sandbox/tools` and writes stable shims 
 |---|---|
 | `-Only <id>[,<id>]` | install just those tools |
 | `-Plan` | print the catalog; no network, no writes |
-| `-Doctor` | inspect without downloading or writing: re-hash every installed tool and list catalog tools you have not installed as optional, so a kit built with `-Only` passes (a tool named with `-Only` must be present) |
+| `-Doctor` | inspect without downloading or writing: re-hash every installed tool and list catalog tools you have not installed as optional, so a kit built with `-Only` passes (a tool named with `-Only` must be present). It also checks that the JDK, .NET, Node or Python each shim is bound to still exists, prints the cause group and fix command for every failure, and with `-Json` returns one JSON document ending in a `failures` list |
 | `-Offline` | check receipts and files without network, setup or writes |
 | `-NoUpdate` | keep installed versions; missing selections can still install |
 | `-InstallRoot <dir>` | an isolated test kit whose shims and `re-triage` use that kit, not the shared owner |
@@ -114,7 +114,7 @@ maintain.cmd -All         # cleanup + update + tests
 
 A ZIP install updates its own source with `powershell -NoProfile -ExecutionPolicy Bypass -File .\Update-ReverseThis.ps1`; from 1.17.1 or older, run the latest release's copy once with `-Destination <your kit folder>` ([details](docs/standalone.md)).
 
-`Maintain.ps1` keeps the newest recovery copies, removes generated junk only under explicitly owned paths (`sandbox/tmp`, `sandbox/backups`, one smoke-run subtree, source `__pycache__`), validates the owner pointer and `installed.json` independently and repairs either record after a move, and never touches target work, tools outside the kit, or system temp. `-Test` in a released ZIP verifies the packaged catalog/version contract; in a source checkout it runs only the catalog and encyclopedia checks. It does not run the installer, isolation, scheduled-task, AOB or Windows delivery suites; use `tests/` for those.
+`Maintain.ps1` keeps one recovery copy per tool (14 days) and the newest state snapshot, removes generated junk only under explicitly owned paths (`sandbox/tmp`, `sandbox/backups`, one smoke-run subtree, source `__pycache__`), validates the owner pointer and `installed.json` independently and repairs either record after a move, and never touches target work, tools outside the kit, or system temp. `-Test` in a released ZIP verifies the packaged catalog/version contract; in a source checkout it runs only the catalog and encyclopedia checks. It does not run the installer, isolation, scheduled-task, AOB or Windows delivery suites; use `tests/` for those.
 
 A weekly `maintenance` workflow checks the catalog, encyclopedia and bundle contract without writing to any owner. `Register-Maintenance.ps1` optionally registers a user-scoped weekly task; it is not enabled automatically. It refuses unrecognized tasks, honors `-WhatIf` for run/remove/register, and escapes the scheduled command. Its output is appended to `%LOCALAPPDATA%\ReverseThis\maintenance.log`; remove the task with `Register-Maintenance.ps1 -Remove`. The task records an absolute owner path: after moving the kit, re-register from the new root. The old task then fails visibly if its path is gone; it does not run stale source.
 
@@ -160,7 +160,7 @@ flowchart TD
 
 - **One owner per machine.** `%LOCALAPPDATA%\ReverseThis\kit.json` names the canonical kit; another checkout reuses it, and `-InstallRoot` test kits never rewrite it.
 - **Receipts, not trust.** A cached install must match every file hash in its receipt; changed or missing receipts are rejected and recoverable. Shims carry their own receipts, so Doctor notices a missing, changed or linked shim.
-- **Updates keep your choices.** Normal runs update owned release, pip, npm and NuGet tools while preserving pins, newer valid versions and rollback backups.
+- **Updates keep your choices.** Normal runs update owned release, pip, npm and NuGet tools while preserving pins and newer valid versions, and keep one rollback copy per tool for 14 days.
 - **The target stays put.** Triage reads bytes, analyzers write to `sandbox/work`, and nothing in the kit executes a target for you.
 
 ## Safety and scope
@@ -170,8 +170,9 @@ Tools run with your account's permissions. This kit does not grant rights to gam
 ## Development and releases
 
 - Source lives in this Git checkout; installed payloads live under `sandbox/` and are ignored.
-- Version and changelog are updated together; CI runs catalog, encyclopedia, installer, isolation, entrypoint, runtime, standalone, maintenance and delivery checks; the Windows suites run under both Windows PowerShell 5.1 and PowerShell 7.
-- The release workflow builds twice from the exact green commit, requires identical bytes, attests the artifact, publishes it, and re-downloads it to compare.
+- `python scripts/verify.py` is the whole gate in one command and ends with a `failures` list (check, file, one-line cause); `--quick` runs the offline subset in seconds, `--live` adds the installed kit, `--json` prints one document. CI runs the same file under Windows PowerShell 5.1 and PowerShell 7.
+- Version and changelog are updated together.
+- The release workflow builds twice from the exact green commit, requires identical bytes, attests the artifact, publishes it, and re-downloads it to compare. The archive is stored uncompressed so `python scripts/build_release.py <zip> --commit <tag>` gives the published SHA-256 on any host.
 - Manual maintenance and recovery commands are in [docs/standalone.md](docs/standalone.md); release history is in [CHANGELOG.md](CHANGELOG.md).
 
 ## License

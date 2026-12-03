@@ -16,6 +16,8 @@ try {
     Set-Content -LiteralPath (Join-Path $sandbox 'work/keep.txt') -Value 'user work' -Encoding ASCII
     foreach ($n in 1..3) { Touch (Join-Path $sandbox "backups/tool-a-aaaaaaaa$n/file.txt") (10 - $n) }
     Touch (Join-Path $sandbox 'backups/tool-b-bbbbbbbb/file.txt') 1
+    Touch (Join-Path $sandbox 'backups/tool-c-cccccccc/file.txt') 20
+    foreach ($n in 1..2) { Touch (Join-Path $sandbox "backups/source-1.0.$n-dddddddd$n/file.txt") (5 - $n) }
     foreach ($n in 1..3) { Touch (Join-Path $sandbox "installed.json.pre-1.0.$n.json") (10 - $n) }
     foreach ($n in 1..4) { Touch (Join-Path $pointerDir "kit.json.pre-1.0.$n") (10 - $n) }
     Touch (Join-Path $sandbox 'tmp/old-install') 2
@@ -32,8 +34,16 @@ try {
     & $hostExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot '../Maintain.ps1') -Root $root -PointerPath $pointer -Apply
     if ($LASTEXITCODE -ne 0) { throw 'Maintain.ps1 failed' }
     if (-not (Test-Path -LiteralPath (Join-Path $sandbox 'backups/tool-a-aaaaaaaa3'))) { throw 'newest backup removed' }
-    if (-not (Test-Path -LiteralPath (Join-Path $sandbox 'backups/tool-a-aaaaaaaa2'))) { throw 'second backup removed' }
-    if (Test-Path -LiteralPath (Join-Path $sandbox 'backups/tool-a-aaaaaaaa1')) { throw 'old backup kept' }
+    # One rollback per tool; a lone rollback survives until it is older than the age limit.
+    foreach ($n in 1..2) { if (Test-Path -LiteralPath (Join-Path $sandbox "backups/tool-a-aaaaaaaa$n")) { throw "older backup $n kept" } }
+    if (-not (Test-Path -LiteralPath (Join-Path $sandbox 'backups/tool-b-bbbbbbbb'))) { throw 'the only recent rollback was removed' }
+    if (Test-Path -LiteralPath (Join-Path $sandbox 'backups/tool-c-cccccccc')) { throw 'a rollback past the age limit was kept' }
+    # Source rollbacks from different versions are one group.
+    if (-not (Test-Path -LiteralPath (Join-Path $sandbox 'backups/source-1.0.2-dddddddd2'))) { throw 'newest source rollback removed' }
+    if (Test-Path -LiteralPath (Join-Path $sandbox 'backups/source-1.0.1-dddddddd1')) { throw 'older source rollback kept' }
+    # The owner repair above wrote the newest snapshot (pre-move); every older one goes.
+    $snapshots = @(Get-ChildItem -LiteralPath $sandbox -File -Filter 'installed.json.pre-*.json')
+    if ($snapshots.Count -ne 1 -or $snapshots[0].Name -notlike 'installed.json.pre-move-*') { throw "state snapshots: expected only the newest, found $($snapshots.Name -join ', ')" }
     if (Test-Path -LiteralPath (Join-Path $sandbox 'tmp/old-install')) { throw 'old temp kept' }
     if (-not (Test-Path -LiteralPath (Join-Path $sandbox 'tmp/new-install'))) { throw 'new temp removed' }
     if (Test-Path -LiteralPath (Join-Path $sandbox 'work/runtime-smoke/run-old')) { throw 'old smoke run kept' }

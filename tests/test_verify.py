@@ -1,0 +1,58 @@
+"""The verify command is the single gate: its table covers every suite and it reports failures."""
+import importlib.util, json, subprocess, sys, tempfile, unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location("verify", ROOT / "scripts/verify.py")
+verify = importlib.util.module_from_spec(spec); spec.loader.exec_module(verify)
+
+
+class VerifyTests(unittest.TestCase):
+    def test_table_covers_every_suite_and_names_real_files(self):
+        listed = {suite[2] for suite in verify.SUITES}
+        on_disk = {"tests/" + path.name for path in (ROOT / "tests").glob("test_*.p*") if path.suffix in (".py", ".ps1")}
+        self.assertEqual(on_disk - listed, set(), "suite files missing from scripts/verify.py SUITES")
+        for path in listed:
+            self.assertTrue((ROOT / path).is_file(), path)
+        names = [suite[0] for suite in verify.SUITES]
+        self.assertEqual(len(names), len(set(names)))
+
+    def test_ci_runs_the_table_not_its_own_list(self):
+        for workflow in ("ci.yml", "maintenance.yml"):
+            text = (ROOT / ".github/workflows" / workflow).read_text(encoding="utf-8")
+            self.assertIn("scripts/verify.py", text, workflow)
+            self.assertNotRegex(text, r"(?m)^\s*(?:run: )?(?:python|\./)\s*tests/test_", workflow + " lists a suite by hand")
+
+    def test_failure_is_reported_with_check_file_and_cause(self):
+        with tempfile.TemporaryDirectory() as folder:
+            bad = Path(folder) / "bad.py"
+            bad.write_text("import sys\nprint('setup fine')\nprint('AssertionError: 2 != 3')\nprint('-' * 70)\nsys.exit(1)\n", encoding="utf-8")
+            good = Path(folder) / "good.py"
+            good.write_text("print('ok')\n", encoding="utf-8")
+            saved = verify.SUITES
+            verify.SUITES = [("bad", "py", str(bad), [], {"quick"}), ("good", "py", str(good), [], {"quick"})]
+            try:
+                report = verify.verify(quick=True)
+            finally:
+                verify.SUITES = saved
+        self.assertFalse(report["ok"])
+        self.assertEqual(report["passed"], 1)
+        self.assertEqual([failure["check"] for failure in report["failures"]], ["bad"])
+        self.assertEqual(report["failures"][0]["cause"], "AssertionError: 2 != 3")
+        self.assertIn("setup fine", Path(report["failures"][0]["log"]).read_text(encoding="utf-8"))
+
+    def test_unknown_check_is_a_usage_error_that_lists_the_checks(self):
+        done = subprocess.run([sys.executable, str(ROOT / "scripts/verify.py"), "--only", "nope"], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("unknown check nope", done.stderr)
+        self.assertIn("triage", done.stderr)
+
+    def test_json_mode_is_one_document(self):
+        done = subprocess.run([sys.executable, str(ROOT / "scripts/verify.py"), "--only", "encyclopedia", "--json"], capture_output=True, text=True)
+        report = json.loads(done.stdout)
+        self.assertEqual(done.returncode, 0, done.stdout)
+        self.assertEqual((report["ok"], report["failures"], report["passed"]), (True, [], 1))
+
+
+if __name__ == "__main__":
+    unittest.main()

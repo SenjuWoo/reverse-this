@@ -43,6 +43,16 @@ function Test-ReparsePoint {
     return $false
 }
 
+# `<tool-id>-<guid>` from the installer and `source-<version>-<guid>` from the updater:
+# every source rollback is one group, whatever version it came from.
+$RollbackDays = 14
+function Get-RollbackGroup {
+    param([string]$Name)
+    $group = if ($Name -match '^(.*?)-[0-9a-f]{8,}$') { $Matches[1] } else { $Name }
+    if ($group -match '^source-\d+\.\d+\.\d+$') { return 'source' }
+    return $group
+}
+
 # Only these paths can be deleted; target work, tools and manual payloads are excluded.
 function Test-CleanupAllowed {
     param([string]$Path)
@@ -66,9 +76,13 @@ function Add-Stale {
     if (-not (Test-CleanupAllowed $Path)) { [void]$failures.Add("refused non-owned cleanup target: $Path"); return }
     if (Test-ReparsePoint $Path) { [void]$failures.Add("refused linked cleanup target: $Path"); return }
     $item = Get-Item -LiteralPath $Path -Force
-    $bytes = if ($item.PSIsContainer) {
-        (Get-ChildItem -LiteralPath $Path -Recurse -File -Force -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum
-    } else { $item.Length }
+    $bytes = $item.Length
+    if ($item.PSIsContainer) {
+        # Windows PowerShell 5.1 deletes through a junction nested in the tree, so one link refuses the whole target.
+        $children = @(Get-ChildItem -LiteralPath $Path -Recurse -Force -ErrorAction SilentlyContinue)
+        if ($children | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint }) { [void]$failures.Add("refused cleanup target containing a link: $Path"); return }
+        $bytes = ($children | Where-Object { -not $_.PSIsContainer } | Measure-Object -Property Length -Sum).Sum
+    }
     [void]$stale.Add([pscustomobject]@{ Path = $Path; Reason = $Reason; Bytes = [int64]$(if ($null -eq $bytes) { 0 } else { $bytes }) })
 }
 
@@ -258,18 +272,20 @@ if (Test-Path -LiteralPath $sandbox -PathType Container) {
     }
     try {
         if ($Apply) { Repair-Owner }
-        # Newest two rollback payloads per tool and two state snapshots are the recovery floor.
+        # One rollback payload per tool, none older than $RollbackDays, and one state snapshot
+        # are the recovery floor (the installer applies the same rule after each run).
         $backups = Join-Path $sandbox 'backups'
         if (Test-Path -LiteralPath $backups) {
             $groups = Get-ChildItem -LiteralPath $backups -Directory -Force -ErrorAction SilentlyContinue |
-                Group-Object { if ($_.Name -match '^(.*?)-[0-9a-f]{8,}$') { $Matches[1] } else { $_.Name } }
+                Group-Object { Get-RollbackGroup $_.Name }
             foreach ($group in $groups) {
-                $group.Group | Sort-Object LastWriteTime -Descending | Select-Object -Skip 2 |
-                    ForEach-Object { Add-Stale $_.FullName 'old tool rollback' }
+                $ordered = @($group.Group | Sort-Object LastWriteTime -Descending)
+                $ordered | Select-Object -Skip 1 | ForEach-Object { Add-Stale $_.FullName 'old tool rollback' }
+                if ($ordered[0].LastWriteTime -lt (Get-Date).AddDays(-$RollbackDays)) { Add-Stale $ordered[0].FullName "tool rollback older than $RollbackDays days" }
             }
         }
         Get-ChildItem -LiteralPath $sandbox -File -Filter 'installed.json.pre-*.json' -ErrorAction SilentlyContinue |
-            Sort-Object LastWriteTime -Descending | Select-Object -Skip 2 |
+            Sort-Object LastWriteTime -Descending | Select-Object -Skip 1 |
             ForEach-Object { Add-Stale $_.FullName 'old installed-state snapshot' }
         if (Test-Path -LiteralPath $PointerPath) {
             Get-ChildItem -LiteralPath (Split-Path -Parent $PointerPath) -File -Filter 'kit.json.pre-*' -ErrorAction SilentlyContinue |

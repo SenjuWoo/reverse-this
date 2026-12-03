@@ -1,5 +1,46 @@
 # Changelog
 
+## 1.23.0 (2026-12-03)
+
+Doctor finds dead runtimes and is fast, one command verifies the source, and the kit stops piling up rollback copies.
+
+- `-Doctor` checks that the runtime each shim is bound to still exists. A shim records the
+  JDK, .NET, Node or Python found at install time; after a runtime update renamed that
+  folder (a JDK patch release does), every such tool failed while Doctor still reported
+  OK. It now fails with `bound to a runtime that is gone`, and a virtual environment whose
+  base Python was removed fails the same way.
+- Every Doctor failure prints its cause group (`missing`, `dependency`, `external`,
+  `payload`, `shim`, `toolchain`) and the exact command that fixes it. `-Doctor -Json`
+  returns one JSON document: counts, a row per tool, and a `failures` list with check,
+  group, file, cause and fix.
+- Doctor reads each tool folder once instead of up to three times with `Get-ChildItem`.
+  Measured on a full kit (96 tools, 82,000 files) with a warm file cache: 10.1 s before,
+  5.0 s after, identical output. A cold run on a hard disk is bound by the disk either way.
+- One rollback per tool. The installer kept every replaced payload forever (33 copies,
+  1.8 GB on the maintainer's kit). Each run now keeps the newest rollback copy of a tool
+  for 14 days and the newest pre-update manifest, logs what it pruned, keeps every copy of
+  a tool that failed in that run, and refuses a copy that contains a link. `maintain.cmd`
+  reports with the same rule; source rollbacks written by the updater count as one group
+  (each version used to be its own group and was never pruned). A rollback is dated from
+  the moment it was set aside, not from the old install.
+- `python scripts/verify.py` runs every check CI requires and ends with a `failures` list
+  (check, file, one-line cause). `--quick` is the offline subset (about 5 s), `--live`
+  adds the installed kit, `--json` prints one document, `--only` picks checks. CI and the
+  weekly workflow call it, so there is one suite list; a test fails when a `tests/test_*`
+  file is missing from it.
+- Release archives are reproducible on any host. Entries are stored uncompressed, because
+  deflate output depends on the zlib a Python build ships; `build_release.py <zip>
+  --commit <tag>` now gives the published SHA-256 on Windows and Linux alike. The archive
+  grows from about 205 KB to about 570 KB.
+- `AGENTS.md` is 31% smaller (21.0 KB to 14.4 KB): the 85-row job-to-command table, the
+  runtime requirements and the retired ids moved to `docs/tools.md`, and the contract
+  keeps the ten most used routes plus the pointer. A test requires a row for every shim
+  the catalog installs; it found four the table never listed (`texdiag`, `texassemble`,
+  `qrenderdoc`, `peview`) and `ilspy`.
+- `sandbox/log/modkit.log` rolls over to `modkit.log.1` past 2 MB.
+- `pe-recon --help` exits 0 (it returned 2); `re-triage --version` prints the schema version.
+- Removed two stale tracked files: `AUDIT.md` (a November audit note) and the empty `CURRENT.txt`.
+
 ## 1.22.1 (2026-12-03)
 
 Repairs what the 1.22.0 wording pass broke; the new wording and the Reverse THIS! name stay.
