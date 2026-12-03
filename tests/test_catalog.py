@@ -78,9 +78,12 @@ def doc_integrity_errors():
     # The Starter Bundle's routing skill for this kit is `reverse-engineering`.
     if "`reverse-engineering`" not in upstream:
         errors.append("skills/reverse-api-engineer/UPSTREAM.md must name the bundle's `reverse-engineering` skill")
-    tracked = subprocess.run(["git", "-C", str(ROOT), "ls-files", "docs/superpowers", "docs/TERMINOLOGY_MAP.md"],
-                             capture_output=True, text=True)
-    if tracked.returncode == 0 and tracked.stdout.strip():
+    try:
+        tracked = subprocess.run(["git", "-C", str(ROOT), "ls-files", "docs/superpowers", "docs/TERMINOLOGY_MAP.md"],
+                                 capture_output=True, text=True)
+    except OSError:
+        tracked = None  # no git on this machine: the builder exclusion still guards the product
+    if tracked and tracked.returncode == 0 and tracked.stdout.strip():
         errors.append("internal working plans are tracked: " + ", ".join(tracked.stdout.split()))
     return errors
 
