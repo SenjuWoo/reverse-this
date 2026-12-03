@@ -20,7 +20,7 @@ Good: "As of the ReShade 6.x effect runtime (2026-10), the game depth texture is
 | ReShade effect depth input is read-only | ReShade effect runtime, 6.x (2026-10) | A ReShade add-on (C++ API) can issue draws; a D3D11 draw/depth hook is the engine-level route. Re-test if effects gain writable depth. |
 | A ReShade effect renders a fullscreen pass, not a mesh | ReShade effect runtime | Use an add-on, a proxy DLL or an engine hook for geometry. Re-test after an effect-runtime API change. |
 | UE3/UE4 cooked packages strip source names | Cooked UE builds | Runtime object-name tables, SDK dumps, or a reimplementation. Re-test with a newer cooker or a title that ships symbols. |
-|| Native binary analyzers output approximations | Named analyzer and version | Use a debugger or tracer as ground truth; a newer analyzer may improve the result. |
+| Recovered native pseudo-C is an approximation | Named analyzer and version | Use a debugger or tracer as ground truth; a newer analyzer may improve the result. |
 | The catalog installs one verified asset per tool | This installer's current catalog | Place any other tool in `sandbox/manual/<name>/`; update the catalog pattern when upstream changes. |
 | One live kit per user | This installer's ownership model | Use `-InstallRoot` for isolated kits; the pointer is a safety rule, not a capability limit. |
 | Anti-cheat tolerance is game- and patch-specific | The game's current official policy, not a tool capability | Check the policy and record its date; cosmetic-only, no competitive advantage, user accepts the account risk. Re-test after a patch. See `anticheat-risk.md`. |

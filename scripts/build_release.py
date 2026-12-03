@@ -27,6 +27,9 @@ def build(root: Path, output: Path, commit: str = 'HEAD') -> dict:
                 raise ValueError('Unsafe product source: '+name)
             if 'changelog' in rel.stem.casefold() and rel.suffix.casefold() in {'.txt','.md','.rst'}:
                 continue
+            # Agent working plans (superpowers writes them to docs/superpowers) are never product.
+            if rel.parts[:2] == ('docs','superpowers'):
+                continue
             data = source.read(entry)
             if rel.suffix.casefold() in {'.ps1','.cmd','.bat'}:
                 data = data.replace(b'\r\n',b'\n').replace(b'\n',b'\r\n')

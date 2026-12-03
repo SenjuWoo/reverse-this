@@ -135,6 +135,15 @@ class FileFormats(Fixture):
             with self.subTest(name=name):
                 self.assertEqual(self.identify(name, data)["id"], expected)
 
+    def test_switch_containers_by_their_real_magic_offsets(self):
+        # NSP is a PFS0 partition; XCI starts with a 0x100-byte signature, then HEAD.
+        self.assertEqual(self.identify("game.nsp", b"PFS0" + b"\x00" * 60)["id"], "switch")
+        self.assertEqual(self.identify("game.xci", b"\x11" * 0x100 + b"HEAD" + b"\x00" * 60)["id"], "switch")
+        self.assertEqual(self.identify("main", b"NSO0" + b"\x00" * 60)["id"], "switch")
+        self.assertEqual(self.identify("app.nro", b"\x00" * 0x10 + b"NRO0" + b"\x00" * 60)["id"], "switch")
+        # A text file that happens to start with HEAD is not a cartridge image.
+        self.assertNotEqual(self.identify("request.log", b"HEAD / HTTP/1.1\r\nHost: x\r\n")["id"], "switch")
+
     def test_unreal_pak_confidence_follows_the_footer(self):
         real = self.identify("game.pak", b"\x00" * 256 + b"\xe1\x12\x6f\x5a" + b"\x00" * 40)
         self.assertEqual((real["id"], real["confidence"]), ("unreal-pak", "high"))

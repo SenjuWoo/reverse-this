@@ -21,7 +21,7 @@ The user installs once and then asks. Do not hand the user a command list or ask
 
 ## Reuse Reverse THIS!
 
-Resolve `%LOCALAPPDATA%\\ReverseThis\\kit.json`, parse its `kit_root`, and verify
+Resolve `%LOCALAPPDATA%\ReverseThis\kit.json`, parse its `kit_root`, and verify
 that root, `sandbox/installed.json` and the selected `sandbox/bin` shim exist.
 An explicit verified conversation path is a fallback. Do not search entire
 drives or reinstall another Ghidra/Java/.NET/tool suite. Run the selected shim's
@@ -36,11 +36,11 @@ install it through this standalone workbench; reuse an existing compatible share
 
 ```powershell
 powershell -NoProfile -File Install-Modkit.ps1 -Only rea
-rea --help
-rea analyze-javascript-application "<owned extracted app or ASAR>" --format json
+sandbox\bin\rea.cmd --help
+sandbox\bin\rea.cmd analyze-javascript-application "<owned extracted app or ASAR>" --format json
 ```
 
-Resolve the installed CLI from PATH. Other operations start with
+Call it through the kit shim `sandbox\bin\rea.cmd`, which carries the kit JDK and Ghidra. Other operations start with
 `rea <subcommand> --help`; don't guess their arguments. Use an owned lab copy,
 retain evidence/digests on disk and send only the fields the question needs to
 the model. Static observations are not runtime behavior or recovered source.
@@ -75,8 +75,15 @@ subprocess.run([bin_dir + r"\rea.cmd", "mcp", "add", *sum([["--agent", c] for c 
                 "--command", '"%s"' % (bin_dir + r"\rea-mcp.cmd")], check=True)
 ```
 
-Claude Code: `claude mcp add-json --scope user rea` with
-`{"type":"stdio","command":"<kit>\\sandbox\\bin\\rea-mcp.cmd","args":[]}`.
+Claude Code: register where analysis happens, not at user scope. A user-scope server
+sends its tool names and instructions with every request of every project (REA plus
+Craft Anything measured about 155 names and 2.9k characters of instructions, 2026-12-02).
+Prefer `claude mcp add-json --scope project rea` run inside the analysis workspace (it
+writes that folder's `.mcp.json`), or the Starter Bundle toolbox, which starts a server on
+demand; the JSON is
+`{"type":"stdio","command":"<kit>\\sandbox\\bin\\rea-mcp.cmd","args":[]}`. `--scope user`
+still works when analysis is your everyday work. The same applies to
+`craft-anything-cli setup` ([clean-room.md](clean-room.md)).
 
 Pass the quoted launcher path through Python (or PowerShell 7): Windows PowerShell 5.1
 drops the inner quotes and REA then splits the path at its spaces. Clients whose

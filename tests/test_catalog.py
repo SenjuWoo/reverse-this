@@ -2,6 +2,7 @@
 
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -40,6 +41,48 @@ def release_api(repo, release):
     if release:
         return "https://api.github.com/repos/{0}/releases/tags/{1}".format(repo, release)
     return "https://api.github.com/repos/{0}/releases/latest".format(repo)
+
+
+DATED_RECORDS = {"CHANGELOG.md", "PLAN.md", "VALIDATION.md", "AUDIT.md", "FIELD-REPORTS.md"}
+
+
+def current_docs():
+    """Markdown an agent reads as current guidance. Dated records (changelog, plan,
+    validation and audit evidence) quote old paths on purpose, and docs/superpowers
+    holds local, ignored working plans; none of those is checked."""
+    paths = list(ROOT.glob("*.md"))
+    for folder in ("docs", "encyclopedia", "kit", "skills"):
+        paths += (ROOT / folder).rglob("*.md")
+    return [p for p in paths if p.name not in DATED_RECORDS and "superpowers" not in p.relative_to(ROOT).parts]
+
+
+def doc_integrity_errors():
+    """Renames and bulk rewrites must not leave dangling references or broken tables."""
+    errors = []
+    for path in current_docs():
+        rel = path.relative_to(ROOT).as_posix()
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for number, line in enumerate(text.splitlines(), 1):
+            if line.startswith("||"):
+                errors.append("{0}:{1} table row starts with || (renders as a broken row)".format(rel, number))
+        for match in re.finditer(r"\]\(([^)#\s]+)(?:#[^)]*)?\)", text):
+            target = match.group(1)
+            if not target.startswith(("http://", "https://", "mailto:")) and not (path.parent / target).exists():
+                errors.append("{0} links to missing {1}".format(rel, target))
+        for match in re.finditer(r"`((?:docs|encyclopedia|kit|scripts|tests|skills)/[\w./-]+\.(?:md|py|ps1|json))`", text):
+            if not (ROOT / match.group(1)).exists():
+                errors.append("{0} names missing file {1}".format(rel, match.group(1)))
+        if "%LOCALAPPDATA%\\\\ReverseThis" in text:
+            errors.append("{0} doubles the backslashes in the owner pointer path".format(rel))
+    upstream = (ROOT / "skills/reverse-api-engineer/UPSTREAM.md").read_text(encoding="utf-8")
+    # The Starter Bundle's routing skill for this kit is `reverse-engineering`.
+    if "`reverse-engineering`" not in upstream:
+        errors.append("skills/reverse-api-engineer/UPSTREAM.md must name the bundle's `reverse-engineering` skill")
+    tracked = subprocess.run(["git", "-C", str(ROOT), "ls-files", "docs/superpowers", "docs/TERMINOLOGY_MAP.md"],
+                             capture_output=True, text=True)
+    if tracked.returncode == 0 and tracked.stdout.strip():
+        errors.append("internal working plans are tracked: " + ", ".join(tracked.stdout.split()))
+    return errors
 
 
 def main():
@@ -175,6 +218,8 @@ def main():
         for count in re.findall(r"(\d+) catalog tools", state_path.read_text(encoding="utf-8")):
             if int(count) != len(ids):
                 errors.append("STATE.md says {0} catalog tools; catalog has {1}".format(count, len(ids)))
+
+    errors += doc_integrity_errors()
 
     if errors:
         print("\n".join(errors))

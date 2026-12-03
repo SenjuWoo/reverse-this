@@ -94,7 +94,7 @@
     {
       "id": "ilspy",
       "name": "ILSpy",
-      "job": ".NET binary analyzer GUI, self-contained.",
+      "job": ".NET assembly browser with C# source recovery, GUI, self-contained.",
       "method": "github-release",
       "repo": "icsharpcode/ILSpy",
       "asset_pattern": "^ILSpy_windows_selfcontained_.+-x64\\.zip$",
@@ -108,7 +108,7 @@
     {
       "id": "ilspycmd",
       "name": "ilspycmd",
-      "job": ".NET binary analyzer CLI. This is what an agent should run.",
+      "job": ".NET C# source recovery CLI. This is what an agent should run.",
       "method": "dotnet-tool",
       "package": "ilspycmd",
       "shims": [
@@ -378,7 +378,7 @@
     {
       "id": "jadx",
       "name": "JADX",
-      "job": "Android DEX/APK and Java bytecode analyzer, CLI and GUI.",
+      "job": "Android DEX/APK and Java bytecode to Java source, CLI and GUI.",
       "method": "github-release",
       "repo": "skylot/jadx",
       "asset_pattern": "^jadx-[0-9].+\\.zip$",
@@ -494,7 +494,7 @@
     {
       "id": "vineflower",
       "name": "Vineflower",
-      "job": "JVM bytecode analyzer JAR; a second opinion for JADX output.",
+      "job": "JVM bytecode to Java source, JAR; a second opinion for JADX output.",
       "method": "github-release",
       "repo": "Vineflower/vineflower",
       "asset_pattern": "^vineflower-[0-9.]+\\.jar$",
@@ -988,7 +988,7 @@
     {
       "id": "crowbar",
       "name": "Crowbar",
-      "job": "Source engine model compiler and analyzer. The 7-Zip archive.",
+      "job": "Source engine model compiler and MDL-to-QC/SMD recovery. The 7-Zip archive.",
       "method": "github-release",
       "repo": "ZeqMacaw/Crowbar",
       "asset_pattern": "^Crowbar_.+\\.7z$",
@@ -1049,7 +1049,7 @@
     {
       "id": "undertalemodtool",
       "name": "UndertaleModTool",
-      "job": "GameMaker data.win editor and analyzer, GUI.",
+      "job": "GameMaker data.win editor with code recovery, GUI.",
       "method": "github-release",
       "repo": "UnderminersTeam/UndertaleModTool",
       "asset_pattern": "^UndertaleModTool_v.+-Windows\\.zip$",

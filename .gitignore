@@ -14,3 +14,4 @@ sandbox/manual/*
 __pycache__/
 *.pyc
 .venv/
+docs/superpowers/

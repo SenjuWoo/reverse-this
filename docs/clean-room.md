@@ -109,7 +109,9 @@ evidence to one project; `--inbox <dir>` posts questions and approvals for a per
 GUI; `--restricted` turns off machine-acting tools on a shared host.
 
 Registration is the user's call: `craft-anything-cli setup --client <name>` writes the entry and the
-skill into that agent's config. The kit leaves agent configuration alone.
+skill into that agent's config. The kit leaves agent configuration alone. A user-wide registration
+rides along in every request of every project; scope it to the analysis workspace or start it on
+demand where the client allows (see [binary-analysis.md](binary-analysis.md), "Claude Code").
 
 ## Limits to verify
 
