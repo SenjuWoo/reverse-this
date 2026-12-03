@@ -90,7 +90,7 @@ $backup = $null
 try {
     New-Item -ItemType Directory -Path $temp | Out-Null
     if (-not $Archive) {
-        $release = Invoke-RestMethod -Uri 'https://api.github.com/repos/SenjuWoo/reverse-this/releases/latest' -Headers @{ 'User-Agent'='ReverseTHIS-Updater' } -UseBasicParsing
+        $release = Invoke-RestMethod -Uri 'https://api.github.com/repos/SenjuWoo/reverse-this/releases/latest' -Headers @{ 'User-Agent'='ReverseTHIS-Updater' } -UseBasicParsing -TimeoutSec 60
         if ($release.tag_name -notmatch '^v\d+\.\d+\.\d+$') { throw 'Invalid official release version.' }
         if ([version]$release.tag_name.TrimStart('v') -le [version]$currentVersion) { Write-Host 'Workbench source is current or newer.'; exit 0 }
         $assets = @($release.assets | Where-Object { $_.name -eq ('Reverse-This-' + $release.tag_name.TrimStart('v') + '.zip') })
@@ -99,7 +99,16 @@ try {
         $url = [string]$assets[0].browser_download_url
         if ($url -notmatch '^https://github\.com/SenjuWoo/reverse-this/releases/download/v\d+\.\d+\.\d+/Reverse-This-\d+\.\d+\.\d+\.zip$') { throw 'Unexpected official archive URL.' }
         $Archive = Join-Path $temp 'release.zip'
-        Invoke-WebRequest -Uri $url -OutFile $Archive -UseBasicParsing
+        # Same limits as the installer: a stall (under 1 byte/s for 2 minutes) or a 30 s connect
+        # failure is retried, then fails; PowerShell 7's Invoke-WebRequest would wait forever.
+        $curl = Join-Path $env:SystemRoot 'System32\curl.exe'
+        if (-not (Test-Path -LiteralPath $curl -PathType Leaf)) { throw 'curl.exe is not in System32' }
+        # Windows PowerShell 5.1 turns redirected native stderr into errors; curl's own exit code decides.
+        $previousPreference = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        try { & $curl -sS -L --proto '=https' --proto-redir '=https' --fail --retry 3 --retry-delay 2 --connect-timeout 30 --speed-limit 1 --speed-time 120 -A 'ReverseTHIS-Updater' -o $Archive $url }
+        finally { $ErrorActionPreference = $previousPreference }
+        if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $Archive -PathType Leaf)) { throw "Official archive download failed ($LASTEXITCODE)." }
     }
     if ($Sha256 -notmatch '^[a-fA-F0-9]{64}$' -or (Get-FileHash -LiteralPath $Archive -Algorithm SHA256).Hash -ne $Sha256) { throw 'Source archive SHA-256 mismatch or missing expected digest.' }
     Add-Type -AssemblyName System.IO.Compression.FileSystem

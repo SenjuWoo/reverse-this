@@ -62,7 +62,7 @@ class ProductTests(unittest.TestCase):
             def git(*args):
                 return subprocess.run(['git','-C',str(root),*args],check=True,capture_output=True)
             git('init','-q');git('config','user.name','Fixture');git('config','user.email','fixture@example.invalid')
-            for name in builder.PRODUCT_FILES|builder.ENCYCLOPEDIA_REQUIRED|{'catalog/tools.json','STATE.md','CHANGELOG.txt','tests/private.py','docs/CHANGELOG.md'}:
+            for name in builder.PRODUCT_FILES|builder.ENCYCLOPEDIA_REQUIRED|{'catalog/tools.json','STATE.md','CHANGELOG.txt','tests/private.py','docs/CHANGELOG.md','docs/superpowers/plans/agent-plan.md'}:
                 p=root/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text('1.0.0' if name=='VERSION' else 'original')
             git('add','.');git('commit','-qm','fixture')
             (root/'docs/private.txt').write_text('untracked private');(root/'sandbox').mkdir();(root/'sandbox/secret.txt').write_text('private')
@@ -93,5 +93,17 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertNotIn('\n    if: github.event.workflow_run',wf)
         self.assertIn('if [ "$CI_GREEN" != "true" ]',wf)
         for forbidden in ('gh release delete','--clobber','git push --force','git tag -f'):self.assertNotIn(forbidden,wf)
+
+class UpdaterNetworkTests(unittest.TestCase):
+    def test_updater_network_calls_are_bounded(self):
+        # Under PowerShell 7 an unbounded Invoke-WebRequest never gives up on a stalled
+        # connection; the installer's curl stall limits (1.18.1) apply to the updater too.
+        text=(ROOT/'Update-ReverseThis.ps1').read_text(encoding='utf-8')
+        code=[line for line in text.splitlines() if not line.lstrip().startswith('#')]
+        code='\n'.join(code)
+        self.assertNotIn('Invoke-WebRequest',code)
+        for flag in ('--speed-limit','--speed-time','--connect-timeout',"--proto '=https'"):self.assertIn(flag,text)
+        for line in text.splitlines():
+            if 'Invoke-RestMethod' in line:self.assertIn('-TimeoutSec',line)
 
 if __name__=='__main__':unittest.main()

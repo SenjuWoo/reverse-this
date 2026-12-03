@@ -1,6 +1,6 @@
 <div align="center">
 
-![Reverse THIS!: the steel-blue terminal mark beside the tagline 'A one-click Windows binary analysis and inspection workbench for you and your AI agents', over the chips Ghidra · Frida, Unity · Unreal, re-triage and hash-checked](assets/presentation/hero.png)
+![Reverse THIS!: the steel-blue terminal mark beside the one-click workbench tagline, over the chips Ghidra · Frida, Unity · Unreal, re-triage and hash-checked](assets/presentation/hero.png)
 
 [![CI](https://github.com/SenjuWoo/reverse-this/actions/workflows/ci.yml/badge.svg)](https://github.com/SenjuWoo/reverse-this/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/SenjuWoo/reverse-this?label=release&color=33566E&labelColor=0d1117)](https://github.com/SenjuWoo/reverse-this/releases/latest)

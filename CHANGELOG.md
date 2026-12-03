@@ -1,9 +1,43 @@
 # Changelog
 
+## 1.22.1 (2026-12-03)
+
+Repairs what the 1.22.0 wording pass broke; the new wording and the Reverse THIS! name stay.
+
+- Release archives no longer carry agent working plans: `docs/superpowers/` and
+  `docs/TERMINOLOGY_MAP.md` (shipped in 1.22.0) are out of the repository and the
+  builder skips `docs/superpowers/`; updating from 1.22.0 removes them. The map
+  also misnamed REA, which upstream expands as "Reverse Engineer Anything".
+- Broken references fixed: `AGENTS.md` pointed at the renamed
+  `docs/reverse-engineering.md` (now `docs/binary-analysis.md`); two table rows in
+  `docs/coverage.md` and `encyclopedia/CLAIMS.md` were malformed; the vendored
+  web API skill note named a nonexistent bundle skill (it is `reverse-engineering`);
+  `docs/binary-analysis.md` doubled the backslashes in the owner pointer path and
+  told agents to take `rea` from PATH instead of the kit shim.
+- Catalog descriptions for ILSpy, ilspycmd, JADX, Vineflower, Crowbar and
+  UndertaleModTool say what each tool recovers again (C#, Java, QC/SMD, game code)
+  instead of a generic "analyzer".
+- `re-triage` recognises Nintendo Switch NSP (`PFS0`) and XCI (`HEAD` at 0x100)
+  files; it used to look for `HEAD` at offset 0, so real cartridge images came
+  back unknown and any file starting with "HEAD" was called a Switch container.
+- `Update-ReverseThis.ps1` downloads with the installer's curl stall and connect
+  limits and bounds its release lookup to 60 s; under PowerShell 7 a stalled
+  download could wait forever.
+- MCP registration guidance: register REA and Craft Anything per analysis
+  workspace (project scope) or on demand, since a user-scope server rides along in
+  every request of every project. Existing registrations are untouched.
+- New guards that failed before the fixes: current docs may not link to missing
+  files, start a table row with `||` or double the pointer path's backslashes;
+  internal plans may not be tracked or packaged; Switch magic offsets; bounded
+  updater network calls.
+
 ## 1.22.0 (2026-12-02)
 
-- Internal terminology updates across documentation and user-facing text; tool names (re-triage, REA, rea) and brand "Reverse THIS!" unchanged
-- All tests updated; CI green, alerts 0/0/0
+- Wording pass across documentation and catalog descriptions ("reverse
+  engineering" to "binary analysis", "decompiler" to "analyzer"); tool names
+  (re-triage, REA, rea) and the Reverse THIS! name unchanged. No code or test
+  changes. It also shipped two internal planning documents and broke several
+  references; 1.22.1 repairs both.
 
 ## 1.21.0 (2026-12-01)
 

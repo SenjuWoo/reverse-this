@@ -262,7 +262,8 @@ def identify_file(path: Path) -> dict:
         return answer("red-archive", ["REDengine archive magic"])
     if head[:4] == b"DDS ":
         return answer("dds", ["DDS magic"])
-    if head[:4] in (b"NSO0", b"NRO0", b"HEAD") or head[0x10:0x14] == b"NRO0":
+    # NSP is a PFS0 partition; an XCI card image has a 0x100-byte signature before HEAD.
+    if head[:4] in (b"NSO0", b"NRO0", b"PFS0") or head[0x10:0x14] == b"NRO0" or head[0x100:0x104] == b"HEAD":
         return answer("switch", ["Nintendo Switch container magic"])
     if head[:4] == b"\x1bLua":
         details = {"lua_version": "%d.%d" % (head[4] >> 4, head[4] & 15)}
