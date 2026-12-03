@@ -41,6 +41,17 @@ class VerifyTests(unittest.TestCase):
         self.assertEqual(report["failures"][0]["cause"], "AssertionError: 2 != 3")
         self.assertIn("setup fine", Path(report["failures"][0]["log"]).read_text(encoding="utf-8"))
 
+    def test_ci_prints_the_failed_output_because_its_temp_folder_is_lost(self):
+        with tempfile.TemporaryDirectory() as folder:
+            bad = Path(folder) / "bad.py"
+            bad.write_text("import sys\nprint('only-in-the-full-log')\nsys.exit(1)\n", encoding="utf-8")
+            code = ("import importlib.util,sys;s=importlib.util.spec_from_file_location('v',r'%s');v=importlib.util.module_from_spec(s);"
+                    "s.loader.exec_module(v);v.SUITES=[('bad','py',r'%s',[],{'quick'})];sys.exit(v.main(['--quick']))" % (ROOT / "scripts/verify.py", bad))
+            import os
+            done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=dict(os.environ, CI="true"))
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("only-in-the-full-log", done.stdout)
+
     def test_unknown_check_is_a_usage_error_that_lists_the_checks(self):
         done = subprocess.run([sys.executable, str(ROOT / "scripts/verify.py"), "--only", "nope"], capture_output=True, text=True)
         self.assertEqual(done.returncode, 2)

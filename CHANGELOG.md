@@ -32,11 +32,11 @@ Doctor finds dead runtimes, one command verifies the source, and the kit stops p
   deflate output depends on the zlib a Python build ships; `build_release.py <zip>
   --commit <tag>` now gives the published SHA-256 on Windows and Linux alike. The archive
   grows from about 205 KB to about 570 KB.
-- `AGENTS.md` is 31% smaller (21.0 KB to 14.4 KB): the 85-row job-to-command table, the
+- `AGENTS.md` is 31% smaller (21.0 KB to 14.4 KB): the job-to-command table (about 80 rows), the
   runtime requirements and the retired ids moved to `docs/tools.md`, and the contract
   keeps the ten most used routes plus the pointer. A test requires a row for every shim
-  the catalog installs; it found four the table never listed (`texdiag`, `texassemble`,
-  `qrenderdoc`, `peview`) and `ilspy`.
+  the catalog installs; it found five the table never listed (`ilspy`, `texdiag`,
+  `texassemble`, `qrenderdoc`, `peview`).
 - `sandbox/log/modkit.log` rolls over to `modkit.log.1` past 2 MB.
 - `pe-recon --help` exits 0 (it returned 2); `re-triage --version` prints the schema version.
 - Removed two stale tracked files: `AUDIT.md` (a November audit note) and the empty `CURRENT.txt`.

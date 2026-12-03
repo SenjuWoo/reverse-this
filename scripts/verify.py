@@ -212,6 +212,10 @@ def main(argv: list[str] | None = None) -> int:
         print("failures: %s" % ("none" if report["ok"] else ""))
         for failure in report["failures"]:
             print("  %s (%s): %s\n    log: %s" % (failure["check"], failure["file"], failure["cause"], failure["log"]))
+        if args.verbose or os.environ.get("CI"):
+            # A CI runner's temp folder is gone after the job, so the evidence goes in the job log.
+            for failure in report["failures"]:
+                print("\n===== %s =====\n%s" % (failure["check"], Path(failure["log"]).read_text(encoding="utf-8")), flush=True)
     return 0 if report["ok"] else 1
 
 
