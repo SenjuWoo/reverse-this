@@ -1,4 +1,4 @@
-# Plan (2026-12-03 upgrade audit of 1.22.1; target 1.23.0)
+# Plan (2026-12-03 upgrade audit of 1.22.1; released as 1.23.0)
 
 Baseline @ abd04a9 (v1.22.1): 13 Python suites, `-SelfTest`, `-Plan`, 7 PowerShell suites pass under Windows PowerShell 5.1; remote ci/release green on abd04a9; alerts 0/0/0; no open PRs or issues; every pinned upstream current (`check_upstreams`). No red baseline. PowerShell 7, ruff and PSScriptAnalyzer are not installed on this machine (CI covers PowerShell 7).
 
@@ -6,18 +6,18 @@ The previous plan (1.22.1 repair, all rows complete) is `git show abd04a9:PLAN.m
 
 | ID | Task | Status | Depends on | Verify | Evidence |
 |---|---|---|---|---|---|
-| U1 | Doctor passes a tool whose bound runtime (JDK, .NET, Node, Python, venv base) is gone | pending | - | cmd:python scripts/verify.py --only standalone | - |
-| U2 | Doctor failures carry cause group + fix command; `-Doctor -Json` is one document with `failures` | pending | U1 | cmd:python scripts/verify.py --only standalone | - |
-| U3 | Rollback copies never pruned by the installer; Maintain kept two per tool and never grouped `source-<version>` | pending | - | cmd:python scripts/verify.py --only installer,maintain | - |
-| U4 | Local-script installs leak an empty `sandbox/tmp/local-*` folder per run | pending | - | cmd:python scripts/verify.py --only installer | - |
-| U5 | No single verify command; CI, maintenance workflow and VALIDATION.md each kept their own suite list | pending | - | cmd:python scripts/verify.py | - |
-| U6 | Doctor walks each tool tree up to three times with Get-ChildItem | pending | - | cmd:powershell -NoProfile -ExecutionPolicy Bypass -File Install-Modkit.ps1 -Doctor | - |
-| U7 | Release zip bytes differ between hosts (deflate depends on the Python build's zlib) | pending | - | cmd:python scripts/verify.py --only delivery | - |
-| U8 | AGENTS.md carries the 85-row tool table in every session; table missed 5 shims | pending | - | cmd:python scripts/verify.py --only catalog | - |
-| U9 | `modkit.log` never rotates (26k lines) | pending | - | cmd:python scripts/verify.py --only installer | - |
-| U10 | `pe-recon --help` exits 2; `re-triage` has no `--version` | pending | - | cmd:python scripts/verify.py --only pe-recon,triage,kit-tools | - |
-| U11 | Stale tracked files `AUDIT.md`, empty `CURRENT.txt`; STATE.md is 14.5 KB of history | pending | - | file:STATE.md | - |
-| R1 | VERSION 1.23.0, full gate, verifier, push, exact-SHA checks, release, asset hash equals a local rebuild | pending | all | file:VALIDATION.md | - |
+| U1 | Doctor passes a tool whose bound runtime (JDK, .NET, Node, Python, venv base) is gone | complete | - | cmd:python scripts/verify.py --only standalone || cmd:python scripts/verify.py --only standalone @ f34fd12 exit=0; live -Doctor -Json: 96 ok, 0 failed |
+| U2 | Doctor failures carry cause group + fix command; `-Doctor -Json` is one document with `failures` | complete | U1 | cmd:python scripts/verify.py --only standalone || cmd:python scripts/verify.py --only standalone @ f34fd12 exit=0 (toolchain, healthy and early-failure JSON cases) |
+| U3 | Rollback copies never pruned by the installer; Maintain kept two per tool and never grouped `source-<version>` | complete | - | cmd:python scripts/verify.py --only installer,maintain || cmd:python scripts/verify.py --only installer,maintain @ f34fd12 exit=0; real isolated install pruned 4 seeded items |
+| U4 | Local-script installs leak an empty `sandbox/tmp/local-*` folder per run | complete | - | cmd:python scripts/verify.py --only installer || cmd:python scripts/verify.py --only installer @ f34fd12 exit=0; real isolated install left 0 entries in sandbox/tmp |
+| U5 | No single verify command; CI, maintenance workflow and VALIDATION.md each kept their own suite list | complete | - | cmd:python scripts/verify.py || cmd:python scripts/verify.py @ f34fd12 exit=0 (23 passed); ci run 47225049545 success on Linux, powershell, pwsh |
+| U6 | Doctor walks each tool tree up to three times with Get-ChildItem | complete | - | cmd:powershell -NoProfile -ExecutionPolicy Bypass -File Install-Modkit.ps1 -Doctor || cmd:Install-Modkit.ps1 -Doctor @ f34fd12 exit=0; warm 10.1 s -> 5.0 s, identical output |
+| U7 | Release zip bytes differ between hosts (deflate depends on the Python build's zlib) | complete | - | cmd:python scripts/verify.py --only delivery || cmd:python scripts/verify.py --only delivery @ f34fd12 exit=0; local build sha256 f11fadb0...0e3a equals the published asset |
+| U8 | AGENTS.md carries the 85-row tool table in every session; table missed 5 shims | complete | - | cmd:python scripts/verify.py --only catalog || cmd:python scripts/verify.py --only catalog @ f34fd12 exit=0; AGENTS.md 21,021 -> 14,401 bytes |
+| U9 | `modkit.log` never rotates (26k lines) | complete | - | cmd:python scripts/verify.py --only installer || cmd:python scripts/verify.py --only installer @ f34fd12 exit=0; real isolated install rolled a 3 MB log to modkit.log.1 |
+| U10 | `pe-recon --help` exits 2; `re-triage` has no `--version` | complete | - | cmd:python scripts/verify.py --only pe-recon,triage,kit-tools || cmd:python scripts/verify.py --only pe-recon,triage,kit-tools @ f34fd12 exit=0; shims: pe-recon --help exit 0, re-triage --version |
+| U11 | Stale tracked files `AUDIT.md`, empty `CURRENT.txt`; STATE.md is 14.5 KB of history | complete | - | file:STATE.md || file:STATE.md @ f34fd12 (14,565 -> 4,3xx bytes); AUDIT.md and CURRENT.txt removed |
+| R1 | VERSION 1.23.0, full gate, verifier, push, exact-SHA checks, release, asset hash equals a local rebuild | complete | all | file:VALIDATION.md || file:VALIDATION.md (1.23.0 section); release run on f34fd12 success; v1.23.0 -> f34fd12; asset sha256 f11fadb0...0e3a = SHA256SUMS = local rebuild; alerts 0/0/0 |
 | R2 | Install 1.23.0 on the live kit + Doctor (first automatic prune: owner agrees first) | pending | R1 | cmd:powershell -NoProfile -ExecutionPolicy Bypass -File Install-Modkit.ps1 -Doctor -Json | - |
 
 ## Decisions / findings

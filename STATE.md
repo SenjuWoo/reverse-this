@@ -1,11 +1,11 @@
 # Reverse THIS! state (2026-12-03)
 
 - Goal: one Windows RE/modding workbench with stable `sandbox/bin` shims, one owner kit and preserved private targets.
-- Version: 1.23.0 in source (release in progress; see NEXT ACTION). Last known good published: v1.22.1 (4530f89, `Reverse-This-1.22.1.zip` sha256 `b36e65fe...1d9f`, attestation verified). 96 catalog tools.
+- Version: 1.23.0 in source and published (v1.23.0 from f34fd12, ci green on Linux, Windows PowerShell 5.1 and PowerShell 7; `Reverse-This-1.23.0.zip` 583,199 bytes, sha256 `f11fadb0...0e3a` equals SHA256SUMS and a local rebuild; alerts 0/0/0). Previous: v1.22.1 (4530f89). 96 catalog tools.
 - Verify: `python scripts/verify.py` (full gate, ends with a `failures` list); `--quick` about 5 s; `--live` adds Doctor and tool smoke on the installed kit. This is the only suite list; CI calls it under Windows PowerShell 5.1 and PowerShell 7.
 - Run: `install.cmd` or `powershell -NoProfile -ExecutionPolicy Bypass -File Install-Modkit.ps1`; health: `-Doctor` (text) or `-Doctor -Json`. Logs: `sandbox/log/modkit.log` (rolls to `.1` past 2 MB); last run: `sandbox/last-run.json`.
 - Build/release: bump VERSION + CHANGELOG on main; the release workflow publishes after green CI (two identical builds, attestation, byte re-check). Manual build: `python scripts/build_release.py <zip> --commit <sha>`; since 1.23.0 its SHA-256 equals the published asset on any host.
-- NEXT ACTION: see PLAN.md rows R1/R2. After the release, install 1.23.0 on the live kit and run `-Doctor -Json`; that first run prunes old rollback copies (dry-run list in PLAN.md), which the owner agrees to first.
+- NEXT ACTION: install 1.23.0 on the live kit (`Install-Modkit.ps1 -NoUpdate`, then `-Doctor -Json`). That first run prunes old rollback copies and manifest snapshots (dry-run list in PLAN.md), so the owner agrees first; `maintain.cmd -Apply` then clears the rest.
 
 ## What 1.23.0 changed (details in CHANGELOG.md)
 

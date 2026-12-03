@@ -20,6 +20,16 @@ One command runs every check and ends with a `failures` list (check, file, one-l
 
 `build_release.py` pins `core.autocrlf=false` and `core.eol=lf` and, since 1.23.0, stores entries uncompressed, so `python scripts/build_release.py <zip> --commit <tag>` produces the published bytes on any host and Python version: compare the SHA-256 with `SHA256SUMS.txt`. Releases up to 1.22.1 were deflated, and deflate output differs between the zlib builds Python ships (zlib-ng on Windows 3.14, zlib on Linux 3.12); for those compare extracted contents or `RELEASE.json`.
 
+## 1.23.0 upgrade audit (2026-12-03)
+
+- Baseline @ abd04a9: 13 Python suites, `-SelfTest`, `-Plan`, 7 PowerShell suites green under Windows PowerShell 5.1; Doctor 96 OK (270 s cold, 10.2 s warm on a hard disk); archive 205,005 bytes; `AGENTS.md` 21,021 bytes.
+- Gate @ f34fd12: `python scripts/verify.py` 23 passed, 0 failed (51.5 s locally). CI on the same commit: Linux Python 3.12 (13 passed, 10 Windows-only skipped), Windows Python 3.14 under Windows PowerShell 5.1 and PowerShell 7 (23 passed each).
+- Reproducibility: on the check branch at 068c6ef the Linux job, both Windows jobs and a local Windows build printed the same archive sha256 (`380590ba...e654`). For the release, a local `build_release.py --commit f34fd12` gave `f11fadb0...0e3a`, equal to the published `Reverse-This-1.23.0.zip` (583,199 bytes) and `SHA256SUMS.txt`.
+- Real run: an isolated `-InstallRoot` kit installed `triage` and `pe-recon`, was seeded with two old rollbacks, two manifest snapshots and a 3 MB log, then reinstalled with `-Force`: 4 items pruned, log rolled to `modkit.log.1`, `sandbox/tmp` empty, new rollbacks dated now, `-Doctor -Json` ok with 2 tools, both shims ran, the shared owner pointer unchanged.
+- Independent verifier on e096588: found no JSON on an early Doctor failure and `verify.py --verbose`/CI output unread; both fixed with tests in f34fd12. Its fixture probes confirmed the JDK, .NET, Node, Python and venv-base gaps fail as `toolchain` and a healthy `%JAVA_HOME%` PATH line is not flagged.
+- Live kit: `-Doctor -Json` with the 1.23.0 source against the 1.22.1 install: 96 ok, 0 failed. The 1.23.0 install itself (which prunes old rollbacks for the first time) waits for the owner.
+- Not run: PSScriptAnalyzer and ruff (not installed here); `tests/test_tool_smoke.ps1` (`--live`); the `Get-ToolTree` provider fallback path.
+
 ## 1.22.1 repair of the 1.22.0 wording pass (2026-12-03)
 
 - Baseline @ c187af6: 13 Python suites, `-SelfTest`, 7 PowerShell suites, live `-Doctor` 96 OK; all green.
