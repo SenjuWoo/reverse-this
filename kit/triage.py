@@ -20,6 +20,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -49,7 +50,8 @@ ANALYZERS = {
     "rea": ("default deep analysis: REA over the kit Ghidra (function bodies, typed decompile, callers, call paths); agents use its MCP session", ["list-procedures", "{target}", "--provider", "ghidra"], False),
     "ilspycmd": (".NET decompile to C#", ["-p", "-o", "<out-dir>", "{target}"], False),
     "dnspy": (".NET debug and edit (GUI)", ["{target}"], False),
-    "il2cppdumper": ("IL2CPP: recover type and method names from GameAssembly + global-metadata.dat", ["<GameAssembly.dll>", "<global-metadata.dat>", "<out-dir>"], False),
+    "il2cppdumper": ("IL2CPP metadata v16-v31: recover type and method names from GameAssembly + global-metadata.dat", ["<GameAssembly.dll>", "<global-metadata.dat>", "<out-dir>"], False),
+    "cpp2il": ("IL2CPP metadata v23-v39 incl. Unity 6: dummy DLLs with every type, method and field name", ["--game-path", "<game-folder>", "--output-as", "dummydll", "--output-to", "<out-dir>"], False),
     "assetripper": ("Unity: extract assets and scenes", ["{target}"], False),
     "fmodel": ("Unreal: browse and export packaged assets (GUI)", [], False),
     "repak": ("Unreal .pak: list and unpack", ["list", "{target}"], False),
@@ -103,7 +105,7 @@ FORMATS = {
     "cab": ("archive", "Microsoft cabinet", ["7z"]),
     "unityfs": ("game-data", "Unity asset bundle", ["assetripper"]),
     "unity-assets": ("game-data", "Unity serialized assets", ["assetripper"]),
-    "il2cpp-metadata": ("game-data", "Unity IL2CPP global-metadata.dat", ["il2cppdumper"]),
+    "il2cpp-metadata": ("game-data", "Unity IL2CPP global-metadata.dat", ["il2cppdumper", "cpp2il"]),
     "unreal-pak": ("game-data", "Unreal .pak", ["repak", "fmodel"]),
     "unreal-iostore": ("game-data", "Unreal IoStore container", ["retoc", "fmodel"]),
     "unreal-asset": ("game-data", "Unreal package (.uasset/.umap)", ["uassetgui", "fmodel"]),
@@ -121,7 +123,7 @@ FORMATS = {
 }
 
 ENGINES = {
-    "unity-il2cpp": ("Unity, IL2CPP", ["il2cppdumper", "assetripper", "rea", "analyzeHeadless"]),
+    "unity-il2cpp": ("Unity, IL2CPP", ["il2cppdumper", "cpp2il", "assetripper", "rea", "analyzeHeadless"]),
     "unity-mono": ("Unity, Mono", ["ilspycmd", "dnspy", "assetripper"]),
     "unreal": ("Unreal Engine", ["fmodel", "repak", "retoc", "uassetgui"]),
     "godot": ("Godot", ["gdre"]),
@@ -137,6 +139,54 @@ ENGINES = {
 
 
 # ------------------------------------------------------------------ detection
+
+# Il2CppDumper v6.7.46 (its last release, 2024-07) throws "Metadata file supplied is not a
+# supported version" outside 16-31. Unity 6000.3 writes v39; the pinned Cpp2IL preview reads it.
+IL2CPPDUMPER_MAX_METADATA = 31
+UNITY_VERSION = re.compile(rb"(?<![0-9.])(?:20[0-9]{2}|[5-9][0-9]{3})\.[0-9]{1,2}\.[0-9]{1,3}[abfpx][0-9]{1,3}")
+
+
+def il2cpp_metadata_version(head: bytes) -> int | None:
+    """The version field of global-metadata.dat, or None when the magic is absent."""
+    if len(head) < 8 or head[:4] != b"\xaf\x1b\xb1\xfa":
+        return None
+    return int.from_bytes(head[4:8], "little")
+
+
+def il2cpp_tools(version: int | None, tools: list[str]) -> list[str]:
+    """Put the dumper that can read this metadata version first; drop the one that cannot."""
+    if version is not None and version > IL2CPPDUMPER_MAX_METADATA:
+        return ["cpp2il"] + [t for t in tools if t not in ("cpp2il", "il2cppdumper")]
+    return tools
+
+
+def unity_bundle_revision(head: bytes) -> str | None:
+    """The engine revision a UnityFS/UnityWeb/UnityRaw header records ("0.0.0" when stripped)."""
+    try:
+        end = head.index(b"\x00")
+        fields = head[end + 5:end + 5 + 128].split(b"\x00")
+        return fields[1].decode("ascii") if len(fields) > 2 else None
+    except (ValueError, UnicodeDecodeError):
+        return None
+
+
+def unity_notes(details: dict) -> list[str]:
+    notes = []
+    version = details.get("metadata_version")
+    if version is not None and version > IL2CPPDUMPER_MAX_METADATA:
+        notes.append("global-metadata.dat is version %d; Il2CppDumper reads 16-%d, so start with cpp2il. If no dumper reads it "
+                     "and the file is not encrypted, its string table still names every type, method and field: "
+                     "scan it for printable identifier strings" % (version, IL2CPPDUMPER_MAX_METADATA))
+    revision = details.get("unity_revision")
+    if revision is not None and not UNITY_VERSION.fullmatch(revision.encode("ascii", "replace")):
+        notes.append("the bundle header's Unity version is stripped (%r); UnityPy then fails every load with UnityVersionFallbackError. "
+                     "Read the real version from the game's globalgamemanagers and set UnityPy.config.FALLBACK_UNITY_VERSION before "
+                     "loading; AssetRipper needs the same version" % revision)
+    if details.get("unity_version"):
+        notes.append("Unity %s (from globalgamemanagers): for UnityPy on stripped bundles set "
+                     "UnityPy.config.FALLBACK_UNITY_VERSION = %r before loading" % (details["unity_version"], details["unity_version"]))
+    return notes
+
 
 def _pe_details(head: bytes, path: Path) -> tuple[str, list[str], dict]:
     """Classify a PE from its headers. Returns (format id, evidence, details)."""
@@ -247,9 +297,16 @@ def identify_file(path: Path) -> dict:
     if head[:4] == b"MSCF":
         return answer("cab", ["cabinet magic"])
     if head[:7] in (b"UnityFS", b"UnityWe", b"UnityRa"):
+        revision = unity_bundle_revision(head)
+        if revision is not None:
+            details["unity_revision"] = revision
         return answer("unityfs", ["Unity bundle signature %s" % head[:8].rstrip(b"\x00").decode("latin-1")])
     if head[:4] == b"\xaf\x1b\xb1\xfa":
-        return answer("il2cpp-metadata", ["IL2CPP metadata magic"])
+        version = il2cpp_metadata_version(head)
+        if version is None:
+            return answer("il2cpp-metadata", ["IL2CPP metadata magic, header truncated"])
+        details["metadata_version"] = version
+        return answer("il2cpp-metadata", ["IL2CPP metadata magic, version %d" % version])
     if head[:4] == b"GDPC":
         return answer("godot-pck", ["Godot pack magic"])
     if head[:4] == b"FORM" and (name == "data.win" or head[8:12] == b"GEN8"):
@@ -309,14 +366,33 @@ def identify_folder(root: Path) -> dict:
         return [str(p) for p in sorted(root.glob(pattern))[:limit]]
 
     engine = None
+    details: dict = {}
     data_dirs = [p for n, p in top.items() if n.endswith("_data") and p.is_dir()]
     if has("unityplayer.dll") or data_dirs:
         il2cpp = has("gameassembly.dll")
         engine = "unity-il2cpp" if il2cpp else "unity-mono"
         evidence.append("UnityPlayer.dll or a *_Data folder")
+        for manager in glob("*_Data/globalgamemanagers", 1):
+            try:
+                with open(manager, "rb") as handle:
+                    found = UNITY_VERSION.search(handle.read(READ_HEAD))
+                if found:
+                    details["unity_version"] = found.group(0).decode("ascii")
+            except OSError:
+                pass
         if il2cpp:
             evidence.append("GameAssembly.dll (IL2CPP)")
-            targets += [str(top["gameassembly.dll"])] + glob("*_Data/il2cpp_data/Metadata/global-metadata.dat")
+            metadata = glob("*_Data/il2cpp_data/Metadata/global-metadata.dat")
+            targets += [str(top["gameassembly.dll"])] + metadata
+            if metadata:
+                try:
+                    with open(metadata[0], "rb") as handle:
+                        version = il2cpp_metadata_version(handle.read(8))
+                    if version is not None:
+                        details["metadata_version"] = version
+                        evidence.append("global-metadata.dat version %d" % version)
+                except OSError:
+                    pass
         else:
             managed = glob("*_Data/Managed/Assembly-CSharp*.dll")
             if managed:
@@ -366,8 +442,10 @@ def identify_folder(root: Path) -> dict:
                 "evidence": ["no engine marker in the top two folder levels"], "details": {},
                 "targets": executables, "engine_tools": ["pe-recon", "diec"]}
     title, tools = ENGINES[engine]
+    if engine == "unity-il2cpp":
+        tools = il2cpp_tools(details.get("metadata_version"), tools)
     return {"id": engine, "family": "folder", "title": title, "confidence": "high", "evidence": evidence,
-            "details": {}, "targets": targets + [e for e in executables if e not in targets], "engine_tools": tools}
+            "details": details, "targets": targets + [e for e in executables if e not in targets], "engine_tools": tools}
 
 
 # ----------------------------------------------------------------- kit lookup
@@ -503,11 +581,14 @@ def triage(target: Path, kit: Path | None, run: bool = False, out: str | None = 
     else:
         fmt = identify_file(target)
         names = list(FORMATS[fmt["id"]][2])
+        if fmt["id"] == "il2cpp-metadata":
+            names = il2cpp_tools(fmt["details"].get("metadata_version"), names)
         primary = target
         size = target.stat().st_size
         if size > HASH_LIMIT:
             notes.append("file is larger than %d GiB; hashing it takes a while" % (HASH_LIMIT >> 30))
         digest = sha256_of(target)
+    notes += unity_notes(fmt.get("details") or {})
     if fmt["id"] in ("bethesda", "bethesda-plugin"):
         notes.append("Creation Engine plugins, archives and scripts belong to the game's own forge; this kit covers the native executable and DLLs")
 

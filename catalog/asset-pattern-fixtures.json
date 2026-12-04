@@ -655,5 +655,18 @@
       "vgmstream-win64.zip"
     ],
     "expect": "vgmstream-win64.zip"
+  },
+  "cpp2il": {
+    "assets": [
+      "Cpp2IL-2022.1.0-pre-release.21-Linux",
+      "Cpp2IL-2022.1.0-pre-release.21-Linux-ARM64",
+      "Cpp2IL-2022.1.0-pre-release.21-OSX",
+      "Cpp2IL-2022.1.0-pre-release.21-OSX-ARM64",
+      "Cpp2IL-2022.1.0-pre-release.21-Windows-ARM64.exe",
+      "Cpp2IL-2022.1.0-pre-release.21-Windows-Netframework472.zip",
+      "Cpp2IL-2022.1.0-pre-release.21-Windows.exe",
+      "Cpp2IL.Plugin.Pdb.dll"
+    ],
+    "expect": "Cpp2IL-2022.1.0-pre-release.21-Windows.exe"
   }
 }

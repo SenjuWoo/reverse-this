@@ -11,7 +11,7 @@ The catalog is an install plan; `sandbox/installed.json` records what a run inst
 | Native PE, ELF and other supported executable formats | Ghidra, Detect It Easy, ImHex, PE-bear, capa | Analyzed C is an approximation; symbols, types and build details may be absent. Confirm capability-rule matches. |
 | Windows debugging and instrumentation | x64dbg, Frida, MinHook, SafetyHook | Architecture and target version matter; hooks require target-specific evidence. |
 | .NET and Unity Mono | ILSpy, ilspycmd, dnSpyEx, BepInEx 5 | Current [ilspycmd](https://www.nuget.org/packages/ilspycmd) targets .NET 10; the installer provisions its SDK when absent, including on UABS setups with only older .NET versions. Obfuscation, runtime changes and missing dependencies can prevent a rebuild. |
-| Unity IL2CPP and assets | Il2CppDumper, AssetRipper, UABEA, MelonLoader, UnityExplorer variants | Metadata does not recover native method bodies. Choose plugins for the actual loader/runtime. |
+| Unity IL2CPP and assets | Il2CppDumper (metadata v16-v31), Cpp2IL preview (v23-v39, Unity 6), AssetRipper, UABEA, MelonLoader, UnityExplorer variants | Metadata does not recover native method bodies. Choose plugins for the actual loader/runtime. |
 | Android DEX/APK, Java bytecode | JADX CLI and GUI; Apktool | Source reconstruction is incomplete in some cases. Apktool decodes/rebuilds resources and smali; signing and device tooling are separate. |
 | PyInstaller-packaged Python | pyinstxtractor-ng | Extracts files and bytecode. It does not guarantee Python source decompilation or support arbitrary Nuitka/native extensions. |
 | Electron archives | Electron ASAR (`asar`) | Lists, extracts and repacks archives. Minification, absent source maps, native modules and app integrity/signatures need separate work. |
@@ -40,7 +40,7 @@ The catalog is an install plan; `sandbox/installed.json` records what a run inst
 | Ghidra MCP operation | `ghidra-mcp-up` and the Ghidra recipe | 8080 is the Ghidra plugin, 8081 is the MCP bridge; neither is a decompiler by itself. |
 | JVM decompilation, second opinion | Vineflower | Compare with JADX output; neither restores the original source. |
 | APK signing | uber-apk-signer | You supply the key; a debug key is not a release identity. |
-| Scripted Unity asset work | UnityPy | Type trees are Unity-version specific; this is a library, not a GUI. |
+| Scripted Unity asset work | UnityPy | Type trees are Unity-version specific; this is a library, not a GUI. Bundles with a stripped engine version (`0.0.0`) need `UnityPy.config.FALLBACK_UNITY_VERSION` set to the game's version. |
 | Source models and maps | Crowbar, BSPSource | Format and game support vary; materials and mounts are separate. |
 | Source 2 assets | Source 2 Viewer (GUI and CLI) | Supports current VPK/resource versions; not every resource type exports. |
 | REDengine archives and assets | WolvenKit (GUI and CLI) | Game-version support and archive format changes matter. |
@@ -99,7 +99,6 @@ These are primary upstream entry points checked on 2026-10-11. Resolve current v
 | Gap | Upstream route | Setup and scope |
 |---|---|---|
 | Android signing and device debugging | [Android SDK Build Tools](https://developer.android.com/tools/releases/build-tools), [SDK Platform Tools](https://developer.android.com/tools/releases/platform-tools) | `uber-apk-signer` covers signing and zipalignment. The separate SDK is still needed for `adb`, device work and Google's own `apksigner`; licenses apply. |
-| Newer Unity IL2CPP metadata or a second analysis route | [Cpp2IL preview 2022.1.0-pre-release.21](https://github.com/SamboyCoding/Cpp2IL/releases/tag/2022.1.0-pre-release.21) | MIT; preview binaries published 2026-02-22 include a Windows EXE and .NET Framework 4.7.2 ZIP. Choose the correct architecture/runtime and verify target metadata support. No preview is automatically installed. |
 | Source 2 tools not covered by the viewer | [Source 2 SDK / ValveResourceFormat source](https://github.com/ValveResourceFormat/ValveResourceFormat) | Build from source when a resource type or game version is newer than the released binaries. |
 | RE Engine mods | [REFramework](https://github.com/praydog/REFramework) | MIT; releases are one ZIP per game (RE2, RE3, RE4, RE7, RE8, DD2, MH Wilds, SF6 and others). Pick the game's asset; a single pattern cannot select all of them. |
 | GTA V modding | [CodeWalker](https://github.com/dexyfex/CodeWalker) | The repository publishes no GitHub release. Use the author's published build; verify its provenance. |

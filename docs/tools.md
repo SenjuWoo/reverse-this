@@ -8,12 +8,13 @@ The job-to-command table for a format you already know. For a target you have no
 | .NET decompile | `sandbox/bin/ilspycmd.cmd` |
 | .NET decompile, GUI | `sandbox/bin/ilspy.cmd` |
 | .NET debug or edit | `sandbox/bin/dnspy.cmd` |
-| IL2CPP metadata | `sandbox/bin/il2cppdumper.cmd` |
+| IL2CPP metadata v16-v31 | `sandbox/bin/il2cppdumper.cmd` |
+| IL2CPP metadata v23-v39 (Unity 6) | `sandbox/bin/cpp2il.cmd --game-path <game> --output-as dummydll --output-to <out>` |
 | Unity extract | `sandbox/bin/assetripper.cmd` and `sandbox/tools/uabea` |
 | Unity Mono loader | `sandbox/tools/bepinex5` |
 | Unity IL2CPP loader | `sandbox/tools/melonloader` |
 | Unity live inspector | the matching folder under `sandbox/tools/unityexplorer-*` |
-| Unity asset scripting | `sandbox/tools/unitypy/Scripts/python.exe` with `import UnityPy` |
+| Unity asset scripting | `sandbox/tools/unitypy/Scripts/python.exe` with `import UnityPy`; on bundles with a stripped engine version set `UnityPy.config.FALLBACK_UNITY_VERSION` first |
 | Unreal browse | `sandbox/bin/fmodel.cmd` |
 | Unreal browse/export for an agent (MCP) | `sandbox/bin/fmodel-mcp.cmd --config <json>`; see `docs/unreal-mcp.md` |
 | Unreal pak | `sandbox/bin/repak.cmd` |
@@ -101,7 +102,7 @@ The installer does not download these ids. Use the replacement or target-specifi
 - `dnspy` (the archived original; `dnspyex` is the one installed)
 - `uabe` (original; `uabea` is installed)
 - `umodel-ue4`
-- `cpp2il-2022-binary`
+- `cpp2il-2022-binary` (stable 2022.0.7; `cpp2il` installs the pinned 2022.1.0 preview)
 - `ue4ss-stable`
 - `bepinex6-pre2`
 - `cheat-engine-download`

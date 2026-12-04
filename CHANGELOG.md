@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.24.0 (2026-12-04)
+
+Unity 6 IL2CPP games get a dumper that reads them, and triage says which one to use.
+
+- New tool `cpp2il`: Cpp2IL pinned to the 2022.1.0-pre-release.21 Windows build. It reads
+  IL2CPP metadata v23 to v39. Il2CppDumper's last release (v6.7.46, 2024) stops at v31 and
+  exits with `Metadata file supplied is not a supported version[39]` on Unity 6000.3 games.
+  The catalog now has 97 tools.
+- `re-triage` reads the metadata version from `global-metadata.dat`, from a single file or
+  a game folder. At v32 and later it puts `cpp2il` first and drops `il2cppdumper`, and it
+  notes that unencrypted metadata still names every type, method and field in its string
+  table. At v31 and earlier Il2CppDumper stays first.
+- `re-triage` reads the Unity version from a game's `globalgamemanagers` and the engine
+  revision from a bundle header. When a bundle's version is stripped (`0.0.0`), it names the
+  setting UnityPy needs: `UnityPy.config.FALLBACK_UNITY_VERSION`.
+- The Unity encyclopedia page has a Names and assets section with both routes and the UnityPy
+  snippet.
+
 ## 1.23.0 (2026-12-03)
 
 Doctor finds dead runtimes, one command verifies the source, and the kit stops piling up rollback copies.

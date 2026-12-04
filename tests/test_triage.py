@@ -301,6 +301,52 @@ class Routing(Fixture):
         self.assertEqual(missing, [], "triage routes to shims the catalog does not install")
 
 
+class UnityVersions(Fixture):
+    """Unity 6000.3 writes IL2CPP metadata v39, which Il2CppDumper rejects (it reads 16-31)."""
+
+    @staticmethod
+    def metadata(version):
+        return b"\xaf\x1b\xb1\xfa" + struct.pack("<i", version) + b"\x00" * 32
+
+    def test_v39_metadata_routes_to_cpp2il_and_drops_il2cppdumper(self):
+        report = triage.triage(self.write("global-metadata.dat", self.metadata(39)), self.kit(["cpp2il", "il2cppdumper"]))
+        shims = [a["shim"] for a in report["analyzers"]]
+        self.assertEqual(shims[0], "cpp2il")
+        self.assertNotIn("il2cppdumper", shims)
+        self.assertEqual(report["format"]["details"]["metadata_version"], 39)
+        self.assertTrue(any("version 39" in note and "string table" in note for note in report["notes"]))
+
+    def test_v29_metadata_keeps_il2cppdumper_first(self):
+        report = triage.triage(self.write("global-metadata.dat", self.metadata(29)), self.kit())
+        self.assertEqual([a["shim"] for a in report["analyzers"]], ["il2cppdumper", "cpp2il"])
+        self.assertFalse(any("string table" in note for note in report["notes"]))
+
+    def test_unity6_folder_reads_both_versions(self):
+        root = self.dir / "Game"
+        (root / "Game_Data" / "il2cpp_data" / "Metadata").mkdir(parents=True)
+        (root / "UnityPlayer.dll").write_bytes(pe_bytes())
+        (root / "GameAssembly.dll").write_bytes(pe_bytes())
+        (root / "Game_Data" / "il2cpp_data" / "Metadata" / "global-metadata.dat").write_bytes(self.metadata(39))
+        (root / "Game_Data" / "globalgamemanagers").write_bytes(b"\x00" * 48 + b"6000.3.12f1\x00" + b"\x00" * 64)
+        result = triage.identify_folder(root)
+        self.assertEqual(result["engine_tools"][0], "cpp2il")
+        self.assertNotIn("il2cppdumper", result["engine_tools"])
+        self.assertEqual(result["details"], {"unity_version": "6000.3.12f1", "metadata_version": 39})
+        report = triage.triage(root, self.kit())
+        self.assertTrue(any("FALLBACK_UNITY_VERSION = '6000.3.12f1'" in note for note in report["notes"]))
+
+    def test_stripped_bundle_version_names_the_unitypy_setting(self):
+        stripped = b"UnityFS\x00" + struct.pack(">i", 8) + b"5.x.x\x000.0.0\x00" + b"\x00" * 32
+        kit = self.kit()
+        report = triage.triage(self.write("data.bundle", stripped), kit)
+        self.assertEqual(report["format"]["details"]["unity_revision"], "0.0.0")
+        self.assertTrue(any("FALLBACK_UNITY_VERSION" in note for note in report["notes"]))
+        normal = b"UnityFS\x00" + struct.pack(">i", 8) + b"5.x.x\x002022.3.21f1\x00" + b"\x00" * 32
+        report = triage.triage(self.write("ok.bundle", normal), kit)
+        self.assertEqual(report["format"]["details"]["unity_revision"], "2022.3.21f1")
+        self.assertFalse(any("FALLBACK_UNITY_VERSION" in note for note in report["notes"]))
+
+
 class KitLookup(Fixture):
     def test_installed_copy_serves_its_own_kit_before_the_owner_pointer(self):
         owner = self.dir / "owner kit"

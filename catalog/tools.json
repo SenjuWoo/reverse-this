@@ -148,6 +148,22 @@
       ]
     },
     {
+      "id": "cpp2il",
+      "name": "Cpp2IL preview",
+      "job": "Unity IL2CPP dumper for metadata v23 to v39 (Unity 6000.x); Il2CppDumper stops at v31. Pinned preview build.",
+      "method": "github-release",
+      "repo": "SamboyCoding/Cpp2IL",
+      "release": "2022.1.0-pre-release.21",
+      "asset_pattern": "^Cpp2IL-.+-Windows\\.exe$",
+      "shims": [
+        {
+          "name": "cpp2il",
+          "exe_glob": "Cpp2IL-*-Windows.exe"
+        }
+      ],
+      "unpack": "raw"
+    },
+    {
       "id": "fmodel",
       "name": "FModel",
       "job": "Unreal pak and IoStore browser.",
@@ -1332,8 +1348,8 @@
     },
     {
       "id": "cpp2il-2022-binary",
-      "instead": "il2cppdumper",
-      "why": "Cpp2IL's latest stable binary is 2022.0.7, but active preview binaries are published. Keep Il2CppDumper as this kit's default and use the documented target-specific Cpp2IL preview route when needed."
+      "instead": "cpp2il",
+      "why": "Cpp2IL's latest stable binary, 2022.0.7, predates Unity 6 metadata. The kit pins the 2022.1.0 preview build, which reads metadata v38 and v39 (Unity 6000.3)."
     },
     {
       "id": "ue4ss-stable",
