@@ -20,6 +20,15 @@ One command runs every check and ends with a `failures` list (check, file, one-l
 
 `build_release.py` pins `core.autocrlf=false` and `core.eol=lf` and, since 1.23.0, stores entries uncompressed, so `python scripts/build_release.py <zip> --commit <tag>` produces the published bytes on any host and Python version: compare the SHA-256 with `SHA256SUMS.txt`. Releases up to 1.22.1 were deflated, and deflate output differs between the zlib builds Python ships (zlib-ng on Windows 3.14, zlib on Linux 3.12); for those compare extracted contents or `RELEASE.json`.
 
+## 1.24.0 Unity 6 IL2CPP and UnityPy lessons (2026-12-04)
+
+- Source check: Il2CppDumper's `Metadata.cs` rejects versions outside 16-31, and its last release is v6.7.46 (2024-07). Cpp2IL `2022.1.0-pre-release.21` handles v38/v39 index widths.
+- Real target, an installed Unity 6000.3.12f1 IL2CPP game with metadata v39: `cpp2il --game-path <game> --output-as dummydll` exit 0 in 17 s, 159 DLLs including `Assembly-CSharp.dll`. The installed `re-triage` reports metadata 39 and Unity 6000.3.12f1 and lists `cpp2il` first; on a v31 game it keeps `il2cppdumper` first.
+- Real stripped bundle from the same game: UnityPy 1.25.4 raises `UnityVersionFallbackError` without the setting and loads 6 objects with `FALLBACK_UNITY_VERSION = "6000.3.12f1"`. `re-triage` reads its revision as `0.0.0` and prints the setting.
+- Gate @ 0377f4e: `python scripts/verify.py` 23 passed. The independent verifier found that Unity 3.x-5.x revisions were taken as stripped; fixed in 0377f4e with a test.
+- Release: ci and release success on 0377f4e. `Reverse-This-1.24.0.zip` (589,947 bytes) has sha256 `305dde85...a5cdd`, equal to `SHA256SUMS.txt` and a local `build_release.py --commit 0377f4e`. Attestation verified. Alerts 0/0/0.
+- Live kit: `-NoUpdate` 95 ok, 0 failed; `-Doctor -Json` 97 ok, 0 failed.
+
 ## 1.23.0 upgrade audit (2026-12-03)
 
 - Baseline @ abd04a9: 13 Python suites, `-SelfTest`, `-Plan`, 7 PowerShell suites green under Windows PowerShell 5.1; Doctor 96 OK (270 s cold, 10.2 s warm on a hard disk); archive 205,005 bytes; `AGENTS.md` 21,021 bytes.
