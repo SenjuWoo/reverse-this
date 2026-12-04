@@ -345,6 +345,12 @@ class UnityVersions(Fixture):
         report = triage.triage(self.write("ok.bundle", normal), kit)
         self.assertEqual(report["format"]["details"]["unity_revision"], "2022.3.21f1")
         self.assertFalse(any("FALLBACK_UNITY_VERSION" in note for note in report["notes"]))
+        for revision in ("4.7.2f1", "5.6.7f1", "2019.4.40f1", "6000.3.12f1"):
+            with self.subTest(revision=revision):
+                self.assertEqual(triage.unity_notes({"unity_revision": revision}), [])
+        for revision in ("", "0.0.0"):
+            with self.subTest(revision=revision):
+                self.assertEqual(len(triage.unity_notes({"unity_revision": revision})), 1)
 
 
 class KitLookup(Fixture):
