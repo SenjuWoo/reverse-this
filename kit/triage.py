@@ -143,7 +143,8 @@ ENGINES = {
 # Il2CppDumper v6.7.46 (its last release, 2024-07) throws "Metadata file supplied is not a
 # supported version" outside 16-31. Unity 6000.3 writes v39; the pinned Cpp2IL preview reads it.
 IL2CPPDUMPER_MAX_METADATA = 31
-UNITY_VERSION = re.compile(rb"(?<![0-9.])(?:20[0-9]{2}|[5-9][0-9]{3})\.[0-9]{1,2}\.[0-9]{1,3}[abfpx][0-9]{1,3}")
+# Unity 3.x-5.x, 2017-2023 and 6000.x revisions, e.g. 5.6.7f1, 2022.3.21f1, 6000.3.12f1.
+UNITY_VERSION = re.compile(rb"(?<![0-9.])(?:[3-5]|20[0-9]{2}|[6-9][0-9]{3})\.[0-9]{1,2}\.[0-9]{1,3}[abfpx][0-9]{1,3}")
 
 
 def il2cpp_metadata_version(head: bytes) -> int | None:
