@@ -69,6 +69,25 @@ Rules:
 3. Guard every patch with a config toggle and a try/catch that logs once.
 4. Re-check the patch after every game update; managed method signatures move.
 
+## Names and assets
+
+| Need | Route |
+|---|---|
+| IL2CPP names, metadata v16-v31 (Unity up to 2022.3) | `il2cppdumper.cmd <GameAssembly.dll> <global-metadata.dat> <out>` |
+| IL2CPP names, metadata v23-v39 (Unity 6000.x) | `cpp2il.cmd --game-path <game> --output-as dummydll --output-to <out>` |
+| No dumper reads the metadata | If it is unencrypted, its string table still holds every type, method and field name: scan `global-metadata.dat` for printable identifier strings |
+| Scripted asset reads | UnityPy in the kit venv |
+
+The metadata version is the little-endian int32 after the `AF 1B B1 FA` magic; `re-triage` prints it and routes by it. Unity 6000.3 writes v39.
+
+Bundles often carry a stripped engine version (`0.0.0` in the UnityFS header). UnityPy then fails every load with `UnityVersionFallbackError`. Read the real version from `*_Data\globalgamemanagers` (`re-triage` on the game folder prints it) and set it before loading:
+
+```python
+import UnityPy
+UnityPy.config.FALLBACK_UNITY_VERSION = "6000.3.12f1"
+env = UnityPy.load(bundle_path)
+```
+
 ## Proxy DLLs
 
 | Name | Use | Conflict |

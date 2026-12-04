@@ -72,7 +72,7 @@ Measured on 2026-12-01 against copies of `notepad.exe` and `curl.exe` (`VALIDATI
 | Unknown target | `sandbox/bin/re-triage.cmd` |
 | Native analysis | `sandbox/bin/rea.cmd` (agents: `rea-mcp.cmd`), `analyzeHeadless.cmd`, `ghidra.cmd` |
 | .NET | `sandbox/bin/ilspycmd.cmd`, `dnspy.cmd` |
-| Unity | `il2cppdumper.cmd`, `assetripper.cmd`, loaders under `sandbox/tools` |
+| Unity | `il2cppdumper.cmd` (metadata v16-v31), `cpp2il.cmd` (v23-v39, Unity 6), `assetripper.cmd`, loaders under `sandbox/tools` |
 | Unreal | `fmodel.cmd`, `fmodel-mcp.cmd --config <json>` (`docs/unreal-mcp.md`), `repak.cmd`, `retoc.cmd` |
 | Android / Java | `jadx.cmd`, `apktool.cmd`, `vineflower.cmd` |
 | PE facts, signatures | `pe-recon.cmd`, `aob-gen.cmd`, `diec.cmd`, `capa.cmd`, `floss.cmd` |

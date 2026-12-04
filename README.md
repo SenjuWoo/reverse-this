@@ -5,7 +5,7 @@
 [![CI](https://github.com/SenjuWoo/reverse-this/actions/workflows/ci.yml/badge.svg)](https://github.com/SenjuWoo/reverse-this/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/SenjuWoo/reverse-this?label=release&color=33566E&labelColor=0d1117)](https://github.com/SenjuWoo/reverse-this/releases/latest)
 [![Windows](https://img.shields.io/badge/Windows-PowerShell%205.1%2B-33566E?labelColor=0d1117)](Install-Modkit.ps1)
-[![Catalog](https://img.shields.io/badge/catalog-96%20tools-33566E?labelColor=0d1117)](catalog/tools.json)
+[![Catalog](https://img.shields.io/badge/catalog-97%20tools-33566E?labelColor=0d1117)](catalog/tools.json)
 [![License: MIT](https://img.shields.io/badge/license-MIT-33566E?labelColor=0d1117)](LICENSE)
 
 **[Install](#install)** · **[Triage](#start-with-triage)** · **[What it covers](#what-it-covers)** · **[Maintenance](#self-maintaining-by-default)** · **[How it works](#how-it-works)** · **[Changelog](CHANGELOG.md)**
@@ -144,7 +144,7 @@ The first command prints the configuration without launching or writing files. T
 
 ```mermaid
 flowchart TD
-  CAT[("catalog/tools.json<br/>96 tools, pins and asset patterns")] --> INST["Install-Modkit.ps1"]
+  CAT[("catalog/tools.json<br/>97 tools, pins and asset patterns")] --> INST["Install-Modkit.ps1"]
   RT["shared Python · Node · Java · .NET"] --> INST
   INST --> TOOLS["sandbox/tools/tool-id<br/>+ SHA-256 receipts"]
   INST --> BIN["sandbox/bin/*.cmd<br/>stable shims"]

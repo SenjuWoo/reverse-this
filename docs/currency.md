@@ -12,7 +12,8 @@ The installer resolves the current official release at install time. This page i
 - dnSpyEx's `dnSpy-net-win64` zip. Not the .NET Framework build.
 - ILSpy's self-contained Windows x64 zip, plus the [`ilspycmd` dotnet tool](https://www.nuget.org/packages/ilspycmd). Current ilspycmd 11.2 targets .NET 10; its installer checks for the SDK/runtime and uses the official `Microsoft.DotNet.SDK.10` winget package when absent. Older UABS .NET prerequisites alone do not satisfy this tool. The non-self-contained `ILSpy_windows_*` zip needs a .NET runtime and is not installed.
 - AssetRipper's Windows x64 zip.
-- Il2CppDumper's Windows zip (`Il2CppDumper-win-`), not the net6 or net7 framework-dependent zips.
+- Il2CppDumper's Windows zip (`Il2CppDumper-win-`), not the net6 or net7 framework-dependent zips. v6.7.46 (2024-07) is its last release and reads metadata v16-v31 only.
+- Cpp2IL pinned to [2022.1.0-pre-release.21](https://github.com/SamboyCoding/Cpp2IL/releases/tag/2022.1.0-pre-release.21) (2026-02-22, MIT), the self-contained `-Windows.exe`. It reads metadata v23-v39, including Unity 6000.3's v39. Its version prefix is not its publication year; move the pin when a newer preview publishes binaries.
 - FModel's current zip.
 - [FModel MCP](https://github.com/MayankS-Code/fmodel-mcp)'s self-contained `fmodel-mcp-<version>-win-x64.zip` (CI-built, GitHub SHA-256 digest): a stdio MCP server on CUE4Parse that lets an agent open, search, inspect and export Unreal archives without the FModel GUI. The kit does not run its `Install-Mcp.ps1` or register it with any client. GPL-3.0; kit route in [unreal-mcp.md](unreal-mcp.md).
 - repak and retoc Windows x64 CLI zips. repak is `.pak`. retoc is IoStore. Neither replaces the other.
@@ -76,7 +77,7 @@ The installer resolves the current official release at install time. This page i
 - NeoX: `neoxtractor` v3.3 (2026-11-02, AGPL-3.0) is the GUI NPK route; `quickbms` v0.12.0 (2022, GPL-2.0) is the scripted route. A Once Human NXPK script is not bundled because its community source has no declared licence.
 - League model pipeline: `ritobin-tools` v0.2.3 (2026-10-21, Apache-2.0/MIT), `lol2gltf` 2025-02-28 (GPL-3.0) and `vgmstream` r2168 (2026-10-25, custom licence; see its `COPYING`) support the Gnar source route.
 - `umodel-ue4`: [UE Viewer / UModel](https://www.gildor.org/en/projects/umodel) supports older Unreal engines and many UE4 games. It remains a manual, target-specific route; `fmodel`, `repak` and `retoc` are this kit's modern defaults. The official page says its license is not determined, so the kit does not redistribute it or label it unsupported across UE4.
-- `cpp2il-2022-binary`: Cpp2IL's latest stable binary is 2022.0.7, but [2022.1.0-pre-release.21](https://github.com/SamboyCoding/Cpp2IL/releases/tag/2022.1.0-pre-release.21) published Windows binaries on 2026-02-22. Its version prefix is not its publication year. Keep `il2cppdumper` as the automatic default; the current Cpp2IL preview is a manual alternative for targets needing its newer metadata support.
+- `cpp2il-2022-binary`: Cpp2IL's latest stable binary, 2022.0.7, predates Unity 6 metadata. The kit installs `cpp2il` from the pinned preview instead.
 - `ue4ss-stable`: the stable UE4SS tag lags the experimental release. The kit installs `ue4ss` from `experimental-latest`.
 - `bepinex6-pre2`: BepInEx 6.0.0-pre.2 is an old prerelease. Mono games get current BepInEx 5. IL2CPP gets current MelonLoader. The UnityExplorer BepInEx 6 plugin is included for a game that already has that loader.
 - `cheat-engine-download`: the Cheat Engine GitHub release ships no Windows binary. The website installer bundles offers. The kit does not download it. A portable copy can be placed in `sandbox/manual/cheat-engine/` by hand.
