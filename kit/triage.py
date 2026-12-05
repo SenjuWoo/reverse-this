@@ -112,6 +112,7 @@ FORMATS = {
     "godot-pck": ("game-data", "Godot pack", ["gdre"]),
     "gamemaker": ("game-data", "GameMaker data file", ["utmt-cli"]),
     "source-vpk": ("game-data", "Valve VPK", ["source2viewer-cli"]),
+    "respawn-vpk": ("game-data", "Respawn VPK (Titanfall / Apex, LZHAM alpha)", ["rz-bin", "imhex"]),
     "source-bsp": ("game-data", "Source engine map", ["bspsrc"]),
     "red-archive": ("game-data", "REDengine archive", ["wolvenkit-cli"]),
     "dds": ("texture", "DirectDraw Surface texture", ["texdiag"]),
@@ -313,6 +314,10 @@ def identify_file(path: Path) -> dict:
     if head[:4] == b"FORM" and (name == "data.win" or head[8:12] == b"GEN8"):
         return answer("gamemaker", ["GameMaker FORM/GEN8 chunk"])
     if head[:4] == b"\x34\x12\xaa\x55":
+        major, minor = struct.unpack_from("<HH", head, 4) if len(head) >= 8 else (0, 0)
+        if (major, minor) == (2, 3):
+            details["vpk_version"] = "2.3"
+            return answer("respawn-vpk", ["VPK directory magic, Respawn version 2.3"])
         return answer("source-vpk", ["VPK directory magic"])
     if head[:4] == b"VBSP":
         return answer("source-bsp", ["Source BSP magic"])
@@ -590,6 +595,10 @@ def triage(target: Path, kit: Path | None, run: bool = False, out: str | None = 
             notes.append("file is larger than %d GiB; hashing it takes a while" % (HASH_LIMIT >> 30))
         digest = sha256_of(target)
     notes += unity_notes(fmt.get("details") or {})
+    if fmt["id"] == "respawn-vpk":
+        notes.append("Respawn VPK 2.3 entries are LZHAM alpha; Source 2 Viewer and QuickBMS (LZHAM 1.0) return nothing. "
+                     "Working route: call the game's own decoder in bin/x64_retail/filesystem_stdio.dll through ctypes "
+                     "(locate its init/decompress thunks from the string 'decompStatus == LZHAM_DECOMP_STATUS_SUCCESS')")
     if fmt["id"] in ("bethesda", "bethesda-plugin"):
         notes.append("Creation Engine plugins, archives and scripts belong to the game's own forge; this kit covers the native executable and DLLs")
 

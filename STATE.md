@@ -1,7 +1,7 @@
 # Reverse THIS! state (2026-12-04)
 
 - Goal: one Windows RE/modding workbench with stable `sandbox/bin` shims, one owner kit and preserved private targets.
-- Version: 1.24.0 published (v1.24.0 from 0377f4e; ci and release green; `Reverse-This-1.24.0.zip` 589,947 bytes, sha256 `305dde85...a5cdd` equals SHA256SUMS and a local rebuild; attestation verified; alerts 0/0/0). Previous: v1.23.0 (f34fd12). 97 catalog tools.
+- Version: 1.25.0 (re-triage detects Respawn VPK 2.3 and notes the LZHAM-alpha route; checked on a real Titanfall 2 `_dir.vpk`). Previous: v1.24.0 (0377f4e). 97 catalog tools.
 - Verify: `python scripts/verify.py` (full gate, ends with a `failures` list); `--quick` about 5 s; `--live` adds Doctor and tool smoke on the installed kit. This is the only suite list; CI calls it under Windows PowerShell 5.1 and PowerShell 7.
 - Run: `install.cmd` or `powershell -NoProfile -ExecutionPolicy Bypass -File Install-Modkit.ps1`; health: `-Doctor` (text) or `-Doctor -Json`. Logs: `sandbox/log/modkit.log` (rolls to `.1` past 2 MB); last run: `sandbox/last-run.json`.
 - Build/release: bump VERSION + CHANGELOG on main; the release workflow publishes after green CI (two identical builds, attestation, byte re-check). Manual build: `python scripts/build_release.py <zip> --commit <sha>`; since 1.23.0 its SHA-256 equals the published asset on any host.
