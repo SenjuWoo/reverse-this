@@ -124,6 +124,7 @@ class FileFormats(Fixture):
             "game.pck": (b"GDPC" + b"\x00" * 32, "godot-pck"),
             "data.win": (b"FORM\x00\x00\x00\x00GEN8", "gamemaker"),
             "pak01_dir.vpk": (b"\x34\x12\xaa\x55" + b"\x00" * 32, "source-vpk"),
+            "client.pak000_dir.vpk": (b"\x34\x12\xaa\x55\x02\x00\x03\x00" + b"\x00" * 32, "respawn-vpk"),
             "map.bsp": (b"VBSP" + b"\x00" * 32, "source-bsp"),
             "t.dds": (b"DDS " + b"\x00" * 32, "dds"),
             "x.7z": (b"7z\xbc\xaf\x27\x1c" + b"\x00" * 8, "7z"),

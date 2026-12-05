@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.25.0 (2026-12-04)
+
+- `re-triage` tells a Respawn VPK (Titanfall 2 / Apex Legends, directory version 2.3) apart
+  from a Valve VPK. Respawn entries use LZHAM alpha, which Source 2 Viewer and QuickBMS
+  (LZHAM 1.0) cannot decode. Triage no longer routes them to Source 2 Viewer. It notes the
+  route that works: calling the game's own decoder in `filesystem_stdio.dll`.
+
 ## 1.24.0 (2026-12-04)
 
 Unity 6 IL2CPP games get a dumper that reads them, and triage says which one to use.
