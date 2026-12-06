@@ -38,5 +38,6 @@ Doctor checks bound runtimes, names cause group and fix, has `-Json`, and reads 
 - Doctor proves files, receipts, shims and bound runtimes, not that every GUI or target works.
 - Context7 has not indexed the repository; agents read `encyclopedia/` from disk.
 - Marvel Rivals tools belong to a Rivals forge; Skyrim work belongs to Skyrim Forge.
+- Field report (2026-12-02) that rea/craft-anything at user scope put ~155 tool names in every Claude request: cleared 2026-12-06 as superseded - the owner's 2026-12-03 choice (above) keeps user-scope registration with that cost accepted; verified still present in `~/.claude.json`.
 
 History: CHANGELOG.md and git log. This file holds the current state only.
