@@ -54,8 +54,9 @@ SECURITY_MARKERS = {
     },
 }
 
-# A needle counts only as its own word: it starts after a non-letter or with a capital (a
-# camelCase word such as "UseDenuvoProtection"), and the next byte is not a lower-case letter.
+# A needle counts only as its own word: it starts after a non-letter, or with a capital after a
+# lower-case letter (a camelCase word such as "UseDenuvoProtection"; an all-caps run such as
+# "SPAWNPROTECTION" is one word), and the next byte is not a lower-case letter.
 # Measured on a real BF2042.exe (2026-12-08): plain substring search reported nProtect from
 # "SpawnProtection" and "CryptUnprotectData", and Ricochet from "MissileProcessRicochets".
 _NEEDLES = {needle: name for markers in SECURITY_MARKERS.values() for name, needles in markers.items() for needle in needles}
@@ -318,7 +319,8 @@ def _token_hits(data, lowered: bytes, needle: bytes, limit: int = 0):
         before = data[position - 1] if position else 0
         after_at = position + len(needle)
         after = data[after_at] if after_at < len(data) else 0
-        if (before not in _LETTER or data[position] not in _LOWER) and after not in _LOWER:
+        word_start = before not in _LETTER or (before in _LOWER and data[position] not in _LOWER)
+        if word_start and after not in _LOWER:
             hits.append(position)
             if limit and len(hits) >= limit:
                 break

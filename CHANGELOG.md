@@ -14,7 +14,7 @@ and the source is linted on every push.
   streams (named by the WAVE format tag 0xFFFF), FMOD banks and FSB5 sounds, and Bink
   video/audio. Audio routes to `vgmstream`, now a quick analyzer under `--run`. A Wwise AKPK
   `.pck` package routes to QuickBMS: vgmstream exits 1 on the package itself (checked on a
-  real game's `SFX.pck`). The JSON schema is `"2"`.
+  real game's `SFX.pck`). The JSON schema stays 1: new format ids and notes only.
 - `re-triage` keeps a separate work folder for each game folder; two folders with the same
   name no longer share one.
 - `pe-recon` adds delay-loaded imports (a graphics API loaded this way was reported as
@@ -25,8 +25,8 @@ and the source is linted on every push.
   executable it reported nProtect and Ricochet from `SpawnProtection`,
   `CryptUnprotectData` and `MissileProcessRicochets`; now it reports PunkBuster and Denuvo
   only. Ricochet is matched by its driver name, Vanguard by its file names, and EA
-  AntiCheat is new. The extra fields cost time: 1.57 s to 1.99 s on that file, 0.41 s to 0.44 s on a
-  55 MB one.
+  AntiCheat is new. The extra fields cost time (best of 3, back to back): 1.56 s to 1.92 s on that
+  file, 0.38 s to 0.49 s on a 55 MB one.
 - `ghidra-mcp-up` reports a bridge that only speaks an MCP revision newer than the
   initialize handshake (JSON-RPC error -32022) as MCP with the revisions it supports, rather
   than as an unknown HTTP failure. It sends protocol version 2025-11-25, and `--help` prints
