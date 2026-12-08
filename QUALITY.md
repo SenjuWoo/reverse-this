@@ -5,9 +5,9 @@ tasks are finished; this file says whether the result is good. Re-assess after
 every release or any change that touches what is scored here.
 
 Version: 1.26.0
-Commit: ce34021b0cea
+Commit: 439f783
 Date: 2026-12-08
-Assessor: claude-opus-5-5 (builder session) from this release's gate, CI, live install, Doctor JSON, tool smoke and real-target runs; independent Sonnet verifier pass on 20fcdcb (PASS after one FAIL round)
+Assessor: claude-opus-5-5 (builder session; commit 439f783 has the same product files as release ce34021) from this release's gate, CI, live install, Doctor JSON, tool smoke and real-target runs; independent Sonnet verifier pass on 20fcdcb (PASS after one FAIL round)
 Verdict: usable-with-gaps
 Bar: Mature single-purpose RE CLIs (Detect It Easy / pefile for PE facts, vgmstream for audio, ruff/gh for JSON CLIs and lint discipline); no comparable all-in-one Windows RE workbench was benchmarked
 
