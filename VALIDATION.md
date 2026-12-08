@@ -21,6 +21,16 @@ One command runs every check and ends with a `failures` list (check, file, one-l
 
 `build_release.py` pins `core.autocrlf=false` and `core.eol=lf` and, since 1.23.0, stores entries uncompressed, so `python scripts/build_release.py <zip> --commit <tag>` produces the published bytes on any host and Python version: compare the SHA-256 with `SHA256SUMS.txt`. Releases up to 1.22.1 were deflated, and deflate output differs between the zlib builds Python ships (zlib-ng on Windows 3.14, zlib on Linux 3.12); for those compare extracted contents or `RELEASE.json`.
 
+## 1.26.0 audit and upgrade (2026-12-08)
+
+- Baseline @ f895e9c: `python scripts/verify.py` 23 passed in 51.5 s; Doctor 97 ok.
+- Gate @ 20fcdcb: `python scripts/verify.py` 25 passed, 0 failed (the two new checks are `lint-python`, ruff 0.17.6, and `lint-powershell`, PSScriptAnalyzer 1.25.0 under Windows PowerShell 5.1; both 0 findings).
+- Reproducers that failed before their fix: Maintain with two linked targets reported one; a hash-mismatch install left `probe_2.jar` in `sandbox\tmp`; `-NoUpdate` kept a changed kit script; `BIKE rules` identified as Bink; `SPAWNPROTECTION` reported nProtect; a 200 answer carrying -32022 still sent `notifications/initialized`.
+- Independent verifier (Sonnet) on 201119d and dded724: FAIL with four defects (the last three above plus a CHANGELOG schema claim); fixed in 20fcdcb.
+- Real targets through the installed shims: Titanfall 2 folder -> `respawn` with the LZHAM note; Noita `ambience.bank` -> `fmod-bank`, `--run` ran vgmstream with no failure; `d3d12.dll` -> 18 named exports including `D3D12CreateDevice`, PDB symbol key, ASLR/DEP/CFG; a 304 MB game executable reports PunkBuster and Denuvo only (was also nProtect and Ricochet). Five real `.bik` files have a size field equal to the file size minus 8.
+- pe-recon timing, best of 3 back to back: 1.56 s -> 1.92 s (304 MB), 0.38 s -> 0.49 s (55 MB); the extra fields cost the time.
+- Not run: PowerShell 7 locally (CI runs it); a real GhidraMCP bridge (offline fixtures only); a real NSIS-with-Godot or Ren'Py game (synthetic fixtures; 31 real NSIS uninstallers were detected by the verifier, none of 1,429 System32 files misdetected).
+
 ## 1.24.0 Unity 6 IL2CPP and UnityPy lessons (2026-12-04)
 
 - Source check: Il2CppDumper's `Metadata.cs` rejects versions outside 16-31, and its last release is v6.7.46 (2024-07). Cpp2IL `2022.1.0-pre-release.21` handles v38/v39 index widths.
