@@ -30,7 +30,7 @@ Previous plan (1.23.0/1.24.0 rows, all complete) is `git show f895e9c:PLAN.md`.
 - F9: the planned single case-insensitive regex was too slow on a 300 MB image (killed) and an mmap read was 1.7x slower than `read_bytes`; kept one `lower()` copy plus a per-needle `find` with a word rule. Not an optimisation: best of 3 on BF2042.exe 1.56 s -> 1.92 s, GTA5_Enhanced.exe 0.38 s -> 0.49 s, for the new fields.
 - Backroom second opinion (local Qwen3-14B, 2026-12-08): agreed with F1-F9 ranking, added nothing new beyond PDB/TLS/delay-import emphasis.
 - Left deliberately: user-scope REA/Craft Anything MCP registrations (owner decision 2026-12-03); in-place npm/pip rebuild window (venvs embed absolute paths, so a staged venv cannot be moved into place; candidate for npm only).
-- Cleanup report (dry run, owner approval pending): `maintain.cmd` lists the stale items; 4 `sandbox/tmp/local-*` folders from 2026-12-03 predate the U4 fix.
+- Cleanup: applied 2026-12-08 after owner approval (`Maintain.ps1 -Apply` exit 0, 9 items removed, re-scan 0 stale, Doctor 97 ok).
 
 ## Standing items (carried forward)
 

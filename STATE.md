@@ -6,7 +6,7 @@
 - Run: `install.cmd` or `powershell -NoProfile -ExecutionPolicy Bypass -File Install-Modkit.ps1`; health: `-Doctor` (text) or `-Doctor -Json`. Logs: `sandbox/log/modkit.log` (rolls to `.1` past 2 MB); last run: `sandbox/last-run.json`.
 - Build/release: bump VERSION + CHANGELOG on main; the release workflow publishes after green CI (two identical builds, attestation, byte re-check). Manual build: `python scripts/build_release.py <zip> --commit <sha>`; since 1.23.0 its SHA-256 equals the published asset on any host.
 - Live kit: 1.26.0 installed 2026-12-08 (`-NoUpdate` 95 ok, 0 failed; kit scripts now follow the kit under `-NoUpdate`); `-Doctor -Json` ok, 97 ok, 0 failed; tool smoke passed.
-- NEXT ACTION: none open from the 2026-12-08 audit (v1.26.0 released from ce34021). Owner decision pending: the first cleanup (`maintain.cmd -Apply`: 4 leaked `sandbox/tmp/local-*` folders, 2 old pointer backups, `kit/__pycache__`).
+- NEXT ACTION: none open from the 2026-12-08 audit (v1.26.0 released from ce34021). First cleanup applied with the owner's OK (2026-12-08, `Maintain.ps1 -Apply`): 3 old pointer backups, 4 leaked `sandbox/tmp/local-*` folders, 1 old smoke run, `kit/__pycache__`; re-scan 0 stale; Doctor 97 ok.
 
 ## What 1.26.0 changed (details in CHANGELOG.md)
 
