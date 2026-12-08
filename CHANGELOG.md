@@ -34,6 +34,10 @@ and the source is linted on every push.
 - Installer: a failed download, hash check or extract no longer leaves the archive in
   `sandbox\tmp`, and the `.sha256` file read for a published hash is removed after use.
 - `Maintain.ps1` reports every refused cleanup target, not only the first one.
+- `Install-Modkit.ps1 -NoUpdate` installs the kit's own scripts (`re-triage`, `pe-recon`,
+  `aob-gen`, `ghidra-mcp-up`) from the current kit. Before, it kept the copies from the
+  previous kit version, so an update run with `-NoUpdate` left the old triage in place.
+  Doctor now reports such a stale copy (cause `stale`, fix `-Only <id>`).
 - New lint checks in `scripts/verify.py`: `lint-python` (ruff, `ruff.toml`) and
   `lint-powershell` (PSScriptAnalyzer, including 5.1/7.4 syntax compatibility). A missing
   analyzer is reported as skipped with its reason; CI's Windows jobs require both. Ruff is

@@ -130,6 +130,20 @@ try {
         $doctor.Report.failures[0].check -eq 'repak' -and $doctor.Report.failures[0].group -eq 'toolchain' -and
         $doctor.Report.failures[0].file -like '*repak.cmd' -and $doctor.Report.failures[0].fix -like '*-Only repak') "Doctor -Json did not report the toolchain failure: $($doctor.Report | ConvertTo-Json -Depth 5)"
     Write-TestFile (Join-Path $doctorBin 'repak.cmd') '@echo off'
+
+    # A kit script left from an older kit version verifies against its own receipt, so Doctor
+    # also compares it with the copy this kit ships.
+    $staleDir=Join-Path $doctorKit 'sandbox\tools\triage'; New-Item -ItemType Directory -Force -Path $staleDir | Out-Null
+    Write-TestFile (Join-Path $staleDir 'triage.py') '# triage from an older kit'
+    Write-TestFile (Join-Path $doctorBin 're-triage.cmd') '@echo off'
+    $staleDigest=(Get-FileHash -LiteralPath (Join-Path $staleDir 'triage.py') -Algorithm SHA256).Hash.ToLowerInvariant()
+    Write-TestFile (Join-Path $doctorKit 'sandbox\installed.json') (@{schema=1;kit_root=$doctorKit;tools=@{triage=@{id='triage';version='0.9.0';owner='reverse-this';dir='sandbox/tools/triage';files=@{'triage.py'=$staleDigest}}}} | ConvertTo-Json -Depth 6)
+    $prior=$ErrorActionPreference
+    try { $ErrorActionPreference='Continue'; $staleText=(& $shell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'Install-Modkit.ps1') -Doctor -InstallRoot $doctorKit -Only triage 2>&1 | Out-String); $staleCode=$LASTEXITCODE }
+    finally { $ErrorActionPreference=$prior }
+    Assert-True ($staleCode -eq 1 -and $staleText -match "FAIL triage: installed copy \(0\.9\.0\) differs from this kit's kit/triage\.py" -and
+        $staleText -match 'cause: stale\s+fix: .+-Only triage') "Doctor passed a kit script from an older kit: $staleText"
+    Write-DoctorState @{'repak.exe'=(Get-FileHash -LiteralPath $doctorExe -Algorithm SHA256).Hash.ToLowerInvariant()}
     $doctor=Invoke-DoctorJson
     Assert-True ($doctor.Code -eq 0 -and $doctor.Report.ok -eq $true -and $doctor.Report.failures.Count -eq 0 -and
         $doctor.Report.tools[0].id -eq 'repak' -and $doctor.Report.tools[0].status -eq 'ok') "Doctor -Json did not report a healthy tool: $($doctor.Report | ConvertTo-Json -Depth 5)"
