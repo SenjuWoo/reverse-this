@@ -8,3 +8,11 @@ updates:
       actions:
         patterns:
           - "*"
+  # The pinned linter in requirements-test.txt. capstone is left to scripts/check_upstreams.py,
+  # which also checks the AOB fixtures against a new release.
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+    allow:
+      - dependency-name: ruff

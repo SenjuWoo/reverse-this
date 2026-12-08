@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -29,6 +30,10 @@ from pathlib import Path
 GHIDRA_URL = "http://127.0.0.1:8080/health"
 MCP_URL = "http://127.0.0.1:8081/mcp"
 MAX_BODY = 64 * 1024
+# The newest MCP revision that still opens with an initialize handshake. A server that only
+# speaks a newer revision (2026-07-28 dropped initialize) answers with JSON-RPC error -32022.
+LEGACY_PROTOCOL = "2025-11-25"
+UNSUPPORTED_PROTOCOL = -32022
 
 
 def kit_root() -> Path:
@@ -187,7 +192,7 @@ def _cleanup_session(url: str, session: str | None, timeout: float) -> None:
         request = urllib.request.Request(url, method="DELETE", headers={"Mcp-Session-Id": session})
         with urllib.request.urlopen(request, timeout=timeout):
             pass
-    except Exception:  # noqa: BLE001 - session cleanup is not part of readiness
+    except Exception:  # noqa: BLE001, S110 - session cleanup is not part of readiness
         pass
 
 
@@ -214,12 +219,46 @@ def _notify_initialized(url: str, session: str | None, protocol: str | None, tim
         return False, f"initialized notification failed: {exc}"
 
 
+def _protocol_versions(value) -> list[str]:
+    """Every date-shaped protocol revision a JSON-RPC error's data offers (not the one it echoes as requested)."""
+    found: list[str] = []
+    if isinstance(value, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+        found.append(value)
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            if "request" not in str(key).lower():
+                found += _protocol_versions(item)
+    elif isinstance(value, list):
+        for item in value:
+            found += _protocol_versions(item)
+    return sorted(set(found))
+
+
+def _rpc_error(message, base: dict) -> dict | None:
+    """A JSON-RPC error answer to initialize, classified; None when the message is not one."""
+    error = message.get("error") if isinstance(message, dict) else None
+    if not isinstance(error, dict) or "result" in message:
+        return None
+    code = error.get("code")
+    if code == UNSUPPORTED_PROTOCOL:
+        versions = _protocol_versions(error.get("data"))
+        return {**base, "identity": "mcp", "healthy": False, "initialized": False, "supported_versions": versions,
+                "error": "MCP server does not speak the initialize handshake (%s); it supports %s. This probe checks "
+                         "the legacy handshake only: connect with a client for that revision"
+                         % (LEGACY_PROTOCOL, ", ".join(versions) or "a newer revision")}
+    return {**base, "identity": "unknown", "healthy": False, "initialized": False,
+            "error": "initialize rejected: JSON-RPC error %s %s" % (code, str(error.get("message", ""))[:200])}
+
+
 def _mcp_result(message, expected_id: int, url: str, status: int, session: str | None) -> dict:
     """Classify a JSON-RPC initialize result without trusting arbitrary HTTP."""
     base = {"url": url, "up": True, "status": status, "session": bool(session)}
     if not isinstance(message, dict):
         return {**base, "identity": "unknown", "healthy": False, "initialized": False,
                 "error": "malformed MCP initialize response"}
+    rejected = _rpc_error(message, base)
+    if rejected:
+        return rejected
     if str(message.get("id")) != str(expected_id):
         return {**base, "identity": "unknown", "healthy": False, "initialized": False,
                 "error": "initialize response id mismatch"}
@@ -255,7 +294,7 @@ def probe_mcp(url: str, timeout: float = 2.5) -> dict:
         "id": expected_id,
         "method": "initialize",
         "params": {
-            "protocolVersion": "2025-03-26",
+            "protocolVersion": LEGACY_PROTOCOL,
             "capabilities": {},
             "clientInfo": {"name": "reverse-this", "version": "1"},
         },
@@ -295,8 +334,14 @@ def probe_mcp(url: str, timeout: float = 2.5) -> dict:
                             "error": f"malformed MCP JSON: {exc}"}
         return _finish_mcp(message, expected_id, url, status, session)
     except urllib.error.HTTPError as exc:
-        return {"url": url, "up": True, "status": exc.code, "identity": "unknown",
-                "healthy": False, "initialized": False, "error": f"HTTP {exc.code}"}
+        # A server that rejects the protocol revision may say so in a JSON-RPC body on a 4xx.
+        body, _ = _read_bytes(exc)
+        try:
+            rejected = _rpc_error(json.loads(_text(body)), {"url": url, "up": True, "status": exc.code, "session": False})
+        except (ValueError, TypeError):
+            rejected = None
+        return rejected or {"url": url, "up": True, "status": exc.code, "identity": "unknown",
+                            "healthy": False, "initialized": False, "error": f"HTTP {exc.code}"}
     except Exception as exc:  # noqa: BLE001 - connection errors are the normal miss
         return {"url": url, "up": False, "status": None, "identity": "unknown",
                 "healthy": False, "initialized": False, "error": str(exc)}
@@ -340,7 +385,8 @@ def launch() -> int:
         )
         return 2
 
-    subprocess.Popen(command, shell=True)
+    # GHIDRA_MCP_CMD is the owner's own command line (documented as such), so the shell parses it.
+    subprocess.Popen(command, shell=True)  # noqa: S602
     wait = int(os.environ.get("GHIDRA_MCP_WAIT", "60"))
     deadline = time.monotonic() + max(0, wait)
     while True:
@@ -355,6 +401,9 @@ def launch() -> int:
 
 
 def main(argv: list[str]) -> int:
+    if "-h" in argv or "--help" in argv:
+        print((__doc__ or "").strip())
+        return 0
     if "--launch" in argv:
         return launch()
 

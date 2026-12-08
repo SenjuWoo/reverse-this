@@ -84,7 +84,7 @@ sandbox\bin\re-triage.cmd <file> --run --timeout 60     # seconds per analyzer (
 | Game routes | League WADs/LTK, Naruto CPK/XFBIN, NeoX NPK, Risk of Rain 2 source-to-Unity, Pokémon Switch extraction |
 | Java, Android and Python | JADX, Apktool, Vineflower, uber-apk-signer, PyInstaller extractors |
 
-The full catalog is [catalog/tools.json](catalog/tools.json), with scope and limits in [docs/coverage.md](docs/coverage.md) and dated version boundaries in [docs/compatibility.md](docs/compatibility.md). Game-specific routes are in [docs/](docs/); engine fingerprints and reusable patterns are in [encyclopedia/](encyclopedia/). The job-to-shim table an agent uses is in [AGENTS.md](AGENTS.md#which-tool).
+The full catalog is [catalog/tools.json](catalog/tools.json), with scope and limits in [docs/coverage.md](docs/coverage.md) and dated version boundaries in [docs/compatibility.md](docs/compatibility.md). Game-specific routes are in [docs/](docs/); engine fingerprints and reusable patterns are in [encyclopedia/](encyclopedia/). The full job-to-shim table is [docs/tools.md](docs/tools.md); the short list of routes an agent tries first is in [AGENTS.md](AGENTS.md#which-tool).
 
 ## A kit, not a silo
 

@@ -4,6 +4,8 @@ import importlib.util
 import itertools
 import json
 import socket
+import subprocess
+import sys
 import threading
 import time
 import unittest
@@ -124,6 +126,13 @@ class Handler(BaseHTTPRequestHandler):
                 except OSError:
                     pass
             self.close_connection = True
+        elif self.path in ("/mcp-new-era", "/mcp-new-era-400"):
+            error = {"jsonrpc": "2.0", "id": request_id, "error": {
+                "code": -32022, "message": "Unsupported protocol version",
+                "data": {"supported": ["2026-07-28"], "requested": "2025-11-25"}}}
+            self._json(error, 400 if self.path.endswith("400") else 200)
+        elif self.path == "/mcp-rpc-error":
+            self._json({"jsonrpc": "2.0", "id": request_id, "error": {"code": -32601, "message": "Method not found"}})
         elif self.path == "/mcp-bad-id":
             self._json(self._init(request_id=request_id + 1))
         elif self.path == "/mcp-unrelated":
@@ -222,6 +231,25 @@ class GhidraMcpTests(unittest.TestCase):
         self.assertTrue(result["initialized"])
         self.assertEqual(result["server_name"], "ghidra-mcp")
         self.assertEqual(result["protocol"], "2025-06-18")
+
+    def test_a_newer_protocol_server_is_named_not_called_broken(self):
+        for path in ("/mcp-new-era", "/mcp-new-era-400"):
+            with self.subTest(path=path):
+                result = ghidra_mcp_up.probe_mcp(self.base + path)
+                self.assertEqual(result["identity"], "mcp")
+                self.assertFalse(result["healthy"])
+                self.assertEqual(result["supported_versions"], ["2026-07-28"])
+                self.assertIn("initialize handshake", result["error"])
+        other = ghidra_mcp_up.probe_mcp(self.base + "/mcp-rpc-error")
+        self.assertEqual(other["identity"], "unknown")
+        self.assertIn("-32601", other["error"])
+
+    def test_help_prints_usage_without_probing(self):
+        proc = subprocess.run([sys.executable, str(Path(ghidra_mcp_up.__file__)), "--help"],
+                              capture_output=True, text=True, timeout=30)
+        self.assertEqual(proc.returncode, 0)
+        self.assertIn("--launch", proc.stdout)
+        self.assertNotIn("ghidra_plugin", proc.stdout)
 
     def test_initialized_notification_rejection_is_unhealthy(self):
         result = ghidra_mcp_up.probe_mcp(self.base + "/mcp-notify-reject")

@@ -20,8 +20,8 @@ KIT = ROOT / "kit"
 sys.path.insert(0, str(KIT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import triage  # noqa: E402
-from test_pe_recon import make_pe  # noqa: E402
+import triage
+from test_pe_recon import make_pe
 
 AWKWARD = "!targets (x) é"
 
@@ -131,6 +131,19 @@ class FileFormats(Fixture):
             "s.luac": (b"\x1bLua\x54" + b"\x00" * 8, "lua-bytecode"),
             "Skyrim.esm": (b"TES4" + b"\x00" * 32, "bethesda-plugin"),
             "pakchunk0.utoc": (b"-==--==--==--==-" + b"\x00" * 16, "unreal-iostore"),
+            "setup.msi": (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\x00" * 32, "ole"),
+            "disc.iso": (b"\x00" * 0x8001 + b"CD001\x01" + b"\x00" * 16, "iso"),
+            "a.xz": (b"\xfd7zXZ\x00" + b"\x00" * 8, "xz"),
+            "a.bz2": (b"BZh9" + b"\x00" * 8, "bzip2"),
+            "a.zst": (b"\x28\xb5\x2f\xfd" + b"\x00" * 8, "zstd"),
+            "data.pack": (b"PFH5" + b"\x00" * 32, "total-war-pack"),
+            "archive.rpa": (b"RPA-3.0 000000000a3f1c 42424242\n", "renpy-rpa"),
+            "Init.bnk": (b"BKHD" + b"\x00" * 32, "wwise-bank"),
+            "sounds.pck": (b"AKPK" + b"\x00" * 32, "wwise-pack"),
+            "music.fsb": (b"FSB5" + b"\x00" * 32, "fmod-fsb"),
+            "Master.bank": (b"RIFF\x00\x00\x00\x00FEV FMT " + b"\x00" * 16, "fmod-bank"),
+            "intro.bik": (b"BIKi" + b"\x00" * 32, "bink"),
+            "intro.bk2": (b"KB2j" + b"\x00" * 32, "bink"),
         }
         for name, (data, expected) in cases.items():
             with self.subTest(name=name):
@@ -162,6 +175,24 @@ class FileFormats(Fixture):
         self.assertEqual(zipped("a.apk", ["AndroidManifest.xml", "classes.dex"]), "apk")
         self.assertEqual(zipped("b.jar", ["META-INF/MANIFEST.MF", "a/B.class"]), "jar")
         self.assertEqual(zipped("renamed.bin", ["readme.txt"]), "zip")
+
+    def test_wwise_wem_is_named_by_its_format_tag(self):
+        wem = self.identify("1234.wem", b"RIFF\x00\x00\x00\x00WAVEfmt \x18\x00\x00\x00\xff\xff" + b"\x00" * 32)
+        self.assertEqual((wem["id"], wem["details"]["format_tag"]), ("riff-audio", "0xffff"))
+        self.assertIn("Wwise", wem["evidence"][0])
+        pcm = self.identify("a.wav", b"RIFF\x00\x00\x00\x00WAVEfmt \x10\x00\x00\x00\x01\x00" + b"\x00" * 32)
+        self.assertEqual(pcm["details"]["format_tag"], "0x1")
+
+    def test_installer_and_embedded_pack_executables(self):
+        # The NSIS first header sits where the last section's raw data ends (the overlay).
+        image = bytearray(pe_bytes())
+        table = 0x98 + 240
+        struct.pack_into("<II", image, table + 16, 0x100, 0x400)    # raw size, raw offset of .text
+        nsis = bytes(image) + b"\x00" * 0x100 + b"\x00\x00\x00\x00\xef\xbe\xad\xdeNullsoftInst" + b"\x00" * 16
+        self.assertEqual(self.identify("setup.exe", nsis)["id"], "pe-nsis")
+        godot = self.identify("game.exe", pe_bytes(tail=b"\x00" * 64 + struct.pack("<Q", 64) + b"GDPC"))
+        self.assertEqual(godot["id"], "pe-godot")
+        self.assertIn("gdre", triage.FORMATS["pe-godot"][2])
 
     def test_unknown_bytes_say_so_with_the_first_bytes(self):
         result = self.identify("mystery.bin", b"\x01\x02\x03\x04ZZZZ" + b"\x00" * 64)
@@ -206,6 +237,22 @@ class Folders(Fixture):
                 self.tearDown()
                 self.setUp()
                 self.assertEqual(self.game(files)["id"], engine)
+
+    def test_respawn_vpks_are_not_called_source(self):
+        root = self.dir / "Titanfall2"
+        (root / "vpk").mkdir(parents=True)
+        (root / "vpk" / "client_frontend.bsp.pak000_dir.vpk").write_bytes(b"\x34\x12\xaa\x55\x02\x00\x03\x00" + b"\x00" * 32)
+        (root / "bin" / "x64_retail").mkdir(parents=True)
+        (root / "bin" / "x64_retail" / "filesystem_stdio.dll").write_bytes(pe_bytes())
+        (root / "Titanfall2.exe").write_bytes(pe_bytes())
+        result = triage.identify_folder(root)
+        self.assertEqual(result["id"], "respawn")
+        self.assertEqual([Path(t).name for t in result["targets"][:2]],
+                         ["client_frontend.bsp.pak000_dir.vpk", "filesystem_stdio.dll"])
+        report = triage.triage(root, None)
+        self.assertEqual(report["format"]["primary_target"]["format"], "respawn-vpk")
+        self.assertTrue(any("LZHAM" in note for note in report["notes"]))
+        self.assertNotIn("source2viewer-cli", [a["shim"] for a in report["analyzers"]])
 
     def test_a_plain_folder_is_unknown_and_lists_its_executables(self):
         result = self.game(["tool.exe", "readme.txt"])
@@ -300,6 +347,19 @@ class Routing(Fixture):
         shims = {shim["name"] for tool in catalog["tools"] for shim in tool.get("shims", [])}
         missing = sorted(set(triage.ANALYZERS) - shims)
         self.assertEqual(missing, [], "triage routes to shims the catalog does not install")
+
+
+class Workspaces(Fixture):
+    def test_same_named_folders_get_their_own_workspace(self):
+        kit = self.kit()
+        first, second = self.dir / "a" / "Game", self.dir / "b" / "Game"
+        first.mkdir(parents=True)
+        second.mkdir(parents=True)
+        one = triage.workspace_for(kit, first.resolve(), None, None)
+        two = triage.workspace_for(kit, second.resolve(), None, None)
+        self.assertNotEqual(one, two)
+        self.assertEqual(one, triage.workspace_for(kit, first.resolve(), None, None))
+        self.assertTrue(one.parent.name.startswith("Game-"))
 
 
 class UnityVersions(Fixture):

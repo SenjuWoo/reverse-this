@@ -106,7 +106,7 @@ def java_compatibility(observed: dict[str, str | None], bounds: dict[str, int | 
         return "not-evaluated"
     if not java:
         return "missing-java"
-    if not bounds or bounds.get("min") is None and bounds.get("max") is None:
+    if not bounds or (bounds.get("min") is None and bounds.get("max") is None):
         return "unverified-bounds"
     minimum = bounds.get("min")
     maximum = bounds.get("max")
@@ -441,8 +441,8 @@ def main(argv=None):
     else:
         print(f"{'component':12} {'installed':12} {'baseline':10} {'latest':12} {'update':14} compatibility")
         for row in rows:
-            print(f"{row['component']:12} {str(row['installed'] or '-'):12} {str(row['baseline'] or '-'):10} "
-                  f"{str(row['latest'] or '-'):12} {row['update']:14} {row['compatibility']}")
+            print(f"{row['component']:12} {row['installed'] or '-'!s:12} {row['baseline'] or '-'!s:10} "
+                  f"{row['latest'] or '-'!s:12} {row['update']:14} {row['compatibility']}")
     return 0
 
 

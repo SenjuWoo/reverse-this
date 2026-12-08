@@ -1,5 +1,44 @@
 # Changelog
 
+## 1.26.0 (2026-12-08)
+
+Triage names more of what games ship, pe-recon reads more of the PE and stops crying wolf,
+and the source is linted on every push.
+
+- `re-triage` names a game folder of Respawn's Source fork (Titanfall 2, Apex Legends) as
+  `respawn` instead of Source, from the VPK 2.3 header, and points at the game's own LZHAM
+  decoder. Before, the folder was routed to Source 2 Viewer, which reads none of it.
+- `re-triage` identifies NSIS installers (7-Zip extracts them), executables with an
+  embedded Godot pack (`gdre`), OLE/MSI, ISO, xz, bzip2 and zstd (7-Zip), Total War packs
+  (`rpfm`), Ren'Py RPA archives (with a note on their index layout), Wwise banks and `.wem`
+  streams (named by the WAVE format tag 0xFFFF), FMOD banks and FSB5 sounds, and Bink
+  video/audio. Audio routes to `vgmstream`, now a quick analyzer under `--run`. A Wwise AKPK
+  `.pck` package routes to QuickBMS: vgmstream exits 1 on the package itself (checked on a
+  real game's `SFX.pck`). The JSON schema is `"2"`.
+- `re-triage` keeps a separate work folder for each game folder; two folders with the same
+  name no longer share one.
+- `pe-recon` adds delay-loaded imports (a graphics API loaded this way was reported as
+  missing), exports, the PDB path with its symbol-server key, the TLS callback count, the
+  mitigation flags (ASLR, high-entropy VA, DEP, CFG, SEH) and the link timestamp. Graphics
+  DLL names found only as strings are listed apart from real imports.
+- `pe-recon` counts a protection marker only as its own word. On a real 304 MB game
+  executable it reported nProtect and Ricochet from `SpawnProtection`,
+  `CryptUnprotectData` and `MissileProcessRicochets`; now it reports PunkBuster and Denuvo
+  only. Ricochet is matched by its driver name, Vanguard by its file names, and EA
+  AntiCheat is new. The extra fields cost time: 1.57 s to 1.99 s on that file, 0.41 s to 0.44 s on a
+  55 MB one.
+- `ghidra-mcp-up` reports a bridge that only speaks an MCP revision newer than the
+  initialize handshake (JSON-RPC error -32022) as MCP with the revisions it supports, rather
+  than as an unknown HTTP failure. It sends protocol version 2025-11-25, and `--help` prints
+  usage instead of probing the network.
+- Installer: a failed download, hash check or extract no longer leaves the archive in
+  `sandbox\tmp`, and the `.sha256` file read for a published hash is removed after use.
+- `Maintain.ps1` reports every refused cleanup target, not only the first one.
+- New lint checks in `scripts/verify.py`: `lint-python` (ruff, `ruff.toml`) and
+  `lint-powershell` (PSScriptAnalyzer, including 5.1/7.4 syntax compatibility). A missing
+  analyzer is reported as skipped with its reason; CI's Windows jobs require both. Ruff is
+  pinned in `requirements-test.txt` and kept current by Dependabot.
+
 ## 1.25.0 (2026-12-04)
 
 - `re-triage` tells a Respawn VPK (Titanfall 2 / Apex Legends, directory version 2.3) apart

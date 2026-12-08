@@ -41,6 +41,20 @@ class VerifyTests(unittest.TestCase):
         self.assertEqual(report["failures"][0]["cause"], "AssertionError: 2 != 3")
         self.assertIn("setup fine", Path(report["failures"][0]["log"]).read_text(encoding="utf-8"))
 
+    def test_a_missing_tool_is_skipped_with_its_reason_not_passed(self):
+        with tempfile.TemporaryDirectory() as folder:
+            absent = Path(folder) / "absent.py"
+            absent.write_text("import sys\nprint('SKIP: analyzer is not installed')\nsys.exit(77)\n", encoding="utf-8")
+            saved = verify.SUITES
+            verify.SUITES = [("absent", "py", str(absent), [], {"quick"})]
+            try:
+                report = verify.verify(quick=True)
+            finally:
+                verify.SUITES = saved
+        self.assertTrue(report["ok"])
+        self.assertEqual((report["passed"], report["skipped"]), (0, ["absent"]))
+        self.assertEqual(report["checks"][0]["cause"], "SKIP: analyzer is not installed")
+
     def test_ci_prints_the_failed_output_because_its_temp_folder_is_lost(self):
         with tempfile.TemporaryDirectory() as folder:
             bad = Path(folder) / "bad.py"

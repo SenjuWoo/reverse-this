@@ -102,8 +102,9 @@ function Test-SharedPython {
     param([string]$Executable, [string[]]$Prefix = @())
     try {
         if (Test-PrivateRuntimePath $Executable) { return $null }
-        $args = @($Prefix) + @('-I','-c','import json,sys,venv; print(json.dumps(dict(exe=sys.executable,base=sys.base_prefix,prefix=sys.prefix,version=list(sys.version_info[:3]))))')
-        $json = (& $Executable @args 2>$null | Out-String).Trim() | ConvertFrom-Json
+        # Not $args: that is PowerShell's automatic variable for unbound arguments.
+        $probeArgs = @($Prefix) + @('-I','-c','import json,sys,venv; print(json.dumps(dict(exe=sys.executable,base=sys.base_prefix,prefix=sys.prefix,version=list(sys.version_info[:3]))))')
+        $json = (& $Executable @probeArgs 2>$null | Out-String).Trim() | ConvertFrom-Json
         if ($LASTEXITCODE -ne 0 -or $json.base -ne $json.prefix -or (Test-PrivateRuntimePath $json.exe) -or
             [version]($json.version -join '.') -lt $(if ($script:MinimumPython) { $script:MinimumPython } else { [version]'3.10' }) -or -not (Test-Path -LiteralPath $json.exe -PathType Leaf)) { return $null }
         return [string]$json.exe
@@ -695,8 +696,13 @@ function Get-PublishedHash {
     $sibling = @(ConvertTo-Array $Release.assets | Where-Object { $_.name -eq $siblingName })
     if ($sibling.Count -eq 1) {
         $hashFile = Join-Path $TmpDir $siblingName
-        Save-Url -Url $sibling[0].browser_download_url -Dest $hashFile
-        $text = Get-Content -LiteralPath $hashFile -Raw -Encoding UTF8
+        try {
+            Save-Url -Url $sibling[0].browser_download_url -Dest $hashFile
+            $text = Get-Content -LiteralPath $hashFile -Raw -Encoding UTF8
+        } finally {
+            # The .sha256 sibling is read once; it used to stay in sandbox\tmp after every install.
+            Remove-Item -LiteralPath $hashFile -Force -ErrorAction SilentlyContinue
+        }
         $match = [regex]::Match($text, '(?i)\b[a-f0-9]{64}\b')
         if (-not $match.Success) { throw "could not read hash from $siblingName" }
         return @{ hash = $match.Value.ToLowerInvariant(); source = 'asset' }
@@ -1251,31 +1257,35 @@ function Install-GitHubZipTool {
     }
     $zip = Join-Path $TmpDir $asset.name
     Write-Log "get $($Tool.id) $($release.tag_name) $($asset.name)"
-    Save-Url -Url $asset.browser_download_url -Dest $zip
-    $actual = Get-Sha256Hex $zip
-    $published = Get-PublishedHash -Release $release -AssetName $asset.name
-    $hashSource = 'computed'
-    if ($published) {
-        if ($published.hash -ne $actual) {
-            throw "$($Tool.id) hash mismatch published=$($published.hash) actual=$actual"
+    try {
+        Save-Url -Url $asset.browser_download_url -Dest $zip
+        $actual = Get-Sha256Hex $zip
+        $published = Get-PublishedHash -Release $release -AssetName $asset.name
+        $hashSource = 'computed'
+        if ($published) {
+            if ($published.hash -ne $actual) {
+                throw "$($Tool.id) hash mismatch published=$($published.hash) actual=$actual"
+            }
+            $hashSource = $published.source
+            Write-Log "hash ok $($Tool.id) $hashSource"
         }
-        $hashSource = $published.source
-        Write-Log "hash ok $($Tool.id) $hashSource"
-    }
-    switch ([string]$Tool.unpack) {
-        'msi-admin' { Expand-MsiAdmin -Msi $zip -Dest $dest }
-        'nsis-app64' { Expand-NsisApp64 -Installer $zip -Dest $dest }
-        '7z' { Expand-WithSevenZip -Archive $zip -Dest $dest }
-        'raw' {
-            $rawStage = Join-Path $TmpDir ('raw-' + [guid]::NewGuid().ToString('N'))
-            New-Item -ItemType Directory -Path $rawStage | Out-Null
-            Copy-Item -LiteralPath $zip -Destination (Join-Path $rawStage $asset.name)
-            try { Move-FlattenedStage -Stage $rawStage -Dest $dest }
-            finally { Remove-Item -LiteralPath $rawStage -Recurse -Force }
+        switch ([string]$Tool.unpack) {
+            'msi-admin' { Expand-MsiAdmin -Msi $zip -Dest $dest }
+            'nsis-app64' { Expand-NsisApp64 -Installer $zip -Dest $dest }
+            '7z' { Expand-WithSevenZip -Archive $zip -Dest $dest }
+            'raw' {
+                $rawStage = Join-Path $TmpDir ('raw-' + [guid]::NewGuid().ToString('N'))
+                New-Item -ItemType Directory -Path $rawStage | Out-Null
+                Copy-Item -LiteralPath $zip -Destination (Join-Path $rawStage $asset.name)
+                try { Move-FlattenedStage -Stage $rawStage -Dest $dest }
+                finally { Remove-Item -LiteralPath $rawStage -Recurse -Force }
+            }
+            default { Expand-FlattenedZip -Zip $zip -Dest $dest }
         }
-        default { Expand-FlattenedZip -Zip $zip -Dest $dest }
+    } finally {
+        # A failed download, hash check or extract used to leave the archive in sandbox\tmp.
+        Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue
     }
-    Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue
     $shims = Install-Shims -Tool $Tool -Dest $dest
     Write-Marker -Dest $dest -Marker $marker
     return [pscustomobject]@{
@@ -1347,10 +1357,14 @@ function Install-RenderDocTool {
     }
     $zip = Join-Path $TmpDir ("RenderDoc_" + $release.tag_name + "_64.zip")
     Write-Log "get renderdoc $url"
-    Save-Url -Url $url -Dest $zip
-    $actual = Get-Sha256Hex $zip
-    Expand-FlattenedZip -Zip $zip -Dest $dest
-    Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue
+    try {
+        Save-Url -Url $url -Dest $zip
+        $actual = Get-Sha256Hex $zip
+        Expand-FlattenedZip -Zip $zip -Dest $dest
+    } finally {
+        # A failed download, hash check or extract used to leave the archive in sandbox\tmp.
+        Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue
+    }
     $shims = Install-Shims -Tool $Tool -Dest $dest
     Write-Marker -Dest $dest -Marker $marker
     return [pscustomobject]@{
@@ -1695,10 +1709,14 @@ function Install-GitHubArchive {
     }
     $zip = Join-Path $TmpDir ($Tool.id + '-src.zip')
     Write-Log "get $($Tool.id) $url"
-    Save-Url -Url $url -Dest $zip
-    $actual = Get-Sha256Hex $zip
-    Expand-FlattenedZip -Zip $zip -Dest $dest
-    Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue
+    try {
+        Save-Url -Url $url -Dest $zip
+        $actual = Get-Sha256Hex $zip
+        Expand-FlattenedZip -Zip $zip -Dest $dest
+    } finally {
+        # A failed download, hash check or extract used to leave the archive in sandbox\tmp.
+        Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue
+    }
     $shims = Install-Shims -Tool $Tool -Dest $dest
     Write-Marker -Dest $dest -Marker $marker
     return [pscustomobject]@{
@@ -1724,10 +1742,14 @@ function Install-FighterFactory {
     }
     $zip = Join-Path $TmpDir $name
     Write-Log "get fighter-factory $url"
-    Save-Url -Url $url -Dest $zip
-    $actual = Get-Sha256Hex $zip
-    Expand-FlattenedZip -Zip $zip -Dest $dest
-    Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue
+    try {
+        Save-Url -Url $url -Dest $zip
+        $actual = Get-Sha256Hex $zip
+        Expand-FlattenedZip -Zip $zip -Dest $dest
+    } finally {
+        # A failed download, hash check or extract used to leave the archive in sandbox\tmp.
+        Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue
+    }
     $shims = Install-Shims -Tool $Tool -Dest $dest
     Write-Marker -Dest $dest -Marker $url
     return [pscustomobject]@{
