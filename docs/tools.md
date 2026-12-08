@@ -32,9 +32,11 @@ The job-to-command table for a format you already know. For a target you have no
 | Switch BNTX/common formats | `sandbox/bin/switch-toolbox.cmd` |
 | League `.wad.client` | `sandbox/bin/wadtools.cmd` |
 | League BIN/model | `sandbox/bin/ritobin-tools.cmd`, `lol2gltf.cmd` |
-| Game audio streams | `sandbox/bin/vgmstream.cmd` |
+| Game audio streams (Wwise `.wem`/`.bnk`, FMOD `.bank`/`.fsb`, Bink audio) | `sandbox/bin/vgmstream.cmd -m <file>` for metadata, `-o out.wav <file>` to decode; a Wwise AKPK `.pck` package is listed with `quickbms.cmd` and the public `wwise_pck_extractor.bms` first (vgmstream exits 1 on the package itself) |
 | NeoX NPK/EXPK | `sandbox/bin/neoxtractor.cmd` or `quickbms.cmd` |
 | Total War packs | `sandbox/bin/rpfm.cmd` |
+| Ren'Py `.rpa` archives | `sandbox/bin/imhex.cmd` for the header; unrpa or rpatool (not in the catalog) extract it |
+| NSIS installers, OLE/MSI, ISO, xz, bzip2, zstd | `sandbox/bin/7z.cmd` |
 | File type | `sandbox/bin/diec.cmd` |
 | Hex | `sandbox/bin/imhex.cmd` |
 | Debugger | `sandbox/bin/x64dbg.cmd` |

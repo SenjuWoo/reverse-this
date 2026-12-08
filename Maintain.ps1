@@ -324,6 +324,8 @@ if ($UpdateTools) {
     if ($LASTEXITCODE -ne 0) { throw 'doctor failed' }
 }
 if ($Test) { Test-Local }
-if ($failures.Count) { $failures | ForEach-Object { Write-Error $_ }; exit 1 }
+# Write-Error under $ErrorActionPreference = 'Stop' throws on the first record, so only the first
+# failure was ever reported; write every one to stderr, then fail.
+if ($failures.Count) { foreach ($failure in $failures) { [Console]::Error.WriteLine("maintain: $failure") }; exit 1 }
 if (-not $Apply -and -not $Test -and ($stale.Count -or $ownerMismatch)) { Write-Host 'Report only. Re-run with -Apply to repair or remove kit-owned leftovers.'; exit 1 }
 exit 0

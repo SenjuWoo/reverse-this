@@ -67,15 +67,21 @@ try {
     $outside = Join-Path $root 'outside'
     New-Item -ItemType Directory -Force -Path $outside | Out-Null
     Set-Content -LiteralPath (Join-Path $outside 'sentinel.txt') -Value 'outside' -Encoding ASCII
-    $link = Join-Path $sandbox 'tmp/old-link'
+    $links = @((Join-Path $sandbox 'tmp/old-link'), (Join-Path $sandbox 'tmp/old-link-2'))
     $junctionMade = $false
-    try { New-Item -ItemType Junction -Path $link -Target $outside -ErrorAction Stop | Out-Null; $junctionMade = $true } catch { }
+    try { foreach ($link in $links) { New-Item -ItemType Junction -Path $link -Target $outside -ErrorAction Stop | Out-Null }; $junctionMade = $true } catch { }
     if ($junctionMade) {
-        (Get-Item -LiteralPath $link).LastWriteTime = (Get-Date).AddDays(-2)
-        & $hostExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot '../Maintain.ps1') -Root $root -PointerPath $pointer -Apply
+        foreach ($link in $links) { (Get-Item -LiteralPath $link).LastWriteTime = (Get-Date).AddDays(-2) }
+        # Every refusal is reported, not only the first (Write-Error under Stop used to end the loop).
+        $errText = & {
+            $ErrorActionPreference = 'Continue'
+            & $hostExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot '../Maintain.ps1') -Root $root -PointerPath $pointer -Apply 2>&1 | ForEach-Object { "$_" }
+        } | Out-String
         if ($LASTEXITCODE -eq 0) { throw 'a linked cleanup target was accepted' }
+        $refused = @($errText -split '\r?\n' | Where-Object { $_ -match 'refused linked cleanup target: (.+)$' } | ForEach-Object { Split-Path -Leaf $Matches[1].Trim() })
+        foreach ($link in $links) { if ($refused -notcontains (Split-Path -Leaf $link)) { throw "refusal for $link was not reported: $errText" } }
         if (-not (Test-Path -LiteralPath (Join-Path $outside 'sentinel.txt'))) { throw 'linked cleanup target changed its destination' }
-        & cmd.exe /d /c ('rmdir "' + $link + '"')
+        foreach ($link in $links) { & cmd.exe /d /c ('rmdir "' + $link + '"') }
         $global:LASTEXITCODE = 0
     }
 

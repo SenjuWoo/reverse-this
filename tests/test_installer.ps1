@@ -545,6 +545,27 @@ public static class AtomicJsonLockFixture {
         Assert-True ((Get-Content -LiteralPath $jarPath -Raw) -eq $script:RawFixtureText) 'A raw JAR payload was changed during installation'
         $jarShim = Get-Content -LiteralPath (Join-Path $BinDir 'raw-probe.cmd') -Raw
         Assert-True ($jarShim.Contains('"%JAVA_HOME%\bin\java.exe" -jar ')) 'A raw JAR shim did not invoke the selected Java runtime'
+
+        # A failed hash check must not leave the download (or a .sha256 sibling) in sandbox\tmp.
+        function Get-GitHubRelease {
+            param([string]$Repo, [string]$Release, [string]$AssetPattern)
+            return [pscustomobject]@{
+                tag_name = 'v2'; assets = @(
+                    [pscustomobject]@{ name = 'probe_2.jar'; browser_download_url = 'https://github.com/fixture/repo/releases/download/v2/probe_2.jar' },
+                    [pscustomobject]@{ name = 'probe_2.jar.sha256'; browser_download_url = 'https://github.com/fixture/repo/releases/download/v2/probe_2.jar.sha256' })
+            }
+        }
+        function Save-Url {
+            param([string]$Url, [string]$Dest)
+            if ($Url.EndsWith('.sha256')) { Write-Utf8 -Path $Dest -Text (('d' * 64) + '  probe_2.jar') } else { Write-Utf8 -Path $Dest -Text $script:RawFixtureText }
+        }
+        $threw = $false
+        try { Install-GitHubZipTool ([pscustomobject]@{ id = 'raw-probe-bad'; method = 'github-release'; repo = 'fixture/repo'; asset_pattern = '^probe_[0-9]+\.jar$'; unpack = 'raw'; shims = @() }) }
+        catch { $threw = $_.Exception.Message -match 'hash mismatch' }
+        Assert-True $threw 'A published hash mismatch was not refused'
+        foreach ($leak in @('probe_2.jar', 'probe_2.jar.sha256')) {
+            Assert-True (-not (Test-Path -LiteralPath (Join-Path $TmpDir $leak))) "A failed install left $leak in sandbox\tmp"
+        }
     } finally {
         Set-Item Function:\Get-GitHubRelease -Value $savedRelease
         Set-Item Function:\Save-Url -Value $savedDownload

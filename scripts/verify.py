@@ -45,6 +45,8 @@ SUITES = [
     ("unreal-mcp", "py", "tests/test_unreal_mcp.py", [], {"quick", "full"}),
     ("clean-room", "py", "tests/test_clean_room.py", [], {"quick", "full"}),
     ("verify", "py", "tests/test_verify.py", [], {"quick", "full"}),
+    ("lint-python", "py", "scripts/lint.py", ["python"], {"quick", "full"}),
+    ("lint-powershell", "py", "scripts/lint.py", ["powershell"], {"full"}),
     ("selftest", "ps", "Install-Modkit.ps1", ["-SelfTest"], {"quick", "full"}),
     ("plan", "ps", "Install-Modkit.ps1", ["-Plan"], {"full"}),
     ("kit-tools", "py", "tests/test_kit_tools.py", [], {"full"}),
@@ -59,6 +61,10 @@ SUITES = [
     ("doctor", "ps", "Install-Modkit.ps1", ["-Doctor"], {"live"}),
     ("tool-smoke", "ps", "tests/test_tool_smoke.ps1", [], {"live"}),
 ]
+
+# A check exits with this code when its tool is missing on this machine (scripts/lint.py does):
+# the row is reported as skipped with the check's own reason, never as passed.
+UNAVAILABLE = 77
 
 # Compiles Windows harnesses and reads System32 samples; CI has always run it on Windows only.
 WINDOWS_ONLY = {"kit-tools"}
@@ -112,7 +118,9 @@ def run_suite(suite: tuple, host: str | None, logs: Path, timeout: float) -> dic
     except OSError as exc:
         output, code = "ERROR: could not start: %s" % exc, None
     row.update(exit=code, seconds=round(time.monotonic() - started, 2), status="passed" if code == 0 else "failed")
-    if code != 0:
+    if code == UNAVAILABLE:
+        row.update(status="skipped", cause=one_line_cause(output, code))
+    elif code != 0:
         log = logs / (name + ".log")
         log.write_text(output, encoding="utf-8")
         row.update(cause=one_line_cause(output, code), log=str(log))
@@ -192,13 +200,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--timeout", type=float, default=900, help="seconds allowed per check (default 900)")
     args = parser.parse_args(argv)
     if args.list:
-        for name, kind, path, extra, groups in SUITES:
+        for name, _kind, path, extra, groups in SUITES:
             print("%-22s %-5s %s %s" % (name, ",".join(sorted(groups)), path, " ".join(extra)))
         return 0
 
     def progress(row: dict) -> None:
         if not args.json:
-            print("%-7s %-22s %6.1fs" % (row["status"].upper(), row["check"], row["seconds"]), flush=True)
+            reason = "  " + row["cause"] if row["status"] == "skipped" and row.get("cause") else ""
+            print("%-7s %-22s %6.1fs%s" % (row["status"].upper(), row["check"], row["seconds"], reason), flush=True)
 
     try:
         report = verify(args.only, args.quick, args.live, args.pshost, args.jobs, args.timeout, progress)

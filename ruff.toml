@@ -1,0 +1,18 @@
+# Lint for the kit's Python (scripts/lint.py runs it; CI installs the pinned ruff from
+# requirements-test.txt). Correctness rules only: pyflakes, bugbear, blind excepts, pylint
+# errors and warnings, Ruff's own checks, and two security rules. Formatting is not enforced.
+target-version = "py310"
+line-length = 160
+
+[lint]
+select = ["E4", "E7", "E9", "F", "B", "BLE", "PLE", "PLW", "RUF", "S110", "S602"]
+ignore = [
+    "E401", "E701", "E702",           # compact one-line style used in the tests
+    "PLW1510",                        # subprocess.run without check: callers read returncode
+    "PLW2901",                        # reassigning a loop variable is deliberate where it occurs
+    "RUF001", "RUF002", "RUF003",     # typographic characters in docs strings
+    "RUF005",                         # list concatenation is fine
+]
+
+[lint.per-file-ignores]
+"tests/*" = ["E402"]                  # tests put their own folder on sys.path first

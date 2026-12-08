@@ -2,7 +2,7 @@
 # Uses -WhatIf only; it never creates, changes, or removes a real scheduled task.
 $ErrorActionPreference = 'Stop'
 $hostExe = (Get-Process -Id $PID).Path
-$root = Join-Path ([IO.Path]::GetTempPath()) ('rt-register-' + [guid]::NewGuid().ToString('N') + " Operator's Kit & ü")
+$root = Join-Path ([IO.Path]::GetTempPath()) ('rt-register-' + [guid]::NewGuid().ToString('N') + " Operator's Kit & " + [char]0xFC)  # u-umlaut, kept ASCII: 5.1 reads a BOM-less script as ANSI
 $register = Join-Path $PSScriptRoot '../Register-Maintenance.ps1'
 New-Item -ItemType Directory -Force -Path $root | Out-Null
 try {
@@ -37,6 +37,7 @@ exit 0
     $badTime = & $hostExe -NoProfile -ExecutionPolicy Bypass -File $register -Root $root -At '25:00' -WhatIf 2>&1 | Out-String
     $ErrorActionPreference = $oldPreference
     if ($LASTEXITCODE -eq 0) { throw 'invalid -At was accepted' }
+    if ($badTime -notmatch 'HH:mm') { throw "invalid -At was refused without naming the format: $badTime" }
 
     $bareRoot = Join-Path ([IO.Path]::GetTempPath()) ('rt-register-bare-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Force -Path $bareRoot | Out-Null
@@ -75,7 +76,7 @@ exit 0
     if (Test-ReverseThisTask $appended) { throw 'appended command was accepted' }
     $wrongOwner = [pscustomobject]@{ Description = 'Reverse THIS! maintenance; Owner: C:\Other'; Actions = @([pscustomobject]@{ Execute = 'powershell.exe'; Arguments = '-EncodedCommand ' + $encoded }) }
     if (Test-ReverseThisTask $wrongOwner) { throw 'script path different from owner was accepted' }
-    $specialRoot = "C:\Kit O'Brien & ü"
+    $specialRoot = "C:\Kit O'Brien & " + [char]0xFC
     $specialScript = "& '" + $specialRoot.Replace("'", "''") + "\Maintain.ps1' -All *>> 'C:\log\maintenance.log'"
     $special = [pscustomobject]@{ Description = 'Reverse THIS! maintenance; Owner: ' + $specialRoot; Actions = @([pscustomobject]@{ Execute = 'powershell.exe'; Arguments = '-EncodedCommand ' + [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($specialScript)) }) }
     if (-not (Test-ReverseThisTask $special)) { throw 'special-character owner path was rejected' }

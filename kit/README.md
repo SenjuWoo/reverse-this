@@ -7,7 +7,7 @@ the selected script into `sandbox/tools/<id>/` and writes a versionless shim in
 | Tool | Shim | Runtime | What it does |
 |---|---|---|---|
 | `triage.py` | `re-triage.cmd` | shared Python, stdlib only | Identify a file or game folder from its bytes; list the installed analyzers that read it and the commands to run; `--run` keeps quick static results, including the Craft Anything function inventory as the fast first look; REA is the first deep next step |
-| `pe_recon.py` | `pe-recon.cmd` | shared Python, stdlib only | JSON PE fingerprint: bitness, graphics APIs, anti-cheat markers, RTTI strings, proxy DLL candidates |
+| `pe_recon.py` | `pe-recon.cmd` | shared Python, stdlib only | JSON PE fingerprint: bitness, imports and delay-loaded imports, exports, PDB path and symbol key, TLS callbacks, mitigation flags, graphics APIs, protection markers (whole words only), RTTI strings, proxy DLL candidates |
 | `aob_gen.py` | `aob-gen.cmd` | `capstone` venv | Wildcard AOB signature from an RVA or byte pattern; masks relocatable bytes only |
 | `ghidra_mcp_up.py` | `ghidra-mcp-up.cmd` | shared Python, stdlib only | Probes the Ghidra plugin (8080) and MCP bridge (8081); `--launch` waits only when `GHIDRA_MCP_CMD` or an optional start.cmd exists. MCP is optional; unattended Ghidra uses `analyzeHeadless`. |
 
@@ -36,4 +36,4 @@ ghidra-mcp-up --launch   # waits for both layers when GHIDRA_MCP_CMD or an optio
 - These helpers read files and print JSON; they do not execute the target.
 - `re-triage` identifies and routes. Its `--run` output is a starting point, not an analysis: a detection tool's verdict and a capability rule match both need confirming.
 - `aob-gen` returns a signature, not a patch. Validate uniqueness in two builds.
-- `ghidra-mcp-up` probes; it does not pretend to start a server that is not configured. If no launcher exists, use `analyzeHeadless` and leave MCP off.
+- `ghidra-mcp-up` probes; it does not pretend to start a server that is not configured. If no launcher exists, use `analyzeHeadless` and leave MCP off. A bridge that only speaks an MCP revision newer than the initialize handshake is reported as MCP with the revisions it supports. `--help` prints usage without probing.

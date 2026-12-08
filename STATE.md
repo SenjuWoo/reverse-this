@@ -6,7 +6,7 @@
 - Run: `install.cmd` or `powershell -NoProfile -ExecutionPolicy Bypass -File Install-Modkit.ps1`; health: `-Doctor` (text) or `-Doctor -Json`. Logs: `sandbox/log/modkit.log` (rolls to `.1` past 2 MB); last run: `sandbox/last-run.json`.
 - Build/release: bump VERSION + CHANGELOG on main; the release workflow publishes after green CI (two identical builds, attestation, byte re-check). Manual build: `python scripts/build_release.py <zip> --commit <sha>`; since 1.23.0 its SHA-256 equals the published asset on any host.
 - Live kit: 1.24.0 installed 2026-12-04 (`-NoUpdate` 95 ok, 0 failed); `-Doctor -Json` ok, 97 ok, 0 failed.
-- NEXT ACTION: none open. Candidates: add ruff and PSScriptAnalyzer to `scripts/verify.py`; run `python scripts/verify.py --live` once; move the `cpp2il` pin when a newer Cpp2IL preview publishes binaries.
+- NEXT ACTION: 2026-12-08 audit of 1.25.0 in progress; work PLAN.md rows F1-F10 then R1 (target 1.26.0).
 
 ## What 1.24.0 changed (details in CHANGELOG.md)
 

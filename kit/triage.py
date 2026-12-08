@@ -28,7 +28,7 @@ import time
 import zipfile
 from pathlib import Path
 
-VERSION = "1"
+VERSION = "2"
 READ_HEAD = 1 << 16
 HASH_LIMIT = 8 << 30          # hashing more than this is announced, not skipped silently
 POINTER = ("ReverseThis", "kit.json")
@@ -74,7 +74,7 @@ ANALYZERS = {
     "wolvenkit-cli": ("REDengine .archive: list and extract", ["unbundle", "-p", "{target}", "-o", "<out-dir>"], False),
     "rpfm": ("Total War .pack files (GUI)", [], False),
     "nstool": ("Nintendo Switch containers: NSO, NRO, NCA, XCI", ["{target}"], False),
-    "vgmstream": ("game audio streams: decode to WAV", ["-m", "{target}"], False),
+    "vgmstream": ("game audio (Wwise .wem/.bnk, FMOD .fsb/.bank, Bink audio): stream metadata; drop -m and add -o to decode to WAV", ["-m", "{target}"], True),
     "texdiag": ("DDS: format, size and mip information", ["info", "{target}"], True),
     "imhex": ("hex editor with pattern language (GUI)", ["{target}"], False),
     "kaitai-struct-compiler": ("write a parser for an unknown binary format", [], False),
@@ -90,6 +90,8 @@ FORMATS = {
     "pe-go": ("executable", "Windows PE, Go", ["gore-sym", "pe-recon", "diec", "rz-bin", "analyzeHeadless"]),
     "pe-pyinstaller": ("executable", "Windows PE, PyInstaller bundle", ["pyinstxtractor-ng", "diec", "pe-recon"]),
     "pe-upx": ("executable", "Windows PE, UPX packed", ["upx", "diec", "pe-recon", "rz-bin"]),
+    "pe-nsis": ("package", "Windows PE, NSIS installer", ["7z", "diec", "pe-recon"]),
+    "pe-godot": ("executable", "Windows PE with an embedded Godot pack", ["gdre", "pe-recon", "diec"]),
     "elf": ("executable", "ELF", ["diec", "rz-bin", "craft-anything-cli", "rea", "capa", "floss", "analyzeHeadless"]),
     "macho": ("executable", "Mach-O", ["diec", "rz-bin", "craft-anything-cli", "rea", "analyzeHeadless"]),
     "wasm": ("executable", "WebAssembly module", ["wasm-tools", "rz-bin"]),
@@ -103,6 +105,11 @@ FORMATS = {
     "rar": ("archive", "RAR archive", ["7z"]),
     "gzip": ("archive", "gzip stream", ["7z"]),
     "cab": ("archive", "Microsoft cabinet", ["7z"]),
+    "ole": ("archive", "OLE compound file (MSI installer, legacy Office)", ["7z"]),
+    "iso": ("archive", "ISO 9660 disc image", ["7z"]),
+    "xz": ("archive", "xz stream", ["7z"]),
+    "bzip2": ("archive", "bzip2 stream", ["7z"]),
+    "zstd": ("archive", "Zstandard frame", ["7z"]),
     "unityfs": ("game-data", "Unity asset bundle", ["assetripper"]),
     "unity-assets": ("game-data", "Unity serialized assets", ["assetripper"]),
     "il2cpp-metadata": ("game-data", "Unity IL2CPP global-metadata.dat", ["il2cppdumper", "cpp2il"]),
@@ -115,6 +122,15 @@ FORMATS = {
     "respawn-vpk": ("game-data", "Respawn VPK (Titanfall / Apex, LZHAM alpha)", ["rz-bin", "imhex"]),
     "source-bsp": ("game-data", "Source engine map", ["bspsrc"]),
     "red-archive": ("game-data", "REDengine archive", ["wolvenkit-cli"]),
+    "total-war-pack": ("game-data", "Total War pack (PFH)", ["rpfm"]),
+    "renpy-rpa": ("game-data", "Ren'Py archive (RPA)", ["imhex"]),
+    "wwise-bank": ("audio", "Wwise sound bank (.bnk)", ["vgmstream"]),
+    # vgmstream does not open the AKPK container itself (checked on a real Sleeping Dogs SFX.pck: exit 1).
+    "wwise-pack": ("audio", "Wwise file package (AKPK .pck)", ["quickbms"]),
+    "riff-audio": ("audio", "RIFF/RIFX WAVE audio (Wwise .wem when the format tag is 0xFFFF)", ["vgmstream"]),
+    "fmod-bank": ("audio", "FMOD Studio bank (.bank)", ["vgmstream"]),
+    "fmod-fsb": ("audio", "FMOD sound bank (FSB5)", ["vgmstream"]),
+    "bink": ("video", "Bink video", ["vgmstream"]),
     "dds": ("texture", "DirectDraw Surface texture", ["texdiag"]),
     "switch": ("executable", "Nintendo Switch container", ["nstool"]),
     "lua-bytecode": ("bytecode", "compiled Lua", ["imhex"]),
@@ -130,8 +146,9 @@ ENGINES = {
     "godot": ("Godot", ["gdre"]),
     "gamemaker": ("GameMaker", ["utmt-cli"]),
     "source": ("Source engine", ["source2viewer-cli", "bspsrc", "crowbar"]),
+    "respawn": ("Respawn Source fork (Titanfall / Apex)", ["rz-bin", "imhex"]),
     "electron": ("Electron", ["asar"]),
-    "renpy": ("Ren'Py", ["7z"]),
+    "renpy": ("Ren'Py", ["imhex"]),
     "rpgmaker": ("RPG Maker MV/MZ", ["7z"]),
     "redengine": ("REDengine", ["wolvenkit-cli"]),
     "bethesda": ("Creation Engine", []),
@@ -210,12 +227,15 @@ def _pe_details(head: bytes, path: Path) -> tuple[str, list[str], dict]:
         if count > 14 and directory + 15 * 8 <= len(head):
             clr_rva, clr_size = struct.unpack_from("<II", head, directory + 14 * 8)
         names = []
+        overlay = 0
         table = pe + 24 + opt_size
         for index in range(min(sections, 96)):
             entry = table + index * 40
             if entry + 40 > len(head):
                 break
             names.append(head[entry:entry + 8].rstrip(b"\x00").decode("latin-1"))
+            raw_size, raw_offset = struct.unpack_from("<II", head, entry + 16)
+            overlay = max(overlay, raw_offset + raw_size if raw_size else 0)
         details["sections"] = names
     except struct.error:
         return "unknown", ["PE headers are truncated"], details
@@ -223,9 +243,15 @@ def _pe_details(head: bytes, path: Path) -> tuple[str, list[str], dict]:
         return "pe-dotnet", evidence + ["CLR runtime header is present"], details
     if any(name.startswith("UPX") for name in names):
         return "pe-upx", evidence + ["section names " + ", ".join(n for n in names if n.startswith("UPX"))], details
+    # NSIS writes its first header at the start of the overlay: flags, 0xDEADBEEF, "NullsoftInst".
+    if overlay and _read_at(path, overlay + 4, 16) == b"\xef\xbe\xad\xdeNullsoftInst":
+        return "pe-nsis", evidence + ["NSIS first header at the start of the overlay"], details
+    # Godot 4 embeds its pack in the executable and ends the file with the pack size and "GDPC".
+    if _read_at(path, -4, 4) == b"GDPC":
+        return "pe-godot", evidence + ["Godot pack footer (GDPC) at the end of the file"], details
     if _tail_contains(path, b"MEI\x0c\x0b\x0a\x0b\x0e"):
         return "pe-pyinstaller", evidence + ["PyInstaller archive cookie near the end of the file"], details
-    if b"Go build ID:" in head or ".symtab" in names and b"runtime.main" in head:
+    if b"Go build ID:" in head or (".symtab" in names and b"runtime.main" in head):
         return "pe-go", evidence + ["Go build ID in the header region"], details
     return "pe-native", evidence, details
 
@@ -238,6 +264,16 @@ def _tail_contains(path: Path, needle: bytes, window: int = 1 << 16) -> bool:
             return needle in handle.read(window)
     except OSError:
         return False
+
+
+def _read_at(path: Path, offset: int, size: int) -> bytes:
+    """Bytes at a file offset (negative counts from the end); b"" when the file is shorter."""
+    try:
+        with open(path, "rb") as handle:
+            handle.seek(offset, os.SEEK_END if offset < 0 else os.SEEK_SET)
+            return handle.read(size)
+    except (OSError, ValueError):
+        return b""
 
 
 def _zip_kind(path: Path) -> tuple[str, list[str]]:
@@ -298,6 +334,16 @@ def identify_file(path: Path) -> dict:
         return answer("gzip", ["gzip magic"])
     if head[:4] == b"MSCF":
         return answer("cab", ["cabinet magic"])
+    if head[:8] == b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1":
+        return answer("ole", ["OLE compound file magic"])
+    if head[0x8001:0x8006] == b"CD001":
+        return answer("iso", ["ISO 9660 volume descriptor at 0x8001"])
+    if head[:6] == b"\xfd7zXZ\x00":
+        return answer("xz", ["xz magic"])
+    if head[:3] == b"BZh" and head[3:4].isdigit():
+        return answer("bzip2", ["bzip2 magic"])
+    if head[:4] == b"\x28\xb5\x2f\xfd":
+        return answer("zstd", ["Zstandard frame magic"])
     if head[:7] in (b"UnityFS", b"UnityWe", b"UnityRa"):
         revision = unity_bundle_revision(head)
         if revision is not None:
@@ -323,6 +369,25 @@ def identify_file(path: Path) -> dict:
         return answer("source-bsp", ["Source BSP magic"])
     if head[:4] == b"RDAR":
         return answer("red-archive", ["REDengine archive magic"])
+    if head[:3] == b"PFH" and head[3:4].isdigit():
+        return answer("total-war-pack", ["Total War pack magic %s" % head[:4].decode("ascii")])
+    if head[:7] in (b"RPA-3.0", b"RPA-3.2", b"RPA-2.0", b"RPA-4.0"):
+        return answer("renpy-rpa", ["Ren'Py archive header %s" % head[:7].decode("ascii")])
+    if head[:4] == b"BKHD":
+        return answer("wwise-bank", ["Wwise bank header chunk (BKHD)"])
+    if head[:4] == b"AKPK":
+        return answer("wwise-pack", ["Wwise file package magic (AKPK)"])
+    if head[:4] in (b"RIFF", b"RIFX") and head[8:12] == b"WAVE":
+        tag = struct.unpack_from("<H" if head[:4] == b"RIFF" else ">H", head, 20)[0] if len(head) >= 22 and head[12:16] == b"fmt " else None
+        if tag is not None:
+            details["format_tag"] = hex(tag)
+        return answer("riff-audio", ["%s WAVE%s" % (head[:4].decode("ascii"), ", format tag 0xFFFF (Wwise)" if tag == 0xFFFF else "")])
+    if head[:4] == b"RIFF" and head[8:12] == b"FEV ":
+        return answer("fmod-bank", ["RIFF FEV (FMOD Studio bank)"])
+    if head[:4] == b"FSB5":
+        return answer("fmod-fsb", ["FMOD FSB5 magic"])
+    if head[:3] in (b"BIK", b"KB2") and head[3:4].isalpha():
+        return answer("bink", ["Bink %s header" % ("2" if head[:3] == b"KB2" else "1")])
     if head[:4] == b"DDS ":
         return answer("dds", ["DDS magic"])
     # NSP is a PFS0 partition; an XCI card image has a 0x100-byte signature before HEAD.
@@ -354,6 +419,11 @@ def identify_file(path: Path) -> dict:
     return answer("unknown", ["no known signature; first bytes %s" % head[:8].hex()])
 
 
+def _respawn_vpks(paths: list[str]) -> list[str]:
+    """The VPK directory files whose header says Respawn version 2.3."""
+    return [p for p in paths if _read_at(Path(p), 0, 8) == b"\x34\x12\xaa\x55\x02\x00\x03\x00"]
+
+
 def identify_folder(root: Path) -> dict:
     """Engine of a game or application folder, from the files in its top two levels."""
     top = {}
@@ -374,6 +444,7 @@ def identify_folder(root: Path) -> dict:
     engine = None
     details: dict = {}
     data_dirs = [p for n, p in top.items() if n.endswith("_data") and p.is_dir()]
+    respawn = _respawn_vpks(glob("vpk/*_dir.vpk", 64)) if has("vpk") else []
     if has("unityplayer.dll") or data_dirs:
         il2cpp = has("gameassembly.dll")
         engine = "unity-il2cpp" if il2cpp else "unity-mono"
@@ -404,7 +475,7 @@ def identify_folder(root: Path) -> dict:
             if managed:
                 evidence.append("Managed/Assembly-CSharp.dll (Mono)")
             targets += managed
-    elif has("engine") and (root / "Engine" / "Binaries").is_dir() or glob("*/Content/Paks/*.pak", 1) or glob("*/Content/Paks/*.utoc", 1):
+    elif (has("engine") and (root / "Engine" / "Binaries").is_dir()) or glob("*/Content/Paks/*.pak", 1) or glob("*/Content/Paks/*.utoc", 1):
         engine = "unreal"
         evidence.append("Engine/Binaries or Content/Paks")
         targets += glob("*/Content/Paks/*.pak") + glob("*/Content/Paks/*.utoc") + glob("*/Binaries/Win64/*-Shipping.exe")
@@ -416,6 +487,13 @@ def identify_folder(root: Path) -> dict:
         engine = "gamemaker"
         evidence.append("data.win")
         targets.append(str(top["data.win"]))
+    elif respawn:
+        engine = "respawn"
+        evidence.append("vpk/*_dir.vpk with Respawn VPK version 2.3")
+        # The game's own LZHAM-alpha decoder lives in this DLL; the triage note explains the route.
+        targets += respawn[:12] + glob("bin/x64_retail/filesystem_stdio.dll", 1)
+        if has("r2northstar"):
+            evidence.append("R2Northstar/ (Northstar mod loader installed)")
     elif glob("*/gameinfo.txt", 1) or glob("*/gameinfo.gi", 1) or glob("*/*_dir.vpk", 1):
         engine = "source"
         evidence.append("gameinfo or *_dir.vpk")
@@ -565,7 +643,9 @@ def workspace_for(kit: Path | None, target: Path, digest: str | None, explicit: 
     if kit is None:
         return None
     safe = "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in target.stem)[:48] or "target"
-    return kit / "sandbox" / "work" / ("%s-%s" % (safe, (digest or "folder")[:8])) / "triage"
+    # A folder has no content hash; its resolved path keeps two same-named folders apart.
+    key = digest or hashlib.sha256(str(target).casefold().encode("utf-8")).hexdigest()
+    return kit / "sandbox" / "work" / ("%s-%s" % (safe, key[:8])) / "triage"
 
 
 # ---------------------------------------------------------------------- triage
@@ -595,10 +675,19 @@ def triage(target: Path, kit: Path | None, run: bool = False, out: str | None = 
             notes.append("file is larger than %d GiB; hashing it takes a while" % (HASH_LIMIT >> 30))
         digest = sha256_of(target)
     notes += unity_notes(fmt.get("details") or {})
-    if fmt["id"] == "respawn-vpk":
+    kinds = {fmt["id"], (fmt.get("primary_target") or {}).get("format")}
+    if kinds & {"respawn-vpk", "respawn"}:
         notes.append("Respawn VPK 2.3 entries are LZHAM alpha; Source 2 Viewer and QuickBMS (LZHAM 1.0) return nothing. "
                      "Working route: call the game's own decoder in bin/x64_retail/filesystem_stdio.dll through ctypes "
                      "(locate its init/decompress thunks from the string 'decompStatus == LZHAM_DECOMP_STATUS_SUCCESS')")
+    if kinds & {"renpy", "renpy-rpa"}:
+        notes.append("an RPA archive is a header line (version, index offset, XOR key) plus a zlib-compressed pickle index "
+                     "of (offset, length, prefix) records; unrpa or rpatool read it. Scripts ship as .rpyc (compiled) or .rpy")
+    if kinds & {"wwise-pack"}:
+        notes.append("AKPK packs hold .wem and .bnk entries; list them with QuickBMS and the public wwise_pck_extractor.bms "
+                     "script, then decode each .wem with vgmstream")
+    if kinds & {"riff-audio"} and (fmt.get("details") or {}).get("format_tag") == "0xffff":
+        notes.append("format tag 0xFFFF is Wwise's own (.wem): ordinary audio players fail on it; vgmstream decodes it")
     if fmt["id"] in ("bethesda", "bethesda-plugin"):
         notes.append("Creation Engine plugins, archives and scripts belong to the game's own forge; this kit covers the native executable and DLLs")
 
@@ -628,7 +717,7 @@ def triage(target: Path, kit: Path | None, run: bool = False, out: str | None = 
                     log = workspace / ("%s.stderr.txt" % name)
                     log.write_bytes(result["stderr"])
                     entry["stderr"] = str(log)
-            if result["error"] or result["exit"] not in (0, None) and not result["stdout"].strip():
+            if result["error"] or (result["exit"] not in (0, None) and not result["stdout"].strip()):
                 entry["failed"] = result["error"] or "exit %s with no output" % result["exit"]
         analyzers.append(entry)
 
