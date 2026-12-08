@@ -20,7 +20,7 @@ function Invoke-TestUpdater { param([string]$Digest)
     finally { $ErrorActionPreference=$prior }
     return [pscustomobject]@{Code=$code;Output=($output | Out-String)}
 }
-function Write-Log { param([string]$Message,[switch]$Detail) }
+function Write-KitLog { param([string]$Message,[switch]$Detail) }
 $base = [IO.Path]::GetTempPath()
 $testRoot = Join-Path $base ('standalone-' + [guid]::NewGuid().ToString('N'))
 $oldBinding=$env:UABS_PYTHON; $oldRoots=$env:UABS_TOOL_ROOTS; $oldPath=$env:PATH

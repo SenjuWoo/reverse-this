@@ -27,7 +27,7 @@ function Write-TestFile {
     param([string]$Path, [string]$Text)
     [IO.File]::WriteAllText($Path, $Text, (New-Object Text.UTF8Encoding $false))
 }
-function Write-Log { param([string]$Message, [switch]$Detail) }
+function Write-KitLog { param([string]$Message, [switch]$Detail) }
 # Resolve only explicit mock commands. No test can reach the real winget.
 function Get-Command {
     [CmdletBinding()]

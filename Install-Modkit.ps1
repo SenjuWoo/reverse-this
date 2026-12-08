@@ -146,7 +146,7 @@ function Install-RuntimePackage {
     $winget = Get-Command winget -CommandType Application -ErrorAction SilentlyContinue
     if (-not $winget) { throw "Missing prerequisite $Id; winget is unavailable. Install that official package and retry." }
     $verb = if ($Upgrade) { 'upgrade' } else { 'install' }
-    & $winget.Source $verb --id $Id -e --accept-package-agreements --accept-source-agreements --disable-interactivity | ForEach-Object { Write-Log -Detail "winget: $_" }
+    & $winget.Source $verb --id $Id -e --accept-package-agreements --accept-source-agreements --disable-interactivity | ForEach-Object { Write-KitLog -Detail "winget: $_" }
     # winget's documented no-applicable-upgrade status is a successful current installation.
     if ($LASTEXITCODE -ne 0 -and (-not $Upgrade -or $LASTEXITCODE -ne -1978335189)) { throw "winget $Id $verb failed ($LASTEXITCODE)" }
 }
@@ -159,12 +159,12 @@ function Initialize-SharedPython {
         $feature = $Matches[1]
         $manager = Get-Command pymanager -CommandType Application -ErrorAction SilentlyContinue
         if ($manager) {
-            & $manager.Source install --update --yes $feature | ForEach-Object { Write-Log -Detail "pymanager: $_" }
+            & $manager.Source install --update --yes $feature | ForEach-Object { Write-KitLog -Detail "pymanager: $_" }
             # A failed patch update keeps the working base (same rule as Node).
-            if ($LASTEXITCODE -ne 0) { Write-Log "WARN Python manager patch update failed ($LASTEXITCODE); keeping $found" }
+            if ($LASTEXITCODE -ne 0) { Write-KitLog "WARN Python manager patch update failed ($LASTEXITCODE); keeping $found" }
             $found = Find-SharedPython
             if (-not $found) { throw 'Shared Python was unavailable after its manager update.' }
-        } else { Write-Log 'Shared Python retained; its Python manager is not callable for patch updates.' }
+        } else { Write-KitLog 'Shared Python retained; its Python manager is not callable for patch updates.' }
     }
     if (-not $found) {
         $manager = Get-Command pymanager -CommandType Application -ErrorAction SilentlyContinue
@@ -177,13 +177,13 @@ function Initialize-SharedPython {
             }
         }
         if (-not $manager) { throw 'Python install manager installed but pymanager was not found.' }
-        & $manager.Source install --yes default | ForEach-Object { Write-Log -Detail "pymanager: $_" }
+        & $manager.Source install --yes default | ForEach-Object { Write-KitLog -Detail "pymanager: $_" }
         if ($LASTEXITCODE -ne 0) { throw "Python manager install failed ($LASTEXITCODE)" }
         $found = Find-SharedPython
             if (-not $found) { throw 'Python manager completed but no compatible shared base Python was found.' }
     }
     $script:PythonExe = $found
-    Write-Log "shared Python $found"
+    Write-KitLog "shared Python $found"
     return $found
 }
 
@@ -230,7 +230,7 @@ function Initialize-SharedNode {
             try {
                 & $winget.Source list --id OpenJS.NodeJS.LTS -e --accept-source-agreements --disable-interactivity 2>$null | Out-Null
                 $managed = $LASTEXITCODE -eq 0
-            } catch { Write-Log "Node owner query failed; existing runtime retained: $($_.Exception.Message)" }
+            } catch { Write-KitLog "Node owner query failed; existing runtime retained: $($_.Exception.Message)" }
         }
         if ($managed -and -not $NoUpdate) {
             # A patch upgrade is optional while a compatible Node already works: an
@@ -240,7 +240,7 @@ function Initialize-SharedNode {
             try { Install-RuntimePackage 'OpenJS.NodeJS.LTS' -Upgrade }
             catch {
                 if (-not $found) { throw }
-                Write-Log "WARN Node upgrade did not complete; keeping $($found.version): $($_.Exception.Message)"
+                Write-KitLog "WARN Node upgrade did not complete; keeping $($found.version): $($_.Exception.Message)"
             }
             $found = Find-SharedNode $Rea
         }
@@ -252,7 +252,7 @@ function Initialize-SharedNode {
         if (-not $found) { throw 'Official Node LTS completed but a compatible shared Node/npm pair was not found. Restart the shell if PATH changed, or install a supported REA Node version.' }
     }
     $script:Node = $found
-    Write-Log "shared Node $($found.version) $($found.node)"
+    Write-KitLog "shared Node $($found.version) $($found.node)"
     return $found
 }
 
@@ -406,7 +406,7 @@ function Get-NewerReleaseRecord {
     return $null
 }
 
-function Write-Log {
+function Write-KitLog {
     param([string]$Message, [switch]$Detail)
     if ($Detail -and -not $DebugLog) { return }
     $line = '{0}  {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $Message
@@ -661,7 +661,7 @@ function Get-GitHubRelease {
             if ($candidate.draft -or $candidate.prerelease) { continue }
             if (@($candidate.assets | Where-Object { $_.name -cmatch $AssetPattern }).Count) {
                 Select-OneAsset -Assets $candidate.assets -Pattern $AssetPattern | Out-Null
-                Write-Log "WARN $Repo latest $($latest.tag_name) lacks [$AssetPattern]; using installable stable release $($candidate.tag_name)"
+                Write-KitLog "WARN $Repo latest $($latest.tag_name) lacks [$AssetPattern]; using installable stable release $($candidate.tag_name)"
                 return $candidate
             }
         }
@@ -926,10 +926,10 @@ function Install-Jdk {
     if ($script:JdkFailure.ContainsKey($Major)) { throw "JDK $Major unavailable; not retried this run: $($script:JdkFailure[$Major])" }
     $winget = Get-Command winget -ErrorAction SilentlyContinue
     if (-not $winget) { $script:JdkFailure[$Major] = 'winget is not available'; throw "JDK $Major is missing and winget is not available" }
-    Write-Log "installing Microsoft.OpenJDK.$Major via winget"
+    Write-KitLog "installing Microsoft.OpenJDK.$Major via winget"
     $prev = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
-    & winget install --id "Microsoft.OpenJDK.$Major" -e --accept-package-agreements --accept-source-agreements --disable-interactivity | ForEach-Object { Write-Log -Detail "winget: $_" }
+    & winget install --id "Microsoft.OpenJDK.$Major" -e --accept-package-agreements --accept-source-agreements --disable-interactivity | ForEach-Object { Write-KitLog -Detail "winget: $_" }
     $code = $LASTEXITCODE
     $ErrorActionPreference = $prev
     if ($code -ne 0) { $script:JdkFailure[$Major] = "winget Microsoft.OpenJDK.$Major failed ($code)"; throw $script:JdkFailure[$Major] }
@@ -1070,7 +1070,7 @@ function Test-AlreadyInstalled {
     if (-not $row -or $row.id -ne $script:CurrentTool.id) { return $false }
     $receiptStatus = Get-ToolReceiptStatus -Row $row -Directory $Dest -ToolId $script:CurrentTool.id
     if ($receiptStatus -ne 'ok') {
-        Write-Log -Detail "cached $($script:CurrentTool.id) rejected: receipt $receiptStatus"
+        Write-KitLog -Detail "cached $($script:CurrentTool.id) rejected: receipt $receiptStatus"
         return $false
     }
     if ($script:CurrentTool.method -eq 'github-archive' -and $row.asset -like '*/archive/refs/heads/*') { return $false }
@@ -1142,7 +1142,7 @@ function Write-AtomicJson {
             if ($attempt -eq 5 -or $win32 -notin @(32, 33, 1175) -or
                 -not (Test-Path -LiteralPath $temp) -or
                 ($replacing -and -not (Test-Path -LiteralPath $Path))) { throw }
-            Write-Log -Detail "atomic JSON retry $($attempt + 1)/5: Win32=$win32 path=$Path"
+            Write-KitLog -Detail "atomic JSON retry $($attempt + 1)/5: Win32=$win32 path=$Path"
             Start-Sleep -Milliseconds (100 * ($attempt + 1))
         }
     }
@@ -1213,7 +1213,7 @@ function Install-LocalScriptTool {
     $hash = Get-Sha256Hex $source
     $marker = 'local|{0}|{1}' -f $kitVersion, $hash.Substring(0, 16)
     if (Test-AlreadyInstalled -Dest $dest -Marker $marker) {
-        Write-Log "skip $($Tool.id) $marker"
+        Write-KitLog "skip $($Tool.id) $marker"
         return $script:CachedRecord
     }
     $stage = Join-Path $TmpDir ('local-' + [guid]::NewGuid().ToString('N'))
@@ -1247,16 +1247,16 @@ function Install-GitHubZipTool {
     $marker = '{0}|{1}' -f $release.tag_name, $asset.name
     if ($Tool.needs_jdk -and -not $script:JavaHome) {
         $script:JavaHome = Install-Jdk -Major ([int]$Tool.needs_jdk)
-        Write-Log "jdk home $($script:JavaHome)"
+        Write-KitLog "jdk home $($script:JavaHome)"
     }
     $newer = Get-NewerReleaseRecord -Tool $Tool -Directory $dest -Version $release.tag_name
     if ($newer) { return $newer }
     if (Test-AlreadyInstalled -Dest $dest -Marker $marker) {
-        Write-Log "skip $($Tool.id) $marker"
+        Write-KitLog "skip $($Tool.id) $marker"
         return $script:CachedRecord
     }
     $zip = Join-Path $TmpDir $asset.name
-    Write-Log "get $($Tool.id) $($release.tag_name) $($asset.name)"
+    Write-KitLog "get $($Tool.id) $($release.tag_name) $($asset.name)"
     try {
         Save-Url -Url $asset.browser_download_url -Dest $zip
         $actual = Get-Sha256Hex $zip
@@ -1267,7 +1267,7 @@ function Install-GitHubZipTool {
                 throw "$($Tool.id) hash mismatch published=$($published.hash) actual=$actual"
             }
             $hashSource = $published.source
-            Write-Log "hash ok $($Tool.id) $hashSource"
+            Write-KitLog "hash ok $($Tool.id) $hashSource"
         }
         switch ([string]$Tool.unpack) {
             'msi-admin' { Expand-MsiAdmin -Msi $zip -Dest $dest }
@@ -1308,7 +1308,7 @@ function Install-GitHubFilesTool {
     if ($newer) { return $newer }
     $marker = '{0}|{1}' -f $release.tag_name, ($names -join '+')
     if (Test-AlreadyInstalled -Dest $dest -Marker $marker) {
-        Write-Log "skip $($Tool.id) $marker"
+        Write-KitLog "skip $($Tool.id) $marker"
         return $script:CachedRecord
     }
     $fresh = Join-Path $TmpDir ('files-' + $Tool.id)
@@ -1319,7 +1319,7 @@ function Install-GitHubFilesTool {
         $asset = @(ConvertTo-Array $release.assets | Where-Object { $_.name -eq $name })
         if ($asset.Count -ne 1) { throw "$($Tool.id) release is missing $name" }
         $file = Join-Path $fresh $name
-        Write-Log "get $($Tool.id) $($release.tag_name) $name"
+        Write-KitLog "get $($Tool.id) $($release.tag_name) $name"
         Save-Url -Url $asset[0].browser_download_url -Dest $file
         $actual = Get-Sha256Hex $file
         $published = Get-PublishedHash -Release $release -AssetName $name
@@ -1352,11 +1352,11 @@ function Install-RenderDocTool {
     if ($newer) { return $newer }
     $marker = [string]$release.tag_name
     if (Test-AlreadyInstalled -Dest $dest -Marker $marker) {
-        Write-Log "skip $($Tool.id) $marker"
+        Write-KitLog "skip $($Tool.id) $marker"
         return $script:CachedRecord
     }
     $zip = Join-Path $TmpDir ("RenderDoc_" + $release.tag_name + "_64.zip")
-    Write-Log "get renderdoc $url"
+    Write-KitLog "get renderdoc $url"
     try {
         Save-Url -Url $url -Dest $zip
         $actual = Get-Sha256Hex $zip
@@ -1413,11 +1413,11 @@ function Initialize-DotNet10 {
     if (-not $found) {
         $winget = Get-Command winget -CommandType Application -ErrorAction SilentlyContinue
         if (-not $winget) { throw 'This kit requires a .NET 10 SDK and runtime for ilspycmd; winget is unavailable. Install Microsoft.DotNet.SDK.10, then rerun the installer.' }
-        Write-Log 'installing Microsoft.DotNet.SDK.10 via winget'
+        Write-KitLog 'installing Microsoft.DotNet.SDK.10 via winget'
         $prev = $ErrorActionPreference
         try {
             $ErrorActionPreference = 'Continue'
-            & $winget.Source install --id Microsoft.DotNet.SDK.10 -e --accept-package-agreements --accept-source-agreements --disable-interactivity | ForEach-Object { Write-Log -Detail "winget: $_" }
+            & $winget.Source install --id Microsoft.DotNet.SDK.10 -e --accept-package-agreements --accept-source-agreements --disable-interactivity | ForEach-Object { Write-KitLog -Detail "winget: $_" }
             $code = $LASTEXITCODE
         } finally { $ErrorActionPreference = $prev }
         if ($code -ne 0) { throw "winget Microsoft.DotNet.SDK.10 failed ($code)" }
@@ -1435,16 +1435,16 @@ function Install-DotNetTool {
     $dest = Get-ToolDirectory $Tool.id
     New-Item -ItemType Directory -Force -Path $dest | Out-Null
     if ((Test-AlreadyInstalled -Dest $dest -Marker 'present') -and (Get-ChildItem -LiteralPath $dest -Filter ($Tool.shims[0].exe_glob) -Recurse -ErrorAction SilentlyContinue)) {
-        Write-Log "skip $($Tool.id)"
+        Write-KitLog "skip $($Tool.id)"
         return $script:CachedRecord
     }
     $prev = $ErrorActionPreference
     $versionArgs = if ($Tool.package_version) { @('--version', $Tool.package_version) } else { @() }
     try {
         $ErrorActionPreference = 'Continue'
-        & $dotnet tool install $Tool.package --tool-path $dest --framework net10.0 @versionArgs | ForEach-Object { Write-Log -Detail "dotnet: $_" }
+        & $dotnet tool install $Tool.package --tool-path $dest --framework net10.0 @versionArgs | ForEach-Object { Write-KitLog -Detail "dotnet: $_" }
         if ($LASTEXITCODE -ne 0) {
-            & $dotnet tool update $Tool.package --tool-path $dest --framework net10.0 @versionArgs | ForEach-Object { Write-Log -Detail "dotnet: $_" }
+            & $dotnet tool update $Tool.package --tool-path $dest --framework net10.0 @versionArgs | ForEach-Object { Write-KitLog -Detail "dotnet: $_" }
         }
         $code = $LASTEXITCODE
     } finally { $ErrorActionPreference = $prev }
@@ -1474,18 +1474,18 @@ function Install-PipVenv {
     $exe = Join-Path $dest 'Scripts\python.exe'
     $relocated = (Test-Path -LiteralPath $exe) -and (Get-StaleVenvLauncher $dest)
     if (-not $relocated -and (Test-AlreadyInstalled -Dest $dest -Marker 'present') -and (Test-Path -LiteralPath $exe)) {
-        Write-Log "skip $($Tool.id)"
+        Write-KitLog "skip $($Tool.id)"
         return $script:CachedRecord
     }
     $prev = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     # --clear rewrites a moved venv; pip would otherwise keep its stale launchers.
     $venvArgs = if ($relocated) { @('-m', 'venv', '--clear', $dest) } else { @('-m', 'venv', $dest) }
-    & $basePython @venvArgs | ForEach-Object { Write-Log -Detail "python: $_" }
+    & $basePython @venvArgs | ForEach-Object { Write-KitLog -Detail "python: $_" }
     if ($LASTEXITCODE -ne 0) { $ErrorActionPreference = $prev; throw "venv failed ($LASTEXITCODE)" }
     $pyexe = Join-Path $dest 'Scripts\python.exe'
     $packageSpec = if ($Tool.package_version) { $Tool.package + '==' + $Tool.package_version } else { $Tool.package }
-    & $pyexe -m pip install --upgrade --disable-pip-version-check $packageSpec | ForEach-Object { Write-Log -Detail "pip: $_" }
+    & $pyexe -m pip install --upgrade --disable-pip-version-check $packageSpec | ForEach-Object { Write-KitLog -Detail "pip: $_" }
     $code = $LASTEXITCODE
     $ErrorActionPreference = $prev
     if ($code -ne 0) { throw "pip install $($Tool.package) failed ($code)" }
@@ -1549,7 +1549,7 @@ function Install-NpmTool {
     $node = Initialize-SharedNode ($Tool.id -eq 'rea')
     if ($Tool.needs_jdk -and -not $script:JavaHome) {
         $script:JavaHome = Install-Jdk -Major ([int]$Tool.needs_jdk)
-        Write-Log "jdk home $($script:JavaHome)"
+        Write-KitLog "jdk home $($script:JavaHome)"
     }
     New-Item -ItemType Directory -Force -Path $dest | Out-Null
     $prev = $ErrorActionPreference
@@ -1557,7 +1557,7 @@ function Install-NpmTool {
     $savedNodePath = $env:PATH
     try {
         $env:PATH = (Split-Path -Parent $node.node) + ';' + $env:PATH
-        & $node.npm install --prefix $dest --no-audit --no-fund --ignore-scripts --engine-strict ($Tool.package + '@' + $(if ($Tool.package_version) { $Tool.package_version } else { 'latest' })) | ForEach-Object { Write-Log -Detail "npm: $_" }
+        & $node.npm install --prefix $dest --no-audit --no-fund --ignore-scripts --engine-strict ($Tool.package + '@' + $(if ($Tool.package_version) { $Tool.package_version } else { 'latest' })) | ForEach-Object { Write-KitLog -Detail "npm: $_" }
     } finally { $env:PATH = $savedNodePath }
     $code = $LASTEXITCODE
     $ErrorActionPreference = $prev
@@ -1595,7 +1595,7 @@ function Invoke-SevenZip {
     param([string]$SevenZip, [string[]]$ArgumentList)
     $prev = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
-    & $SevenZip @ArgumentList | ForEach-Object { Write-Log -Detail "7z: $_" }
+    & $SevenZip @ArgumentList | ForEach-Object { Write-KitLog -Detail "7z: $_" }
     $code = $LASTEXITCODE
     $ErrorActionPreference = $prev
     if ($code -ne 0) { throw "7z failed ($code)" }
@@ -1704,11 +1704,11 @@ function Install-GitHubArchive {
     }
     $dest = Get-ToolDirectory $Tool.id
     if (Test-AlreadyInstalled -Dest $dest -Marker $marker) {
-        Write-Log "skip $($Tool.id) $marker"
+        Write-KitLog "skip $($Tool.id) $marker"
         return $script:CachedRecord
     }
     $zip = Join-Path $TmpDir ($Tool.id + '-src.zip')
-    Write-Log "get $($Tool.id) $url"
+    Write-KitLog "get $($Tool.id) $url"
     try {
         Save-Url -Url $url -Dest $zip
         $actual = Get-Sha256Hex $zip
@@ -1737,11 +1737,11 @@ function Install-FighterFactory {
     if ($name -notmatch '^[A-Za-z0-9._-]+\.zip$') { throw "bad fighter factory file name $name" }
     $dest = Get-ToolDirectory $Tool.id
     if (Test-AlreadyInstalled -Dest $dest -Marker $url) {
-        Write-Log "skip $($Tool.id) $url"
+        Write-KitLog "skip $($Tool.id) $url"
         return $script:CachedRecord
     }
     $zip = Join-Path $TmpDir $name
-    Write-Log "get fighter-factory $url"
+    Write-KitLog "get fighter-factory $url"
     try {
         Save-Url -Url $url -Dest $zip
         $actual = Get-Sha256Hex $zip
@@ -1803,7 +1803,7 @@ function Install-One {
         }
         $Tool | Add-Member -NotePropertyName package_version -NotePropertyValue $capaTag.Substring(1) -Force
     }
-    Write-Log -Detail "resolved $($Tool.id): method=$($Tool.method) directory=$dest force=$Force"
+    Write-KitLog -Detail "resolved $($Tool.id): method=$($Tool.method) directory=$dest force=$Force"
     Assert-OwnedToolPath $dest
     $savedShims = @{}
     foreach ($shim in (ConvertTo-Array $Tool.shims)) {
@@ -1842,7 +1842,7 @@ function Install-One {
     if ($Tool.method -eq 'dotnet-tool') { Initialize-DotNet10 | Out-Null }
     if ($Tool.method -in @('pip-venv', 'dotnet-tool', 'npm-tool') -and (Test-Path -LiteralPath $dest)) {
         $relocated = $Tool.method -eq 'pip-venv' -and (Get-StaleVenvLauncher $dest)
-        if ($relocated) { Write-Log "rebuild $($Tool.id): venv launchers name another folder" }
+        if ($relocated) { Write-KitLog "rebuild $($Tool.id): venv launchers name another folder" }
         if (-not $relocated -and (Test-AlreadyInstalled -Dest $dest -Marker 'present')) {
             $script:CachedRecord = Add-ToolReceipt -Tool $Tool -Row $script:CachedRecord -Directory $dest
             Write-AtomicJson -Path (Join-Path $dest '.kit-record.json') -Text ($script:CachedRecord | ConvertTo-Json -Depth 8)
@@ -1880,7 +1880,7 @@ function Install-One {
                 Assert-OwnedToolPath $dest
                 if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }
                 Move-Item -LiteralPath $rollback -Destination $dest
-                Write-Log "restored last-good $($Tool.id)"
+                Write-KitLog "restored last-good $($Tool.id)"
             }
         } catch { $rollbackErrors += $_.Exception.Message }
         for ($index = $dependencyChanges.Count - 1; $index -ge 0; $index--) {
@@ -1951,9 +1951,9 @@ function Remove-OldRollback {
             Remove-Item -LiteralPath $item.FullName -Recurse -Force
             $removed++
             $bytes += [int64]$size
-        } catch { Write-Log "WARN old rollback kept: $($item.FullName): $($_.Exception.Message)" }
+        } catch { Write-KitLog "WARN old rollback kept: $($item.FullName): $($_.Exception.Message)" }
     }
-    if ($removed) { Write-Log ("pruned {0} old rollback item(s), {1:N1} MB (the newest rollback of each tool is kept)" -f $removed, ($bytes / 1MB)) }
+    if ($removed) { Write-KitLog ("pruned {0} old rollback item(s), {1:N1} MB (the newest rollback of each tool is kept)" -f $removed, ($bytes / 1MB)) }
 }
 
 # A shim binds the runtime found at install time. When that JDK, .NET, Node or Python is later
@@ -2183,7 +2183,7 @@ if ((Test-Path -LiteralPath $LogPath -PathType Leaf) -and (Get-Item -LiteralPath
     -not ((Get-Item -LiteralPath $LogPath -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
     Move-Item -LiteralPath $LogPath -Destination ($LogPath + '.1') -Force
 }
-Write-Log "reverse-this $kitVersion  root=$KitRoot"
+Write-KitLog "reverse-this $kitVersion  root=$KitRoot"
 if (Test-Path -LiteralPath $StatePath) {
     $stateBackup = $StatePath + '.pre-' + $kitVersion + '.json'
     if (-not (Test-Path -LiteralPath $stateBackup)) { Copy-Item -LiteralPath $StatePath -Destination $stateBackup }
@@ -2205,7 +2205,7 @@ $bad = @()
 $index = 0
 foreach ($tool in $selected) {
     $index += 1
-    Write-Log ("[{0}/{1}] {2}" -f $index, $selected.Count, $tool.id)
+    Write-KitLog ("[{0}/{1}] {2}" -f $index, $selected.Count, $tool.id)
     try {
         $row = Install-One $tool
         if ($row) {
@@ -2216,26 +2216,26 @@ foreach ($tool in $selected) {
         Save-State $state
         $ok += $tool.id
     } catch {
-        Write-Log "FAIL $($tool.id): $($_.Exception.Message)"
+        Write-KitLog "FAIL $($tool.id): $($_.Exception.Message)"
         $bad += $tool.id
         Merge-ExtraInstalled $state
         Save-State $state
     }
 }
-try { Remove-OldRollback -FailedIds $bad } catch { Write-Log "WARN rollback retention skipped: $($_.Exception.Message)" }
-Write-Log ("done ok={0} failed={1}" -f $ok.Count, $bad.Count)
+try { Remove-OldRollback -FailedIds $bad } catch { Write-KitLog "WARN rollback retention skipped: $($_.Exception.Message)" }
+Write-KitLog ("done ok={0} failed={1}" -f $ok.Count, $bad.Count)
 # Machine-readable result for callers (the bundle reports a partial run as degraded
 # instead of parsing this log). Failed tools keep any previously installed version.
 try {
     $lastRun = [ordered]@{ schema = 1; version = $kitVersion; finished_utc = (Get-Date).ToUniversalTime().ToString('o'); ok = @($ok); failed = @($bad) }
     [IO.File]::WriteAllText((Join-Path $Sandbox 'last-run.json'), ($lastRun | ConvertTo-Json -Depth 3), [Text.UTF8Encoding]::new($false))
-} catch { Write-Log "WARN last-run.json not written: $($_.Exception.Message)" }
+} catch { Write-KitLog "WARN last-run.json not written: $($_.Exception.Message)" }
 if ($bad.Count -gt 0) {
-    Write-Log ("failed: " + ($bad -join ', '))
-    Write-Log "log: $LogPath"
+    Write-KitLog ("failed: " + ($bad -join ', '))
+    Write-KitLog "log: $LogPath"
     exit 1
 }
-Write-Log "bin: $BinDir"
-Write-Log "pointer: $PointerPath"
+Write-KitLog "bin: $BinDir"
+Write-KitLog "pointer: $PointerPath"
 exit 0
 } finally { $lock.Dispose() }
