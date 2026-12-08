@@ -138,7 +138,8 @@ class PeReconTests(unittest.TestCase):
     def test_markers_count_only_as_their_own_word(self):
         from pe_recon import security_indicators
         # Real BF2042.exe strings: gameplay words that only contain a marker are not hits...
-        noise = b"SchematicsSpawnProtectionTime\x00CryptUnprotectData\x00MissileProcessRicochets_Never\x00nobattleye\x00"
+        noise = (b"SchematicsSpawnProtectionTime\x00CryptUnprotectData\x00MissileProcessRicochets_Never\x00nobattleye\x00"
+                 b"SPAWNPROTECTION\x00CRYPTUNPROTECTDATA\x00")
         self.assertEqual(security_indicators(noise), {"anti-cheat": [], "drm-anti-tamper": [], "protector-packer": []})
         # ...while a camelCase word that starts with the marker is.
         real = security_indicators(b"\x00UseDenuvoProtection\x00BattlEye/BEClient_x64.dll\x00EasyAntiCheatLauncher\x00")

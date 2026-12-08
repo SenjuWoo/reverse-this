@@ -10,7 +10,7 @@
 
 ## What 1.26.0 changed (details in CHANGELOG.md)
 
-`re-triage` names Respawn game folders and a dozen more container/audio/installer formats (schema "2"), routes audio to `vgmstream` (quick) and AKPK packages to QuickBMS, and keys folder workspaces by path. `pe-recon` reads delay imports, exports, PDB key, TLS callbacks and mitigations, and matches protection markers as whole words (a real 304 MB executable lost its nProtect/Ricochet false hits). `ghidra-mcp-up` names a -32022 server as a newer MCP revision. Installer temp leaks and Maintain's first-failure-only report are fixed. ruff 0.17.6 and PSScriptAnalyzer 1.25.0 run in the gate.
+`re-triage` names Respawn game folders and a dozen more container/audio/installer formats (output schema unchanged), routes audio to `vgmstream` (quick) and AKPK packages to QuickBMS, and keys folder workspaces by path. `pe-recon` reads delay imports, exports, PDB key, TLS callbacks and mitigations, and matches protection markers as whole words (a real 304 MB executable lost its nProtect/Ricochet false hits). `ghidra-mcp-up` names a -32022 server as a newer MCP revision. Installer temp leaks, Maintain's first-failure-only report and `-NoUpdate` keeping the previous kit's own scripts are fixed; Doctor reports a stale kit script. ruff 0.17.6 and PSScriptAnalyzer 1.25.0 run in the gate.
 
 ## What 1.24.0 changed
 

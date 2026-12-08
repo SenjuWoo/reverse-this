@@ -277,7 +277,9 @@ def _mcp_result(message, expected_id: int, url: str, status: int, session: str |
 def _finish_mcp(message, expected_id: int, url: str, status: int, session: str | None) -> dict:
     result = _mcp_result(message, expected_id, url, status, session)
     result["initialized"] = False
-    if result.get("identity") == "mcp":
+    # A JSON-RPC error answer (-32022: a newer protocol) opened no session, so there is nothing to
+    # confirm; sending notifications/initialized would replace the explanation with its own error.
+    if result.get("identity") == "mcp" and "supported_versions" not in result:
         ok, error = _notify_initialized(url, session, result.get("protocol"), 2.0)
         result["initialized"] = ok
         if not ok:

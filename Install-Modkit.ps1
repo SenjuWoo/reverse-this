@@ -2054,7 +2054,7 @@ if ($Doctor) {
     $state = New-State
     $script:Self = 'powershell -NoProfile -ExecutionPolicy Bypass -File "' + (Join-Path $SourceRoot 'Install-Modkit.ps1') + '"'
     foreach ($tool in $selected) {
-        # The stage names the cause group of a failure: missing, dependency, external, payload, shim, toolchain.
+        # The stage names the cause group of a failure: missing, dependency, external, payload, stale, shim, toolchain.
         $stage = 'missing'
         $where = Get-ToolDirectory $tool.id
         $row = $state.tools.($tool.id)

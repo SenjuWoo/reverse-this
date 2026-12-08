@@ -142,8 +142,9 @@ class FileFormats(Fixture):
             "sounds.pck": (b"AKPK" + b"\x00" * 32, "wwise-pack"),
             "music.fsb": (b"FSB5" + b"\x00" * 32, "fmod-fsb"),
             "Master.bank": (b"RIFF\x00\x00\x00\x00FEV FMT " + b"\x00" * 16, "fmod-bank"),
-            "intro.bik": (b"BIKi" + b"\x00" * 32, "bink"),
-            "intro.bk2": (b"KB2j" + b"\x00" * 32, "bink"),
+            "intro.bik": (b"BIKi" + (32).to_bytes(4, "little") + b"\x00" * 32, "bink"),
+            "intro.bk2": (b"KB2j" + (32).to_bytes(4, "little") + b"\x00" * 32, "bink"),
+            "bike.txt": (b"BIKE rules, not a video", "unknown"),
         }
         for name, (data, expected) in cases.items():
             with self.subTest(name=name):

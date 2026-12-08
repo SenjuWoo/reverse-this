@@ -240,6 +240,7 @@ class GhidraMcpTests(unittest.TestCase):
                 self.assertFalse(result["healthy"])
                 self.assertEqual(result["supported_versions"], ["2026-07-28"])
                 self.assertIn("initialize handshake", result["error"])
+                self.assertFalse(result["initialized"])
         other = ghidra_mcp_up.probe_mcp(self.base + "/mcp-rpc-error")
         self.assertEqual(other["identity"], "unknown")
         self.assertIn("-32601", other["error"])

@@ -28,7 +28,7 @@ import time
 import zipfile
 from pathlib import Path
 
-VERSION = "2"
+VERSION = "1"
 READ_HEAD = 1 << 16
 HASH_LIMIT = 8 << 30          # hashing more than this is announced, not skipped silently
 POINTER = ("ReverseThis", "kit.json")
@@ -386,8 +386,10 @@ def identify_file(path: Path) -> dict:
         return answer("fmod-bank", ["RIFF FEV (FMOD Studio bank)"])
     if head[:4] == b"FSB5":
         return answer("fmod-fsb", ["FMOD FSB5 magic"])
-    if head[:3] in (b"BIK", b"KB2") and head[3:4].isalpha():
-        return answer("bink", ["Bink %s header" % ("2" if head[:3] == b"KB2" else "1")])
+    if head[:3] in (b"BIK", b"KB2") and head[3:4].islower() and len(head) >= 8 and \
+            int.from_bytes(head[4:8], "little") + 8 == path.stat().st_size:
+        return answer("bink", ["Bink %s header, revision %s, size field matches" % (
+            "2" if head[:3] == b"KB2" else "1", head[3:4].decode())])
     if head[:4] == b"DDS ":
         return answer("dds", ["DDS magic"])
     # NSP is a PFS0 partition; an XCI card image has a 0x100-byte signature before HEAD.
