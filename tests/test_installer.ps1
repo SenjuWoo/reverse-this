@@ -566,6 +566,24 @@ public static class AtomicJsonLockFixture {
         foreach ($leak in @('probe_2.jar', 'probe_2.jar.sha256')) {
             Assert-True (-not (Test-Path -LiteralPath (Join-Path $TmpDir $leak))) "A failed install left $leak in sandbox\tmp"
         }
+
+        # The kit's own scripts are part of the kit version: -NoUpdate must not keep the old copy.
+        $savedSourceRoot = $SourceRoot
+        $localSource = Join-Path $testRoot 'local-source'
+        New-Item -ItemType Directory -Force -Path (Join-Path $localSource 'kit') | Out-Null
+        Write-Utf8 -Path (Join-Path $localSource 'kit\lprobe.cmd') -Text "@echo off`r`necho one`r`n"
+        $localTool = [pscustomobject]@{ id = 'lprobe'; method = 'local-script'; script = 'kit/lprobe.cmd'; shims = @([pscustomobject]@{ name = 'lprobe'; exe_glob = 'lprobe.cmd' }) }
+        try {
+            $SourceRoot = $localSource
+            $null = @(Install-One $localTool)
+            Write-Utf8 -Path (Join-Path $localSource 'kit\lprobe.cmd') -Text "@echo off`r`necho two`r`n"
+            $NoUpdate = $true
+            $null = @(Install-One $localTool)
+            Assert-True ((Get-Content -LiteralPath (Join-Path $ToolsDir 'lprobe\lprobe.cmd') -Raw) -match 'two') 'NoUpdate kept a stale copy of a kit script'
+        } finally {
+            $SourceRoot = $savedSourceRoot
+            $NoUpdate = $false
+        }
     } finally {
         Set-Item Function:\Get-GitHubRelease -Value $savedRelease
         Set-Item Function:\Save-Url -Value $savedDownload

@@ -1,20 +1,20 @@
-# Reverse THIS! state (2026-12-04)
+# Reverse THIS! state (2026-12-08)
 
 - Goal: one Windows RE/modding workbench with stable `sandbox/bin` shims, one owner kit and preserved private targets.
-- Version: 1.25.0 (re-triage detects Respawn VPK 2.3 and notes the LZHAM-alpha route; checked on a real Titanfall 2 `_dir.vpk`). Previous: v1.24.0 (0377f4e). 97 catalog tools.
-- Verify: `python scripts/verify.py` (full gate, ends with a `failures` list); `--quick` about 5 s; `--live` adds Doctor and tool smoke on the installed kit. This is the only suite list; CI calls it under Windows PowerShell 5.1 and PowerShell 7.
+- Version: 1.26.0 (wider triage formats and Respawn folders, fuller pe-recon with whole-word markers, newer-MCP probe, lint gate). Previous: v1.25.0 (4702100). 97 catalog tools.
+- Verify: `python scripts/verify.py` (full gate, ends with a `failures` list); `--quick` about 5 s; `--live` adds Doctor and tool smoke on the installed kit. This is the only suite list (25 checks, including `lint-python` = ruff and `lint-powershell` = PSScriptAnalyzer; a missing analyzer exits 77 and shows as skipped); CI calls it under Windows PowerShell 5.1 and PowerShell 7 and requires both linters there.
 - Run: `install.cmd` or `powershell -NoProfile -ExecutionPolicy Bypass -File Install-Modkit.ps1`; health: `-Doctor` (text) or `-Doctor -Json`. Logs: `sandbox/log/modkit.log` (rolls to `.1` past 2 MB); last run: `sandbox/last-run.json`.
 - Build/release: bump VERSION + CHANGELOG on main; the release workflow publishes after green CI (two identical builds, attestation, byte re-check). Manual build: `python scripts/build_release.py <zip> --commit <sha>`; since 1.23.0 its SHA-256 equals the published asset on any host.
 - Live kit: 1.24.0 installed 2026-12-04 (`-NoUpdate` 95 ok, 0 failed); `-Doctor -Json` ok, 97 ok, 0 failed.
-- NEXT ACTION: 2026-12-08 audit of 1.25.0 in progress; work PLAN.md rows F1-F10 then R1 (target 1.26.0).
+- NEXT ACTION: 2026-12-08 audit of 1.25.0: F1-F10 committed in 201119d (gate 25 passed); R1 (verifier, push, release, live install) in progress.
 
-## What 1.24.0 changed (details in CHANGELOG.md)
+## What 1.26.0 changed (details in CHANGELOG.md)
+
+`re-triage` names Respawn game folders and a dozen more container/audio/installer formats (schema "2"), routes audio to `vgmstream` (quick) and AKPK packages to QuickBMS, and keys folder workspaces by path. `pe-recon` reads delay imports, exports, PDB key, TLS callbacks and mitigations, and matches protection markers as whole words (a real 304 MB executable lost its nProtect/Ricochet false hits). `ghidra-mcp-up` names a -32022 server as a newer MCP revision. Installer temp leaks and Maintain's first-failure-only report are fixed. ruff 0.17.6 and PSScriptAnalyzer 1.25.0 run in the gate.
+
+## What 1.24.0 changed
 
 `cpp2il` (pinned Cpp2IL preview) reads IL2CPP metadata v23-v39; `re-triage` reads the metadata version, the Unity version from `globalgamemanagers` and a bundle's engine revision, routes v32+ to `cpp2il` and names `UnityPy.config.FALLBACK_UNITY_VERSION` for stripped bundles. Checked on a real Unity 6000.3.12f1 game (metadata v39): Cpp2IL exit 0, 159 DLLs in 17 s; a real stripped bundle fails in UnityPy without the setting and loads with it.
-
-## What 1.23.0 changed
-
-Doctor checks bound runtimes, names cause group and fix, has `-Json`, and reads each tool tree once; the newest rollback of each tool is kept and older ones are pruned by the installer; `scripts/verify.py`; host-independent release zip; `AGENTS.md` routes to `docs/tools.md`.
 
 ## Live kit on this machine
 
@@ -27,7 +27,8 @@ Doctor checks bound runtimes, names cause group and fix, has `-Json`, and reads 
 ## Open items
 
 - Candidates: stage npm/pip tool updates beside the live folder and swap at the end; a recorded real GhidraMCP bridge handshake; a first real Craft Anything rebuild through the kit shim; Claude Desktop and LM Studio have neither MCP registered.
-- Not covered locally: PowerShell 7, ruff, PSScriptAnalyzer (not installed; CI runs PowerShell 7).
+- Not covered locally: PowerShell 7 (not installed; CI runs it). ruff runs through uvx or the pinned test requirement; PSScriptAnalyzer 1.25.0 is installed for Windows PowerShell (CurrentUser).
+- Respawn VPK extraction: still a note and a manual route (the game's own LZHAM-alpha decoder), not a kit command.
 
 ## Known limits
 

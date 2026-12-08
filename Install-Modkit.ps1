@@ -1781,8 +1781,11 @@ function Install-One {
     param($Tool)
     $script:CurrentTool = $Tool
     $dest = Get-ToolDirectory $Tool.id
-    # Explicit no-update mode reuses valid bytes before any release or registry lookup.
-    if ($NoUpdate -and -not $Tool.requires -and (Test-Path -LiteralPath (Join-Path $dest '.kit-ok'))) {
+    # Explicit no-update mode reuses valid bytes before any release or registry lookup. The kit's
+    # own scripts are not upstream releases: they belong to this kit version, need no lookup, and
+    # Install-LocalScriptTool skips them itself when the installed copy is current. Reusing them
+    # here kept the previous kit's re-triage and pe-recon after an update run with -NoUpdate.
+    if ($NoUpdate -and -not $Tool.requires -and $Tool.method -ne 'local-script' -and (Test-Path -LiteralPath (Join-Path $dest '.kit-ok'))) {
         if ($Tool.needs_jdk -and -not $script:JavaHome) { $script:JavaHome = Install-Jdk -Major ([int]$Tool.needs_jdk) }
         if ($Tool.method -eq 'dotnet-tool') { Initialize-DotNet10 | Out-Null }
         $marker = if ($Tool.id -in @('capa-rules','capa-source') -and $Tool.release) { 'tag|' + $Tool.release } else { (Get-Content -LiteralPath (Join-Path $dest '.kit-ok') -Raw).Trim() }
@@ -2089,6 +2092,19 @@ if ($Doctor) {
                     }
                 }
                 if (-not $proof) { $proof = "verified $($receipt.Count) file(s)" }
+                # A kit script installed by an older kit version (an update run with -NoUpdate
+                # before 1.26.0 kept it) verifies against its own receipt; compare it with the
+                # copy this kit ships.
+                if ($tool.method -eq 'local-script') {
+                    $kitCopy = Join-Path $SourceRoot ([string]$tool.script)
+                    $installedCopy = Join-Path $toolDir ([IO.Path]::GetFileName([string]$tool.script))
+                    if ((Test-Path -LiteralPath $kitCopy -PathType Leaf) -and (Test-Path -LiteralPath $installedCopy -PathType Leaf) -and
+                        (Get-Sha256Hex $kitCopy) -ne (Get-Sha256Hex $installedCopy)) {
+                        $stage = 'stale'
+                        $where = $installedCopy
+                        throw "installed copy ($($row.version)) differs from this kit's $($tool.script) ($kitVersion)"
+                    }
+                }
             }
             $stage = 'shim'
             foreach ($shim in (ConvertTo-Array $tool.shims)) {

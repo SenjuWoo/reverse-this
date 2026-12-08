@@ -1151,7 +1151,7 @@
     {
       "id": "pe-recon",
       "name": "PE reconnaissance",
-      "job": "JSON PE fingerprint: bitness, graphics APIs, anti-cheat markers, RTTI and proxy candidates.",
+      "job": "JSON PE fingerprint: bitness, imports and delay imports, exports, PDB key, mitigations, graphics APIs, protection markers, RTTI and proxy candidates.",
       "method": "local-script",
       "script": "kit/pe_recon.py",
       "python": "shared",

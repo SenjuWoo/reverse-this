@@ -52,7 +52,7 @@ The first run installs the catalog into `sandbox/tools` and writes stable shims 
 | `-Plan` | print the catalog; no network, no writes |
 | `-Doctor` | inspect without downloading or writing: re-hash every installed tool and list catalog tools you have not installed as optional, so a kit built with `-Only` passes (a tool named with `-Only` must be present). It also checks that the JDK, .NET, Node or Python each shim is bound to still exists, prints the cause group and fix command for every failure, and with `-Json` returns one JSON document ending in a `failures` list |
 | `-Offline` | check receipts and files without network, setup or writes |
-| `-NoUpdate` | keep installed versions; missing selections can still install |
+| `-NoUpdate` | keep installed versions of upstream tools; missing selections can still install, and the kit's own scripts follow the kit |
 | `-InstallRoot <dir>` | an isolated test kit whose shims and `re-triage` use that kit, not the shared owner |
 | `-DebugLog` | detailed diagnostics in `sandbox/log/modkit.log` |
 
