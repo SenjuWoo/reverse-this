@@ -5,9 +5,9 @@ tasks are finished; this file says whether the result is good. Re-assess after
 every release or any change that touches what is scored here.
 
 Version: 1.26.1
-Commit: 4d5855aa1d8d
+Commit: c93cb50bbd23
 Date: 2026-12-09
-Assessor: Hermes builder session, from this release's gate @ 4d5855a, live Doctor and a real re-triage run; product files unchanged from 1.26.0 except the README hero wording
+Assessor: Hermes builder session, from this release's gate @ 4d5855a, exact-SHA CI and release on c93cb50, live Doctor and a real re-triage run; commit c93cb50 has the same product files as 4d5855a (QUALITY.md is not a product file); product files unchanged from 1.26.0 except the README hero wording
 Verdict: usable-with-gaps
 Bar: Mature single-purpose RE CLIs (Detect It Easy / pefile for PE facts, vgmstream for audio, ruff/gh for JSON CLIs and lint discipline); no comparable all-in-one Windows RE workbench was benchmarked
 
@@ -17,8 +17,8 @@ Bar: Mature single-purpose RE CLIs (Detect It Easy / pefile for PE facts, vgmstr
 | Output quality (look, feel, sound, craft against the bar) | 3 | seen: a 304 MB game executable lost its nProtect/Ricochet false hits (PunkBuster + Denuvo remain); notes name the exact route. Gap: Ren'Py RPA, NSIS-with-Godot and Total War packs checked on synthetic fixtures only; markers are string leads, not a protection detector like DIE |
 | Robustness (errors, edge cases, bad input, other mods/apps) | 4 | cmd: `python scripts/verify.py` 25 passed @ 4d5855a (1.26.1 tree); 1.26.0 evidence unchanged: verifier: 4,500 fuzzed PE mutations all returned JSON, 1,429 System32 files with no false NSIS/Godot hit, 31 real NSIS uninstallers detected; 6 reproducers for fixed bugs. Gap: pe-recon not cross-checked against pefile/dumpbin |
 | Code and data health (structure, no dead or copied leftovers) | 4 | cmd: ruff 0.17.6 and PSScriptAnalyzer 1.25.0 (5.1 and 7.6 in CI) 0 findings; one suite table in verify.py. Gap: `Install-Modkit.ps1` is one ~2,200-line script |
-| Install, docs and packaging (a stranger can use it) | 4 | run: 1.26.1 is a docs-only patch (live Doctor passed, installed `re-triage` ran on notepad.exe -> pe-native/high); v1.26.1 asset hash and exact-SHA CI recorded in VALIDATION.md at publish. Prior release evidence unchanged: v1.26.0 asset sha256 5747e035... = SHA256SUMS = local rebuild from ce34021; attestation verified; CI 8/8 green on ce34021 |
-| Evidence (what was really run or seen, not assumed) | 4 | run: all of the above plus `verify.py --only doctor,tool-smoke` 2 passed on the live kit; before/after timing best of 3. Not run: PowerShell 7 locally, a real GhidraMCP bridge |
+| Install, docs and packaging (a stranger can use it) | 4 | run: release v1.26.1 asset sha256 653bd664... = SHA256SUMS.txt = local rebuild from c93cb50; attestation verified (exit 0); CI 8/8 green on c93cb50; live `-NoUpdate` 95 ok, 0 failed, Doctor passed, installed `re-triage` reports kit 1.26.1. Docs-only patch: product files unchanged from 1.26.0 except the README hero |
+| Evidence (what was really run or seen, not assumed) | 4 | run: 1.26.1 gate 25 passed @ 4d5855a, exact-SHA CI/release on c93cb50, live `-NoUpdate` + Doctor, real `re-triage` shim run; 1.26.0 evidence unchanged (tool-smoke, real targets, timing). Not run: PowerShell 7 locally, a real GhidraMCP bridge, live tool-smoke this pass (docs-only) |
 
 Scores: 1 broken, 2 works in part, 3 works with clear gaps, 4 good with small
 gaps, 5 matches the bar. A 4 or 5 needs evidence from running, seeing or

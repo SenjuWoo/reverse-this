@@ -1,12 +1,12 @@
-# Reverse THIS! state (2026-12-08)
+# Reverse THIS! state (2026-12-09)
 
 - Goal: one Windows RE/modding workbench with stable `sandbox/bin` shims, one owner kit and preserved private targets.
-- Version: 1.26.0, released from ce34021 (wider triage formats and Respawn folders, fuller pe-recon with whole-word markers, newer-MCP probe, lint gate). Previous: v1.25.0 (4702100). 97 catalog tools.
+- Version: 1.26.1, released from c93cb50 (docs-only: plainer README hero wording; name, paths and tools unchanged). Previous: v1.26.0 (ce34021). 97 catalog tools.
 - Verify: `python scripts/verify.py` (full gate, ends with a `failures` list); `--quick` about 5 s; `--live` adds Doctor and tool smoke on the installed kit. This is the only suite list (25 checks, including `lint-python` = ruff and `lint-powershell` = PSScriptAnalyzer; a missing analyzer exits 77 and shows as skipped); CI calls it under Windows PowerShell 5.1 and PowerShell 7 and requires both linters there.
 - Run: `install.cmd` or `powershell -NoProfile -ExecutionPolicy Bypass -File Install-Modkit.ps1`; health: `-Doctor` (text) or `-Doctor -Json`. Logs: `sandbox/log/modkit.log` (rolls to `.1` past 2 MB); last run: `sandbox/last-run.json`.
 - Build/release: bump VERSION + CHANGELOG on main; the release workflow publishes after green CI (two identical builds, attestation, byte re-check). Manual build: `python scripts/build_release.py <zip> --commit <sha>`; since 1.23.0 its SHA-256 equals the published asset on any host.
-- Live kit: 1.26.0 installed 2026-12-08 (`-NoUpdate` 95 ok, 0 failed; kit scripts now follow the kit under `-NoUpdate`); `-Doctor -Json` ok, 97 ok, 0 failed; tool smoke passed.
-- NEXT ACTION: none open from the 2026-12-08 audit (v1.26.0 released from ce34021). First cleanup applied with the owner's OK (2026-12-08, `Maintain.ps1 -Apply`): 3 old pointer backups, 4 leaked `sandbox/tmp/local-*` folders, 1 old smoke run, `kit/__pycache__`; re-scan 0 stale; Doctor 97 ok.
+- Live kit: 1.26.1 installed 2026-12-09 (`-NoUpdate` 95 ok, 0 failed, 5 old rollbacks pruned); Doctor passed after the update; installed `re-triage` reports kit 1.26.1.
+- NEXT ACTION: none. 2026-12-09 wording pass over the named agent-facing surfaces found no checked terms to change (keep-list terms unchanged); a rename was considered and declined by the owner, so the name, folder and paths stay as they are. First cleanup applied with the owner's OK (2026-12-08, `Maintain.ps1 -Apply`): 3 old pointer backups, 4 leaked `sandbox/tmp/local-*` folders, 1 old smoke run, `kit/__pycache__`; re-scan 0 stale; Doctor 97 ok.
 
 ## What 1.26.0 changed (details in CHANGELOG.md)
 
@@ -18,7 +18,7 @@
 
 ## Live kit on this machine
 
-- This checkout is the owner kit (`%LOCALAPPDATA%\ReverseThis\kit.json`). Installed at 1.26.0 (2026-12-08), 97 tools, Doctor 97 OK. The kit sits on a hard disk: a cold Doctor run takes minutes, a warm one about 5 s.
+- This checkout is the owner kit (`%LOCALAPPDATA%\ReverseThis\kit.json`). Installed at 1.26.1 (2026-12-09), 97 tools, Doctor passed. The kit sits on a hard disk: a cold Doctor run takes minutes, a warm one about 5 s.
 - Ghidra 12.2 on Microsoft JDK 25; `rea` 7.0.0 (exact npm pin) uses the kit Ghidra and JDK; `reverse-api-engineer` 0.17.0; Craft Anything 0.6.1 with `deep_mode = true`, reusing the kit Ghidra; `fmodel-mcp` 1.2.0.
 - REA and Craft Anything MCP are registered at user scope in Claude Code, Codex, Gemini CLI, Copilot CLI, Antigravity, Grok Build, Kimi Code, VS Code and Hermes (owner's choice, 2026-12-03; docs recommend project scope or the bundle toolbox). Every agent session therefore starts its own `rea mcp` server. VS Code and Hermes configs were written from a terminal because the desktop app's MSIX package redirects `AppData` writes.
 - `%USERPROFILE%\.local\bin` holds `craft-anything-cli` / `craft-anything` stubs that forward to the kit shims.
