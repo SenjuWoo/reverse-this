@@ -4,10 +4,10 @@ How good the current version really is, scored from evidence. "Done" means the
 tasks are finished; this file says whether the result is good. Re-assess after
 every release or any change that touches what is scored here.
 
-Version: 1.26.0
-Commit: 439f783
-Date: 2026-12-08
-Assessor: claude-opus-5-5 (builder session; commit 439f783 has the same product files as release ce34021) from this release's gate, CI, live install, Doctor JSON, tool smoke and real-target runs; independent Sonnet verifier pass on 20fcdcb (PASS after one FAIL round)
+Version: 1.26.1
+Commit: 4d5855aa1d8d
+Date: 2026-12-09
+Assessor: Hermes builder session, from this release's gate @ 4d5855a, live Doctor and a real re-triage run; product files unchanged from 1.26.0 except the README hero wording
 Verdict: usable-with-gaps
 Bar: Mature single-purpose RE CLIs (Detect It Easy / pefile for PE facts, vgmstream for audio, ruff/gh for JSON CLIs and lint discipline); no comparable all-in-one Windows RE workbench was benchmarked
 
@@ -15,9 +15,9 @@ Bar: Mature single-purpose RE CLIs (Detect It Easy / pefile for PE facts, vgmstr
 |---|---|---|
 | Works as asked (every requested feature, end to end) | 4 | run: live `-NoUpdate` 95 ok 0 failed; `-Doctor -Json` 97 ok 0 failed; real targets through installed shims: Titanfall 2 -> `respawn` + LZHAM note, Noita `.bank` -> fmod-bank with vgmstream exit 0, d3d12.dll -> 18 exports incl. D3D12CreateDevice, PDB key, mitigations; 16 real .bik/.bk2 detected (verifier). Gap: Respawn VPK still a note, not an extraction command |
 | Output quality (look, feel, sound, craft against the bar) | 3 | seen: a 304 MB game executable lost its nProtect/Ricochet false hits (PunkBuster + Denuvo remain); notes name the exact route. Gap: Ren'Py RPA, NSIS-with-Godot and Total War packs checked on synthetic fixtures only; markers are string leads, not a protection detector like DIE |
-| Robustness (errors, edge cases, bad input, other mods/apps) | 4 | cmd: `python scripts/verify.py` 25 passed @ ce34021; verifier: 4,500 fuzzed PE mutations all returned JSON, 1,429 System32 files with no false NSIS/Godot hit, 31 real NSIS uninstallers detected; 6 reproducers for fixed bugs. Gap: pe-recon not cross-checked against pefile/dumpbin |
+| Robustness (errors, edge cases, bad input, other mods/apps) | 4 | cmd: `python scripts/verify.py` 25 passed @ 4d5855a (1.26.1 tree); 1.26.0 evidence unchanged: verifier: 4,500 fuzzed PE mutations all returned JSON, 1,429 System32 files with no false NSIS/Godot hit, 31 real NSIS uninstallers detected; 6 reproducers for fixed bugs. Gap: pe-recon not cross-checked against pefile/dumpbin |
 | Code and data health (structure, no dead or copied leftovers) | 4 | cmd: ruff 0.17.6 and PSScriptAnalyzer 1.25.0 (5.1 and 7.6 in CI) 0 findings; one suite table in verify.py. Gap: `Install-Modkit.ps1` is one ~2,200-line script |
-| Install, docs and packaging (a stranger can use it) | 4 | run: release v1.26.0 asset sha256 5747e035... = SHA256SUMS = local rebuild from ce34021; attestation verified; CI 8/8 green on ce34021; CHANGELOG, docs/tools.md, docs/coverage.md, AGENTS.md updated |
+| Install, docs and packaging (a stranger can use it) | 4 | run: 1.26.1 is a docs-only patch (live Doctor passed, installed `re-triage` ran on notepad.exe -> pe-native/high); v1.26.1 asset hash and exact-SHA CI recorded in VALIDATION.md at publish. Prior release evidence unchanged: v1.26.0 asset sha256 5747e035... = SHA256SUMS = local rebuild from ce34021; attestation verified; CI 8/8 green on ce34021 |
 | Evidence (what was really run or seen, not assumed) | 4 | run: all of the above plus `verify.py --only doctor,tool-smoke` 2 passed on the live kit; before/after timing best of 3. Not run: PowerShell 7 locally, a real GhidraMCP bridge |
 
 Scores: 1 broken, 2 works in part, 3 works with clear gaps, 4 good with small
