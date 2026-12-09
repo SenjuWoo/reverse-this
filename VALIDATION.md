@@ -21,6 +21,15 @@ One command runs every check and ends with a `failures` list (check, file, one-l
 
 `build_release.py` pins `core.autocrlf=false` and `core.eol=lf` and, since 1.23.0, stores entries uncompressed, so `python scripts/build_release.py <zip> --commit <tag>` produces the published bytes on any host and Python version: compare the SHA-256 with `SHA256SUMS.txt`. Releases up to 1.22.1 were deflated, and deflate output differs between the zlib builds Python ships (zlib-ng on Windows 3.14, zlib on Linux 3.12); for those compare extracted contents or `RELEASE.json`.
 
+## 1.26.1 wording pass (2026-12-09)
+
+- Checked-terms scan (`rg`, case-insensitive) over `AGENTS.md`, `CLAUDE.md`, `.claude/` (present but empty), `kit/README.md`, `sandbox/work/msix-repair-prompts.md` (private, git-ignored), `skills/reverse-api-engineer/SKILL.md` and the README hero: 0 hits, so no wording fixes were needed there. A broader per-term scan found only keep-list terms, unchanged: `-ExecutionPolicy Bypass` flags, a detection tool's verdict (`kit/README.md`), and an env override / install-root override. All RE vocabulary (Ghidra, x64dbg, Frida, hooks, patch, RVA, sandbox/shim terms) is unchanged.
+- A rename was considered and declined by the owner (2026-12-09); the product name, repo, folder and kit paths are unchanged.
+- Gate: `python scripts/verify.py` 25 passed, 0 failed, 0 skipped in 48.5 s on the 1.26.1 tree at 4d5855a. The same tree plus this record's predecessor (c93cb50, QUALITY only, not a product file) is the release commit. The pre-commit run failed only the `delivery` check, as expected: it builds from HEAD while VERSION in the working tree was already bumped; it passed after the commit.
+- Release: v1.26.1 from c93cb50 after all 8 checks on that SHA passed (ci catalog and installer under Windows PowerShell 5.1 and PowerShell 7, the installer aggregate, Publish release, CodeQL actions/c-cpp/python); asset 613,054 bytes, sha256 `653bd6643299df4920ac9cab3e08606f8f2c4b5aac7a9183e6ccd8b56a4920c5` = SHA256SUMS.txt = local `build_release.py --commit c93cb50`; `gh attestation verify` exit 0; alerts 0/0/0, 0 issues, 0 PRs. Tag v1.26.1 resolves to c93cb50.
+- Live kit: `Install-Modkit.ps1 -NoUpdate` ok=95 failed=0 (5 old rollbacks pruned); `python scripts/verify.py --only doctor` passed after the update; installed `re-triage` on `notepad.exe` reports kit version 1.26.1 and format pe-native (high confidence).
+- Not run: the live tool-smoke suite this pass (docs-only change; Doctor plus a real shim run instead); PowerShell 7 locally (CI runs it).
+
 ## 1.26.0 audit and upgrade (2026-12-08)
 
 - Baseline @ f895e9c: `python scripts/verify.py` 23 passed in 51.5 s; Doctor 97 ok.
