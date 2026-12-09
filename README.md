@@ -1,6 +1,6 @@
 <div align="center">
 
-![Reverse THIS!: the steel-blue terminal mark beside the one-click workbench tagline, over the chips Ghidra · Frida, Unity · Unreal, re-triage and hash-checked](assets/presentation/hero.png)
+![Reverse This: Windows binary analysis workbench — Ghidra, Frida, Unity and Unreal tools, re-triage, and hash-checked installs](assets/presentation/hero.png)
 
 [![CI](https://github.com/SenjuWoo/reverse-this/actions/workflows/ci.yml/badge.svg)](https://github.com/SenjuWoo/reverse-this/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/SenjuWoo/reverse-this?label=release&color=33566E&labelColor=0d1117)](https://github.com/SenjuWoo/reverse-this/releases/latest)
@@ -12,9 +12,9 @@
 
 </div>
 
-Reverse THIS! installs the useful parts of a binary analysis bench in one place: Ghidra, x64dbg, Frida, decompilers, Unity/Unreal extractors, archive tools, game-specific converters and stable command shims in `sandbox/bin`. Your agent reads the catalog, picks the right tool and follows a documented route instead of guessing.
+Reverse This is a Windows binary analysis workbench. It installs Ghidra, x64dbg, Frida, decompilers, Unity/Unreal extractors, archive tools, game-specific converters and stable command shims in `sandbox/bin`. An agent reads the catalog, picks the right tool for the file in front of it, and follows a documented route.
 
-It is the **binary analysis add-on** for the [Ultimate AI Starter Bundle](https://github.com/SenjuWoo/Ultimate-AI-Starter-Bundle). The Bundle is the recommended foundation for shared runtimes, providers and skills; Reverse THIS! also installs and runs alone when you already have your own harness.
+It is the **binary analysis add-on** for the [Ultimate AI Starter Bundle](https://github.com/SenjuWoo/Ultimate-AI-Starter-Bundle). The Bundle is the recommended foundation for shared runtimes, providers and skills; Reverse This also installs and runs on its own when you already have your own harness.
 
 ## What you get
 
