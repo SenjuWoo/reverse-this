@@ -5,7 +5,7 @@ tasks are finished; this file says whether the result is good. Re-assess after
 every release or any change that touches what is scored here.
 
 Version: 1.26.1
-Commit: c93cb50bbd23
+Commit: 7a82db1
 Date: 2026-12-09
 Assessor: Hermes builder session, from this release's gate @ 4d5855a, exact-SHA CI and release on c93cb50, live Doctor and a real re-triage run; commit c93cb50 has the same product files as 4d5855a (QUALITY.md is not a product file); product files unchanged from 1.26.0 except the README hero wording
 Verdict: usable-with-gaps
