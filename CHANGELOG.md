@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.26.1 (2026-12-09)
+
+Documentation-only patch: the README hero now uses plainer workbench wording.
+
+- README hero: product described as a Windows binary analysis workbench, with the
+  tool list unchanged. No installer, catalog or tool behavior changes; the
+  installed kit and its tool versions are unchanged.
+
 ## 1.26.0 (2026-12-08)
 
 Triage names more of what games ship, pe-recon reads more of the PE and stops crying wolf,
