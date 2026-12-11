@@ -43,7 +43,7 @@ def release_api(repo, release):
     return "https://api.github.com/repos/{0}/releases/latest".format(repo)
 
 
-DATED_RECORDS = {"CHANGELOG.md", "PLAN.md", "VALIDATION.md", "AUDIT.md", "FIELD-REPORTS.md"}
+DATED_RECORDS = {"CHANGELOG.md", "PLAN.md", "VALIDATION.md", "AUDIT.md"}
 
 
 def current_docs():
