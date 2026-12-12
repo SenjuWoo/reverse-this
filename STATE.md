@@ -1,3 +1,4 @@
+- Released v1.26.2 (2026-12-11) from d96b077: AI-first contract (every command takes --json; capabilities and plan everywhere; opt-in MCP bridge). CI: ci SUCCESS https://github.com/SenjuWoo/reverse-this/actions/runs/48922950823. Assets: .
 # Reverse THIS! state (2026-12-09)
 
 - Goal: one Windows RE/modding workbench with stable `sandbox/bin` shims, one owner kit and preserved private targets.
