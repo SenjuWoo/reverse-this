@@ -49,6 +49,7 @@ The job-to-command table for a format you already know. For a target you have no
 | Live process, handle and module view | `sandbox/bin/systeminformer.cmd`; its PE viewer is `sandbox/bin/peview.cmd` |
 | Obfuscated strings | `sandbox/bin/floss.cmd` |
 | Identify an unknown target and route it | `sandbox/bin/re-triage.cmd` |
+| Route with one agent command and run a shim | `sandbox/bin/rethis.cmd` |
 | PE fingerprint (JSON) | `sandbox/bin/pe-recon.cmd` |
 | AOB signature | `sandbox/bin/aob-gen.cmd` |
 | Ghidra MCP status (optional) | `sandbox/bin/ghidra-mcp-up.cmd` |
