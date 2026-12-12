@@ -4,6 +4,10 @@
 
 AI-first contract: --json accepted on every command, capabilities and plan on every forge, an opt-in stdio MCP bridge (python forge_mcp.py: plan, capabilities, doctor, run), and an agent-contract test in the suite. The kit gains one `rethis` command (plan, triage, tools, run, doctor) and a catalogued `rethis` shim.
 
+## 1.26.2 - 2026-12-11
+
+AI-first contract: --json accepted on every command, capabilities and plan on every forge, an opt-in stdio MCP bridge (python kit/forge_mcp.py: plan, capabilities, doctor, run), and an agent-contract test in the suite. The kit gains one `rethis` command (plan, triage, tools, run, doctor) and a catalogued `rethis` shim.
+
 ## 1.26.1 (2026-12-09)
 
 Documentation-only patch: the README hero now uses plainer workbench wording.

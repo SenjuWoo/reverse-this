@@ -193,7 +193,7 @@ def handle(msg: dict) -> dict | None:
             return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32602, "message": f"unknown tool {name!r}"}}
         try:
             out = TOOLS[key][0](params.get("arguments") or {})
-        except Exception as exc:  # report, never kill the server
+        except Exception as exc:  # noqa: BLE001 - report, never kill the server
             out = {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
         result = {"content": [{"type": "text", "text": json.dumps(out, ensure_ascii=False)}],
                   "structuredContent": out, "isError": not out.get("ok", False)}

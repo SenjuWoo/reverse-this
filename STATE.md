@@ -1,7 +1,7 @@
 # Reverse THIS! state (2026-12-09)
 
 - Goal: one Windows RE/modding workbench with stable `sandbox/bin` shims, one owner kit and preserved private targets.
-- Version: 1.26.1, released from c93cb50 (docs-only: plainer README hero wording; name, paths and tools unchanged). Previous: v1.26.0 (ce34021). 97 catalog tools.
+- Version: 1.26.2 (agent contract, current) - previous release 1.26.1 from c93cb50 (docs-only: plainer README hero wording; name, paths and tools unchanged). Previous: v1.26.0 (ce34021). 98 catalog tools.
 - Verify: `python scripts/verify.py` (full gate, ends with a `failures` list); `--quick` about 5 s; `--live` adds Doctor and tool smoke on the installed kit. This is the only suite list (25 checks, including `lint-python` = ruff and `lint-powershell` = PSScriptAnalyzer; a missing analyzer exits 77 and shows as skipped); CI calls it under Windows PowerShell 5.1 and PowerShell 7 and requires both linters there.
 - Run: `install.cmd` or `powershell -NoProfile -ExecutionPolicy Bypass -File Install-Modkit.ps1`; health: `-Doctor` (text) or `-Doctor -Json`. Logs: `sandbox/log/modkit.log` (rolls to `.1` past 2 MB); last run: `sandbox/last-run.json`.
 - Build/release: bump VERSION + CHANGELOG on main; the release workflow publishes after green CI (two identical builds, attestation, byte re-check). Manual build: `python scripts/build_release.py <zip> --commit <sha>`; since 1.23.0 its SHA-256 equals the published asset on any host.
