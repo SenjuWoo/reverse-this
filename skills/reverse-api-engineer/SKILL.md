@@ -116,3 +116,10 @@ The client lives at `script_path` from the result. When `real_time_sync` is on (
 - Only capture sites the user is allowed to access, and respect their terms and rate limits.
 - Captures can contain cookies and tokens. Do not paste HAR contents into chats, issues or commits.
 - When a site needs a human (captcha, 2FA, unusual login), ask the user to capture it in manual mode, then continue with `engineer`. See [sessions and blocked sites](references/sessions.md).
+
+## Agent contract (all forges)
+
+- Every command accepts `--json` (JSON on stdout; errors are one JSON envelope on stdout, stderr stays empty, exit 2 = usage). `--version` exits 0.
+- ``rethis <cmd>` (kit/rethis.py)` — `capabilities` is brief by default (full dump behind its flag); `doctor` and `plan "<task>"` exist on every forge.
+- MCP: opt-in MCP bridge `kit/forge_mcp.py`: tools `plan` / `capabilities` / `doctor` / `run`, stdio, never auto-started.
+- Conformance: this repo's `test_agent_contract.py` runs in its suite/CI.
