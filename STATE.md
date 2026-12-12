@@ -1,3 +1,4 @@
+- Released v1.26.3 (2026-12-11) from db81ea3: AI-first contract (every command takes --json; capabilities and plan everywhere; opt-in MCP bridge). CI: ci SUCCESS https://github.com/SenjuWoo/reverse-this/actions/runs/48923451973. Assets: Reverse-This-1.26.3.zip.
 - Released v1.26.2 (2026-12-11) from d96b077: AI-first contract (every command takes --json; capabilities and plan everywhere; opt-in MCP bridge). CI: ci SUCCESS https://github.com/SenjuWoo/reverse-this/actions/runs/48922950823. Assets: .
 # Reverse THIS! state (2026-12-09)
 
