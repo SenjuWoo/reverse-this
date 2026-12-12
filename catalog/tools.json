@@ -1179,6 +1179,21 @@
       ]
     },
     {
+      "id": "rethis",
+      "name": "Agent entry point",
+      "job": "One JSON CLI for agents: plan a request onto the catalog, triage, search tools, run a shim with a bounded wait, doctor.",
+      "method": "local-script",
+      "script": "kit/rethis.py",
+      "python": "shared",
+      "shims": [
+        {
+          "name": "rethis",
+          "exe_glob": "rethis.py",
+          "python_script": true
+        }
+      ]
+    },
+    {
       "id": "aob-gen",
       "name": "AOB signature generator",
       "job": "Wildcard AOB signature from a binary RVA or byte pattern; masks relocatable bytes only.",

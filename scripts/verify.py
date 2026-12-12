@@ -45,6 +45,7 @@ SUITES = [
     ("unreal-mcp", "py", "tests/test_unreal_mcp.py", [], {"quick", "full"}),
     ("clean-room", "py", "tests/test_clean_room.py", [], {"quick", "full"}),
     ("verify", "py", "tests/test_verify.py", [], {"quick", "full"}),
+    ("agent-contract", "py", "tests/test_agent_contract.py", [], {"quick", "full"}),
     ("lint-python", "py", "scripts/lint.py", ["python"], {"quick", "full"}),
     ("lint-powershell", "py", "scripts/lint.py", ["powershell"], {"full"}),
     ("selftest", "ps", "Install-Modkit.ps1", ["-SelfTest"], {"quick", "full"}),
