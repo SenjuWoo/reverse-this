@@ -10,10 +10,12 @@ first; use Craft Anything when the question is "how does this thing behave, and 
 
 Default route for native analysis (measured 2026-12-01, `VALIDATION.md`): `re-triage --run` already
 runs Craft Anything's built-in function inventory as the fast first look (about a second, read-only).
-Depth goes to REA (`docs/binary-analysis.md`): on copies of `notepad.exe` and `curl.exe` it found
+Depth goes to REA, the kit's default for binary questions (`docs/binary-analysis.md`): on copies of
+`notepad.exe` and `curl.exe` it found
 474 / 1,781 function bodies against Craft Anything's 423 / 1,744, and its warm MCP session decompiled a
 function in about 0.2 s where `native-function-pseudocode` took 10-99 s per call (both use the kit
-Ghidra 12.2, so the pseudo-C itself matches).
+Ghidra 12.2, so the pseudo-C itself matches). Craft Anything fills the gaps REA does not cover: the
+behavior recon, the evidence journal and the agent rebuild.
 
 ## Install
 
@@ -29,9 +31,11 @@ time, and the installer does not edit provider configuration or trust.
 The build is portable: `portable.txt` beside the exe keeps settings, logs, the project index and the
 engine store in `CraftAnythingData\` inside that folder. Two consequences to know before you rely on it:
 
-- A version bump replaces the tool folder, so `CraftAnythingData` (including a downloaded Ghidra and
-  JDK, roughly 2 GB) is not carried over. The old folder is kept under `sandbox\backups\` for rollback;
-  copy `CraftAnythingData` back into the new folder if you want to keep the engine store and settings.
+- A version bump replaces the tool folder. The installer now carries `CraftAnythingData` (settings,
+  project index, downloaded engines) forward from the folder it replaced, because the catalog names it
+  as that tool's `portable_data`; the old folder is still kept under `sandbox\backups\` for rollback.
+  A folder the new version ships with is never overwritten, and a carried-forward engine store is
+  reused as-is, so re-check `doctor` after an update that changes the engine format.
 - Projects themselves default to `Documents\Craft Anything`, outside the kit, so project evidence and
   rebuilds survive a kit update. Set another projects folder in Settings, or pass
   `--projects-dir` / `--project-folder` per run.
@@ -101,9 +105,10 @@ The CLI is an MCP server on stdio. The kit does not register it; add it to the c
 ```
 
 `initialize` answers protocol `2025-06-18`. `tools/list` returns the Essentials plus the enabled
-toolsets, so the count follows settings and installed engines: 30 on a fresh 0.6.1 install here, 39 on
-a configured one with deep mode on. `--all-tools` lists every tool (108), and with `--deep` that is
-323. The names are the study journal and the toolset operations: `core_target_open`,
+toolsets, so the count follows settings and installed engines. Measured 2026-12-14 on this install:
+31 tools / 32 KB in clean room, 40 tools / 44 KB with deep mode on; `--all-tools` lists every tool
+(117 in clean room, 334 with deep mode). The names are the
+study journal and the toolset operations: `core_target_open`,
 `core_evidence_show`, `core_unknown_add`, `core_report_write` and so on. `--project <dir>` pins
 evidence to one project; `--inbox <dir>` posts questions and approvals for a person to answer in the
 GUI; `--restricted` turns off machine-acting tools on a shared host.
@@ -119,9 +124,12 @@ demand where the client allows (see [binary-analysis.md](binary-analysis.md), "C
   grants a licence to copy a target's code, assets or branding; the clean-room mode exists for that
   reason, and deep mode does not change what you may publish.
 - Websites change between a study and a rebuild; re-run the study rather than trusting an old journal.
-- The engine store is large and downloaded on demand; a kit update replaces it (see above).
+- The engine store is large and downloaded on demand; the installer now carries it across a version
+  bump (see above), but a build that changes its engine format still needs a fresh download.
 - Games: only offline, single-player study is in scope. Anti-cheat is a risk tier, not a blanket ban —
   read `encyclopedia/anticheat-risk.md` and keep online changes cosmetic and reversible.
 - `doctor` checks files, registrations and engines, not whether a particular site or app can be studied.
-- Upstream ships 0.6.1 as early alpha: some areas are partial. Its own `README.md` in the tool folder
-  lists what works today and what is next; read it before promising a result.
+- Upstream ships 0.7.0 as early alpha: some areas are partial. Its own `README.md` in the tool folder
+  lists what works today and what is next; read it before promising a result. 0.7.0 adds a time limit
+  on builder commands, self-retrying rate limits, stoppable Ghidra analysis in deep mode (honouring the
+  Ghidra folder and memory set in Settings) and detection of more agent CLIs, including Hermes.

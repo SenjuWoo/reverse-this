@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-10-31",
+  "updated": "2026-12-14",
   "errors": [
     {
       "id": "fxc-missing",
@@ -57,6 +57,20 @@
       "cause": "Two tools claim the same proxy slot, or the loader is copied into both the game root and a subdirectory.",
       "fix": "Keep one owner per proxy name; check loaded modules before injecting; use the loader's documented proxy name and remove duplicate copies.",
       "verify": "The module list shows one instance of the proxy; the hook counter advances once per frame."
+    },
+    {
+      "id": "ghidra-9996-switch-case-labels",
+      "signature": "REA reports known provider defect ghidra-9996; an x86-64 function compiled with Clang -O0 loses jump-table flow references",
+      "cause": "Ghidra 12.2.0 (the admitted build) mishandles an x86-64 switch whose case labels start above zero: the indirect jump keeps no table targets, so the body stops at the branch.",
+      "fix": "Say which defect applies when a function looks truncated, and confirm the missing cases from the instruction listing or a second build. The issue is fixed upstream and milestoned for 12.2.1; the record clears on a parsed 12.2.1 and is absent from later patches and minors. Re-running with a newer admitted Ghidra is the escape hatch.",
+      "verify": "REA's session records ghidra-9996 for x86-64 targets on a parsed 12.2.0 build; the function's jump table reappears after the 12.2.1 upgrade."
+    },
+    {
+      "id": "ghidra-10154-aarch64-byte-switch",
+      "signature": "An AArch64 function body stops at an indirect branch; REA records ghidra-10154 for the session",
+      "cause": "Ghidra loses the jump table of an AArch64 byte-offset switch bounded only by 'and #0xff'. The issue is open upstream with no fix commit, so every admitted build carries the record.",
+      "fix": "Treat the function as partially recovered, not empty: read the raw instructions across the branch, and use a compare-bounded variant or a debugger trace to enumerate the targets. Keep the record in the report so a reader knows why the body ends.",
+      "verify": "REA's session records ghidra-10154 for arm64/arm64_32 targets; the instruction listing shows the 'and #0xff' bound and the indirect branch at the reported address."
     }
   ]
 }

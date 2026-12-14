@@ -1,17 +1,17 @@
 # Compatibility inventory
 
-Last checked: 2026-12-01. This is a dated report, not a promise that a newer
+Last checked: 2026-12-14. This is a dated report, not a promise that a newer
 upstream release works. The catalog remains dynamic; only the compatibility
 boundaries below are reviewed.
 
 | Component | Installed / baseline | Catalog policy | Upstream stable | Status | Evidence |
 |---|---|---|---|---|---|
-| Ghidra | 12.2 + JDK 25 | current official GitHub release | 12.2 | the only Ghidra in the kit; REA 7.0.0 uses it (the hand-installed 12.1.4 side copy was removed 2026-11-13) | `-Doctor`, REA doctor, MCP `binary_overview` |
-| REA (`rea-agents`) | 7.0.0 | exact npm pin + integrity | 7.0.0 | tested build Ghidra 12.1.4; 7.0.0 admits 12.x >= 12.1 and its doctor, a read-only `notepad.exe` `list-procedures` (853 procedures) and `rea mcp doctor` (274 tools, 6 prompts) pass with 12.2 on JDK 25 (2026-12-01). The shim now carries the kit-selected JDK 25; up to 1.19.1 it could take an older caller `JAVA_HOME` (doctor `ghidra-java` config_drift). Paths with cmd metacharacters are refused by REA's Windows launcher | `rea doctor`, real analysis, MCP initialize/tool call |
-| ILSpy GUI | 11.2 self-contained | current GitHub release | 11.2 | verified installed; no GUI launch this pass | catalog/receipts |
-| `ilspycmd` | 11.2.0.10050 | current NuGet tool | 11.2.0.10050 | verified installed; .NET 10 required | catalog/receipts |
+| Ghidra | 12.2 + JDK 25 | current official GitHub release | 12.2 | the only Ghidra in the kit; REA 7.1.0 requires 12.x >= 12.2 and accepts this build (a 12.1 tree is refused) | `-Doctor`, REA doctor, MCP `binary_overview` |
+| REA (`rea-agents`) | 7.1.0 | exact npm pin + integrity | 7.1.0 | admits Ghidra 12.x >= 12.2 only (its bridge calls the four-argument `PrototypeModel.getStorageLocations` added in 12.2); doctor, a read-only `notepad.exe` `list-procedures` (853 procedures) and `rea mcp doctor` (285 tools, 6 prompts, protocol 2025-11-25) pass with 12.2 on JDK 25 (2026-12-14). Every admitted 12.2 build carries known provider defects `ghidra-9996` and `ghidra-10154`. The shim carries the kit-selected JDK 25; up to 1.19.1 it could take an older caller `JAVA_HOME` (doctor `ghidra-java` config_drift). Paths with cmd metacharacters are refused by REA's Windows launcher | `rea doctor`, real analysis, MCP initialize/tool call |
+| ILSpy GUI | 11.3 self-contained | current GitHub release | 11.3 | verified installed; no GUI launch this pass | catalog/receipts |
+| `ilspycmd` | 11.3.0.10298 | current NuGet tool | 11.3.0.10298 | verified installed; .NET 10 required | catalog/receipts |
 | .NET SDK | 10 (observed SDK list retained) | stable shared prerequisite | 10 | all installed SDK lines are parsed; highest suitable SDK is reported | `tests/test_upstreams.py` |
-| Java/JDK | 25 observed via `JAVA_HOME` | selected JDK, not PATH by default | Ghidra 12.2 declares min 25 | `within-ghidra-bounds`; REA 7.0.0 + Ghidra 12.2 + JDK 25 verified; `check_upstreams.py` reads the JDK recorded in `installed.json` (what the shims use) before `JAVA_HOME` | `scripts/check_upstreams.py`, `rea doctor` |
+| Java/JDK | 25 observed via `JAVA_HOME` | selected JDK, not PATH by default | Ghidra 12.2 declares min 25 | `within-ghidra-bounds`; REA 7.1.0 + Ghidra 12.2 + JDK 25 verified; `check_upstreams.py` reads the JDK recorded in `installed.json` (what the shims use) before `JAVA_HOME` | `scripts/check_upstreams.py`, `rea doctor` |
 | Capstone | 5.0.9 test baseline | test-only pin in `requirements-test.txt` | 5.0.9 | AOB fixtures pass | `tests/test_aob_gen.py` |
 | GhidraMCP plugin/bridge | `/health` + MCP initialize | optional local bridge | 2.0 (2026-10-10, built for Ghidra 12.1.4) | 2.0 source keeps `GET /health` on 8080 and the streamable-HTTP `/mcp` on 8081 that `ghidra-mcp-up` probes; protocol probes mocked only; real bridge not handshaken on Windows | `tests/test_ghidra_mcp_up.py` |
 | Reverse API Engineer | 0.17.0 pinned PyPI release (agent skill vendored from the same tag) | stable only; review main separately | 0.17.0 | CLI `--version`, `list --json` and `agent --dry-run --headless` pass; live capture/model call and the new `hermes`/`codex` backends not run | `catalog/tools.json`, `docs/web-api.md`, `tests/test_web_api.py` |
@@ -22,7 +22,7 @@ boundaries below are reviewed.
 1. The catalog may resolve newer releases for ordinary tools, but major runtime
    boundaries require a review and a Windows smoke test.
 2. REA moves only by an exact pin bump after an isolated install plus `rea doctor`,
-   a real analysis and `rea mcp doctor` pass (7.0.0 did on 2026-12-01).
+   a real analysis and `rea mcp doctor` pass (7.1.0 did on 2026-12-14).
 3. Ghidra, ILSpy and `ilspycmd` are separate components; do not infer one
    component's compatibility from another.
 4. Capstone is test-only. The AOB generator is validated against the pinned

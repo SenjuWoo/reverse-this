@@ -853,6 +853,25 @@ function Move-FlattenedStage {
     }
 }
 
+function Restore-PortableData {
+    <#
+      A portable tool keeps its settings, project index and engine store in a folder
+      beside its exe (the catalog names it `portable_data`). Replacing the tool folder
+      used to leave that folder in the rollback copy, so the new version started with
+      defaults and re-downloaded its engines. Carry it forward instead; never overwrite
+      a folder the new version shipped with.
+    #>
+    param([string]$Name, [string]$Backup, [string]$Dest)
+    if (-not $Name -or -not $Backup -or -not (Test-Path -LiteralPath $Backup)) { return $false }
+    $source = Join-Path $Backup $Name
+    $target = Join-Path $Dest $Name
+    if (-not (Test-Path -LiteralPath $source)) { return $false }
+    if (Test-Path -LiteralPath $target) { return $false }
+    Copy-Item -LiteralPath $source -Destination $target -Recurse -Force
+    Write-KitLog "carried $Name forward from the replaced tool folder"
+    return $true
+}
+
 function Expand-FlattenedZip {
     param([string]$Zip, [string]$Dest)
     $stage = Join-Path $TmpDir ('stage-' + [guid]::NewGuid().ToString('N'))
@@ -1282,6 +1301,7 @@ function Install-GitHubZipTool {
             }
             default { Expand-FlattenedZip -Zip $zip -Dest $dest }
         }
+        Restore-PortableData -Name ([string]$Tool.portable_data) -Backup $script:PromotedBackup -Dest $dest | Out-Null
     } finally {
         # A failed download, hash check or extract used to leave the archive in sandbox\tmp.
         Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue

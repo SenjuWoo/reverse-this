@@ -53,15 +53,21 @@ Put the game's decomp and extracts in `sandbox/work`. Do not commit that directo
 
 For a target you have not looked at yet, run `sandbox/bin/re-triage.cmd <file-or-folder>` first. It reads the bytes (or, for a folder, the engine markers), and returns JSON: the format and the evidence for it, which analyzers in this kit read that format and whether each is installed, and the exact commands to run next. Add `--run` to execute the quick read-only static analyzers and keep their output under `sandbox/work/<name>-<hash>/triage`. It never executes the target. `--timeout` (default 120 s per analyzer) ends the whole process tree a shim started. A tool listed as not installed is a fact to report or fix with `Install-Modkit.ps1 -Only <id>`, not a reason to stop. The table below is the manual route when you already know the format.
 
-## REA first, Craft Anything for speed and rebuilds
+## REA first, Craft Anything for the gaps
 
-For a native binary (PE, ELF, Mach-O, IL2CPP `GameAssembly`) the default is a fast first look, then REA:
+REA is the default for every binary question: it reads the target and answers with evidence. Craft
+Anything fills what REA does not do — behavior recon of a website, app or game, and an agent rebuild of
+one in a new folder — plus one instant first look when Ghidra is not wanted.
 
-1. `re-triage --run` includes Craft Anything's built-in engine (`craft-anything-cli --deep native-functions-list`): every function with size, blocks and thunks in about a second, read-only, no project written.
+1. `re-triage --run` runs the quick read-only readers, including Craft Anything's built-in function inventory (`craft-anything-cli --deep native-functions-list`): every function with size, blocks and thunks in about a second, read-only, no project written.
 2. REA is the default for depth: `rea list-procedures` / `rea function <path> <address>` on the CLI, or its MCP session in an agent (open the binary once, then decompile, callers, xrefs and call paths). It finds more function bodies, returns typed dossiers and, once its session is warm, decompiles a function in about 0.2 s.
-3. Craft Anything stays the tool for clean-room study and an agent rebuild of a site, app or game (`docs/clean-room.md`), and for a quick inventory when Ghidra is not wanted.
+3. REA 7.1.0 also reads formats nothing else in the kit names, and `re-triage` gives the exact subcommand: Go and .NET assemblies, IL2CPP metadata (versions 24, 27, 29, 31, 39 — no dumper needed), WebAssembly, compiled Python, Windows event logs and shortcuts, SQLite, model weights, NuGet/VSIX, ISO and pcap. Those readers are bounded single passes, so `--run` executes them. Pass `--json` for a machine-readable artifact; a result over REA's 32 KB agent budget comes back as a retained summary, and `--detail complete` or `--evidence_output <file>` keeps the whole record.
+4. Craft Anything stays the tool for clean-room study and an agent rebuild of a site, app or game (`docs/clean-room.md`), and for a quick inventory when Ghidra is not wanted. It does not replace REA for binary depth.
 
-Measured on 2026-12-01 against copies of `notepad.exe` and `curl.exe` (`VALIDATION.md`). Both tools decompile through the same kit Ghidra 12.2, so the pseudo-C is effectively identical; they run side by side without conflict. Re-measure when either upstream changes its engine.
+Measured on 2026-12-01 against copies of `notepad.exe` and `curl.exe` (`VALIDATION.md`); the same
+`notepad.exe` copy still reports 853 procedures on REA 7.1.0 with Ghidra 12.2 (2026-12-14). Both tools
+decompile through the same kit Ghidra 12.2, so the pseudo-C is effectively identical; they run side by
+side without conflict. Re-measure when either upstream changes its engine.
 
 ## Which tool
 

@@ -20,12 +20,12 @@ class CleanRoomTests(unittest.TestCase):
         self.assertEqual(self.tool["repo"], "storytold/craft-anything")
         self.assertNotIn("unpack", self.tool)
         pattern = re.compile(self.tool["asset_pattern"])
-        self.assertTrue(pattern.search("craft-anything-0.6.1-windows-x64-portable.zip"))
+        self.assertTrue(pattern.search("craft-anything-0.7.0-windows-x64-portable.zip"))
         self.assertTrue(pattern.search("craft-anything-1.2.3-windows-x64-portable.zip"))
         for other in (
-            "craft-anything-0.6.1-windows-arm64-portable.zip",
-            "craft-anything-0.6.1-windows-x64.msi",
-            "craft-anything-0.6.1-linux-x86_64.AppImage",
+            "craft-anything-0.7.0-windows-arm64-portable.zip",
+            "craft-anything-0.7.0-windows-x64.msi",
+            "craft-anything-0.7.0-linux-x86_64.AppImage",
             "SHA256SUMS.txt",
         ):
             self.assertIsNone(pattern.search(other))
@@ -61,7 +61,7 @@ class CleanRoomTests(unittest.TestCase):
             "CraftAnythingData",
             "2025-06-18",
             "tools/list",
-            "108",
+            "334",
             "Clean room",
             "clean-room",
             "copy a target's code",

@@ -83,18 +83,44 @@ ANALYZERS = {
     "x64dbg": ("native debugger (GUI)", ["{target}"], False),
 }
 
+# Format id -> the REA subcommand that reads that format. Native code keeps the
+# deep procedure inventory; the rest are the bounded readers REA 7.1.0 added, so
+# a file no other installed tool understands still has an exact command.
+REA_DEFAULT = ["list-procedures", "{target}", "--provider", "ghidra", "--json"]
+REA_COMMANDS = {
+    "pe-native": REA_DEFAULT,
+    "elf": REA_DEFAULT,
+    "macho": REA_DEFAULT,
+    "pe-go": ["inspect-go-binary", "{target}", "--json"],
+    "pe-dotnet": ["inventory-managed-features", "{target}", "--json"],
+    "il2cpp-metadata": ["inspect-il2cpp-metadata", "{target}", "--json"],
+    "wasm": ["inspect-wasm-artifact", "{target}", "--json"],
+    "python-bytecode": ["inspect-python-pyc", "{target}", "--json"],
+    "evtx": ["inspect-evtx-archive", "{target}", "--max-records", "200", "--json"],
+    "lnk": ["inspect-windows-shortcut", "{target}", "--json"],
+    "sqlite": ["inspect-sqlite-database", "{target}", "--json"],
+    "model-artifact": ["inspect-model-artifact", "{target}", "--json"],
+    "nupkg": ["inspect-nuget-nupkg", "{target}", "--json"],
+    "vsix": ["inspect-vsix-package", "{target}", "--json"],
+    "iso": ["inspect-artifact", "{target}", "--json"],
+    "pcap": ["inspect-pcap-capture", "{target}", "--json"],
+}
+# Formats whose REA reader is a bounded single pass: --run may execute them.
+REA_QUICK = frozenset({"pe-go", "pe-dotnet", "il2cpp-metadata", "wasm", "python-bytecode",
+                       "evtx", "lnk", "sqlite", "model-artifact", "nupkg", "vsix"})
+
 # format id -> (family, title, analyzers in the order to reach for them)
 FORMATS = {
-    "pe-native": ("executable", "Windows PE, native code", ["pe-recon", "diec", "rz-bin", "craft-anything-cli", "rea", "capa", "floss", "analyzeHeadless", "x64dbg", "yara"]),
-    "pe-dotnet": ("executable", "Windows PE, .NET assembly", ["diec", "ilspycmd", "dnspy", "pe-recon", "rz-bin"]),
-    "pe-go": ("executable", "Windows PE, Go", ["gore-sym", "pe-recon", "diec", "rz-bin", "analyzeHeadless"]),
+    "pe-native": ("executable", "Windows PE, native code", ["pe-recon", "diec", "rz-bin", "rea", "craft-anything-cli", "capa", "floss", "analyzeHeadless", "x64dbg", "yara"]),
+    "pe-dotnet": ("executable", "Windows PE, .NET assembly", ["diec", "rea", "ilspycmd", "dnspy", "pe-recon", "rz-bin"]),
+    "pe-go": ("executable", "Windows PE, Go", ["rea", "gore-sym", "pe-recon", "diec", "rz-bin", "analyzeHeadless"]),
     "pe-pyinstaller": ("executable", "Windows PE, PyInstaller bundle", ["pyinstxtractor-ng", "diec", "pe-recon"]),
     "pe-upx": ("executable", "Windows PE, UPX packed", ["upx", "diec", "pe-recon", "rz-bin"]),
     "pe-nsis": ("package", "Windows PE, NSIS installer", ["7z", "diec", "pe-recon"]),
     "pe-godot": ("executable", "Windows PE with an embedded Godot pack", ["gdre", "pe-recon", "diec"]),
-    "elf": ("executable", "ELF", ["diec", "rz-bin", "craft-anything-cli", "rea", "capa", "floss", "analyzeHeadless"]),
-    "macho": ("executable", "Mach-O", ["diec", "rz-bin", "craft-anything-cli", "rea", "analyzeHeadless"]),
-    "wasm": ("executable", "WebAssembly module", ["wasm-tools", "rz-bin"]),
+    "elf": ("executable", "ELF", ["diec", "rz-bin", "rea", "craft-anything-cli", "capa", "floss", "analyzeHeadless"]),
+    "macho": ("executable", "Mach-O", ["diec", "rz-bin", "rea", "craft-anything-cli", "analyzeHeadless"]),
+    "wasm": ("executable", "WebAssembly module", ["wasm-tools", "rea", "rz-bin"]),
     "java-class": ("bytecode", "Java class file", ["vineflower", "jadx"]),
     "dex": ("bytecode", "Android DEX", ["jadx"]),
     "apk": ("package", "Android APK", ["jadx", "apktool", "7z"]),
@@ -106,13 +132,13 @@ FORMATS = {
     "gzip": ("archive", "gzip stream", ["7z"]),
     "cab": ("archive", "Microsoft cabinet", ["7z"]),
     "ole": ("archive", "OLE compound file (MSI installer, legacy Office)", ["7z"]),
-    "iso": ("archive", "ISO 9660 disc image", ["7z"]),
+    "iso": ("archive", "ISO 9660 disc image", ["7z", "rea"]),
     "xz": ("archive", "xz stream", ["7z"]),
     "bzip2": ("archive", "bzip2 stream", ["7z"]),
     "zstd": ("archive", "Zstandard frame", ["7z"]),
     "unityfs": ("game-data", "Unity asset bundle", ["assetripper"]),
     "unity-assets": ("game-data", "Unity serialized assets", ["assetripper"]),
-    "il2cpp-metadata": ("game-data", "Unity IL2CPP global-metadata.dat", ["il2cppdumper", "cpp2il"]),
+    "il2cpp-metadata": ("game-data", "Unity IL2CPP global-metadata.dat", ["rea", "il2cppdumper", "cpp2il"]),
     "unreal-pak": ("game-data", "Unreal .pak", ["repak", "fmodel"]),
     "unreal-iostore": ("game-data", "Unreal IoStore container", ["retoc", "fmodel"]),
     "unreal-asset": ("game-data", "Unreal package (.uasset/.umap)", ["uassetgui", "fmodel"]),
@@ -134,7 +160,14 @@ FORMATS = {
     "dds": ("texture", "DirectDraw Surface texture", ["texdiag"]),
     "switch": ("executable", "Nintendo Switch container", ["nstool"]),
     "lua-bytecode": ("bytecode", "compiled Lua", ["imhex"]),
-    "python-bytecode": ("bytecode", "compiled Python", ["imhex"]),
+    "python-bytecode": ("bytecode", "compiled Python", ["rea", "imhex"]),
+    "evtx": ("event-log", "Windows Event Log", ["rea"]),
+    "lnk": ("metadata", "Windows shortcut (.lnk)", ["rea"]),
+    "sqlite": ("database", "SQLite database", ["rea"]),
+    "model-artifact": ("model", "model weights or checkpoint (GGUF, safetensors, PyTorch, pickle)", ["rea"]),
+    "nupkg": ("package", "NuGet package", ["rea", "7z"]),
+    "vsix": ("package", "VS Code extension", ["rea", "7z"]),
+    "pcap": ("capture", "packet capture (pcap/pcapng)", ["rea"]),
     "bethesda-plugin": ("game-data", "Bethesda plugin or archive", []),
     "unknown": ("unknown", "not recognised", ["diec", "7z", "imhex", "kaitai-struct-compiler", "quickbms"]),
 }
@@ -161,6 +194,8 @@ ENGINES = {
 # Il2CppDumper v6.7.46 (its last release, 2024-07) throws "Metadata file supplied is not a
 # supported version" outside 16-31. Unity 6000.3 writes v39; the pinned Cpp2IL preview reads it.
 IL2CPPDUMPER_MAX_METADATA = 31
+# REA's metadata reader accepts exactly these versions without a dumper.
+REA_IL2CPP_VERSIONS = frozenset({24, 27, 29, 31, 39})
 # Unity 3.x-5.x, 2017-2023 and 6000.x revisions, e.g. 5.6.7f1, 2022.3.21f1, 6000.3.12f1.
 UNITY_VERSION = re.compile(rb"(?<![0-9.])(?:[3-5]|20[0-9]{2}|[6-9][0-9]{3})\.[0-9]{1,2}\.[0-9]{1,3}[abfpx][0-9]{1,3}")
 
@@ -172,11 +207,18 @@ def il2cpp_metadata_version(head: bytes) -> int | None:
     return int.from_bytes(head[4:8], "little")
 
 
-def il2cpp_tools(version: int | None, tools: list[str]) -> list[str]:
-    """Put the dumper that can read this metadata version first; drop the one that cannot."""
+def il2cpp_tools(version: int | None, tools: list[str], promote_rea: bool = True) -> list[str]:
+    """Order the metadata readers by the versions each one actually reads."""
+    # Il2CppDumper v6.7.46 reads 16-31; REA reads 24, 27, 29, 31 and 39 without a
+    # dumper; the pinned Cpp2IL preview reads 23-39.
+    rest = [t for t in tools if t != "rea"]
     if version is not None and version > IL2CPPDUMPER_MAX_METADATA:
-        return ["cpp2il"] + [t for t in tools if t not in ("cpp2il", "il2cppdumper")]
-    return tools
+        rest = ["cpp2il"] + [t for t in rest if t not in ("cpp2il", "il2cppdumper")]
+    if not promote_rea:
+        return rest + (["rea"] if "rea" in tools else [])
+    if version is None:
+        return rest + ["rea"]
+    return (["rea"] if version in REA_IL2CPP_VERSIONS else []) + rest
 
 
 def unity_bundle_revision(head: bytes) -> str | None:
@@ -282,6 +324,12 @@ def _zip_kind(path: Path) -> tuple[str, list[str]]:
             names = set(archive.namelist()[:20000])
     except (zipfile.BadZipFile, OSError, ValueError):
         return "zip", ["ZIP signature; the central directory could not be read"]
+    if "extension.vsixmanifest" in names:
+        return "vsix", ["ZIP holding extension.vsixmanifest"]
+    if any(n.lower().endswith(".nuspec") for n in names):
+        return "nupkg", ["ZIP holding a .nuspec manifest"]
+    if "archive/data.pkl" in names:
+        return "model-artifact", ["ZIP holding a PyTorch archive/data.pkl"]
     if "AndroidManifest.xml" in names and any(n.endswith(".dex") for n in names):
         return "apk", ["ZIP holding AndroidManifest.xml and a .dex"]
     if "META-INF/MANIFEST.MF" in names or any(n.endswith(".class") for n in names):
@@ -398,6 +446,22 @@ def identify_file(path: Path) -> dict:
     if head[:4] == b"\x1bLua":
         details = {"lua_version": "%d.%d" % (head[4] >> 4, head[4] & 15)}
         return answer("lua-bytecode", ["Lua bytecode header"])
+    if head[:8] == b"ElfFile\x00":
+        return answer("evtx", ["Windows Event Log file header (ElfFile)"])
+    # A shell link is a 0x4C header size followed by the fixed CLSID 00021401-...
+    if head[:4] == b"\x4c\x00\x00\x00" and head[4:20] == b"\x01\x14\x02\x00\x00\x00\x00\x00\xc0\x00\x00\x00\x00\x00\x00\x46":
+        return answer("lnk", ["Shell Link header and CLSID"])
+    if head[:16] == b"SQLite format 3\x00":
+        return answer("sqlite", ["SQLite 3 header"])
+    if head[:4] == b"GGUF":
+        details = {"model_format": "gguf"}
+        return answer("model-artifact", ["GGUF magic"])
+    if head[:4] in (b"\xa1\xb2\xc3\xd4", b"\xd4\xc3\xb2\xa1", b"\x0a\x0d\x0d\x0a") and suffix in (".pcap", ".pcapng", ".cap"):
+        return answer("pcap", ["pcap/pcapng magic"])
+    if len(head) >= 9 and head[8:9] == b"{" and suffix in (".safetensors", ".st"):
+        return answer("model-artifact", ["safetensors header length and JSON"])
+    if head[:2] in (b"\x80\x02", b"\x80\x03", b"\x80\x04", b"\x80\x05") and suffix in (".pkl", ".pickle", ".pt", ".pth"):
+        return answer("model-artifact", ["pickle protocol opcode"])
     if head[:4] in (b"TES4", b"BSA\x00", b"BTDX"):
         return answer("bethesda-plugin", ["Creation Engine %s header" % head[:4].rstrip(b"\x00").decode("latin-1")])
     if head[:4] == b"\xc1\x83\x2a\x9e":
@@ -529,7 +593,9 @@ def identify_folder(root: Path) -> dict:
                 "targets": executables, "engine_tools": ["pe-recon", "diec"]}
     title, tools = ENGINES[engine]
     if engine == "unity-il2cpp":
-        tools = il2cpp_tools(details.get("metadata_version"), tools)
+        # A game folder is usually read for its managed API surface, which the dumpers
+        # produce as DLLs; the metadata file itself promotes REA's reader instead.
+        tools = il2cpp_tools(details.get("metadata_version"), tools, promote_rea=False)
     return {"id": engine, "family": "folder", "title": title, "confidence": "high", "evidence": evidence,
             "details": details, "targets": targets + [e for e in executables if e not in targets], "engine_tools": tools}
 
@@ -697,6 +763,12 @@ def triage(target: Path, kit: Path | None, run: bool = False, out: str | None = 
     analyzers = []
     for name in names:
         purpose, template, quick = ANALYZERS[name]
+        if name == "rea":
+            route = REA_COMMANDS.get(fmt["id"])
+            if route and route is not REA_DEFAULT:
+                template = route
+                purpose = "REA reader for this format: %s (read-only, no disassembler)" % route[0]
+                quick = quick or fmt["id"] in REA_QUICK
         shim = shim_path(kit, name)
         subject = str(primary if primary else target)
         arguments = [part.replace("{target}", subject) for part in template]
@@ -721,6 +793,17 @@ def triage(target: Path, kit: Path | None, run: bool = False, out: str | None = 
                     entry["stderr"] = str(log)
             if result["error"] or (result["exit"] not in (0, None) and not result["stdout"].strip()):
                 entry["failed"] = result["error"] or "exit %s with no output" % result["exit"]
+            artifact = entry.get("artifact")
+            if name == "rea" and isinstance(artifact, str) and artifact.endswith(".json"):
+                try:
+                    kept = json.loads(Path(artifact).read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    kept = None
+                if isinstance(kept, dict) and (kept.get("delivery") or {}).get("kind") == "agent-budget-summary":
+                    notes.append("REA kept a summary of this target (complete record %d bytes, over its %d-byte agent budget): "
+                                 "re-run with --detail complete or --evidence_output <file> to keep all of it"
+                                 % (int((kept["delivery"] or {}).get("complete_bytes") or 0),
+                                    int((kept["delivery"] or {}).get("budget_bytes") or 0)))
         analyzers.append(entry)
 
     available = [a for a in analyzers if a["available"]]
