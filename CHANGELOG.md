@@ -1,5 +1,42 @@
 # Changelog
 
+## 1.27.0 (2026-12-14)
+
+REA moves to 7.1.0 and Craft Anything to 0.7.0, and triage routes the formats REA's new readers cover.
+
+- `rea` pin 7.0.0 -> 7.1.0 (npm integrity updated). REA 7.1.0 admits Ghidra 12.x >= 12.2 only, so the
+  kit's 12.2 is now the supported build and the old "drop a 12.1.4 into `sandbox/tools/ghidra-12.1.4`"
+  route is gone; `check_upstreams` reports 12.1 as incompatible. Verified on this machine: `rea doctor
+  --provider ghidra` healthy, `list-procedures` on a `notepad.exe` copy returns 853 procedures, and
+  `rea mcp doctor` reports 285 tools, 6 prompts, protocol 2025-11-25.
+- `re-triage` now names the REA subcommand that reads the file it identified, instead of one generic
+  command: Go (`inspect-go-binary`), .NET (`inventory-managed-features`), IL2CPP metadata
+  (`inspect-il2cpp-metadata`, versions 24/27/29/31/39), WebAssembly, compiled Python, Windows event
+  logs, shell links, SQLite, model weights, NuGet/VSIX, ISO and pcap. Those bounded readers run under
+  `--run`; native code keeps the deep procedure inventory.
+- New format ids: `evtx`, `lnk`, `sqlite`, `model-artifact` (GGUF, safetensors, PyTorch, pickle),
+  `nupkg`, `vsix`, `pcap`; the ZIP family is told apart by content, and a pickle opcode alone does not
+  make a file a model.
+- IL2CPP metadata routing is version-aware for the reader as well as the dumper: REA leads on the
+  versions it reads, Cpp2IL leads above v31, and a version REA cannot read drops its reader. A game
+  folder still leads with the dumper that produces DLLs.
+- Every REA command triage prints now carries `--json`, so the `--run` artifact parses. When REA
+  returns a retained summary because the record exceeds its 32 KB agent budget, triage says so and
+  names `--detail complete` / `--evidence_output`.
+- Craft Anything asset fixture 0.6.1 -> 0.7.0. The installer carries a tool's `portable_data` folder
+  forward when a version bump replaces its directory, so Craft Anything keeps its settings and engine
+  store (catalog field `portable_data: CraftAnythingData`); measured 31 MCP tools in clean room and 40
+  with deep mode, 334 with `--all-tools`.
+- Two Ghidra 12.2 provider defects that REA reports (`ghidra-9996`, `ghidra-10154`) are in the
+  encyclopedia error registry, so a truncated function can be attributed instead of guessed at.
+- REA is the main analysis tool by policy: `AGENTS.md` now reads "REA first, Craft Anything for the
+  gaps", and the native routes list REA ahead of Craft Anything. Craft Anything keeps the jobs REA does
+  not do (behavior recon, evidence journal, agent rebuild) and the one-second inventory.
+- Docs: `docs/binary-analysis.md` gains the REA routing table, the budget behaviour and the 12.2
+  boundary; `AGENTS.md`, `docs/clean-room.md`, `docs/tools.md`, `docs/compatibility.md`,
+  `docs/coverage.md`, `docs/companions.md`, `docs/standalone.md` and `kit/README.md` carry the new
+  pins, counts and routing.
+
 ## 1.26.3 - 2026-12-11
 
 AI-first contract: --json accepted on every command, capabilities and plan on every forge, an opt-in stdio MCP bridge (python forge_mcp.py: plan, capabilities, doctor, run), and an agent-contract test in the suite. The kit gains one `rethis` command (plan, triage, tools, run, doctor) and a catalogued `rethis` shim.

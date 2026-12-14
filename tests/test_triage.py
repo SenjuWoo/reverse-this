@@ -145,6 +145,15 @@ class FileFormats(Fixture):
             "intro.bik": (b"BIKi" + (32).to_bytes(4, "little") + b"\x00" * 32, "bink"),
             "intro.bk2": (b"KB2j" + (32).to_bytes(4, "little") + b"\x00" * 32, "bink"),
             "bike.txt": (b"BIKE rules, not a video", "unknown"),
+            "System.evtx": (b"ElfFile\x00" + b"\x00" * 32, "evtx"),
+            "shortcut.lnk": (b"\x4c\x00\x00\x00\x01\x14\x02\x00\x00\x00\x00\x00\xc0\x00\x00\x00\x00\x00\x00\x46" + b"\x00" * 32, "lnk"),
+            "app.db": (b"SQLite format 3\x00" + b"\x00" * 32, "sqlite"),
+            "model.gguf": (b"GGUF" + b"\x00" * 32, "model-artifact"),
+            "weights.safetensors": (struct.pack("<Q", 32) + b"{" + b"\x00" * 32, "model-artifact"),
+            "checkpoint.pt": (b"\x80\x04" + b"\x00" * 32, "model-artifact"),
+            "capture.pcap": (b"\xd4\xc3\xb2\xa1" + b"\x00" * 32, "pcap"),
+            # A pickle opcode only counts for a model-file name: ordinary .bin data stays unknown.
+            "blob.bin": (b"\x80\x04" + b"\x00" * 32, "unknown"),
         }
         for name, (data, expected) in cases.items():
             with self.subTest(name=name):
@@ -176,6 +185,9 @@ class FileFormats(Fixture):
         self.assertEqual(zipped("a.apk", ["AndroidManifest.xml", "classes.dex"]), "apk")
         self.assertEqual(zipped("b.jar", ["META-INF/MANIFEST.MF", "a/B.class"]), "jar")
         self.assertEqual(zipped("renamed.bin", ["readme.txt"]), "zip")
+        self.assertEqual(zipped("pkg.nupkg", ["Package.nuspec", "lib/net8.0/a.dll"]), "nupkg")
+        self.assertEqual(zipped("ext.vsix", ["extension.vsixmanifest", "extension/main.js"]), "vsix")
+        self.assertEqual(zipped("model.pt", ["archive/data.pkl", "archive/data/0"]), "model-artifact")
 
     def test_wwise_wem_is_named_by_its_format_tag(self):
         wem = self.identify("1234.wem", b"RIFF\x00\x00\x00\x00WAVEfmt \x18\x00\x00\x00\xff\xff" + b"\x00" * 32)
@@ -321,7 +333,7 @@ class Routing(Fixture):
         self.assertEqual(report["analyzers"][0]["shim"], "ilspycmd")
         self.assertEqual(report["target"]["kind"], "folder")
 
-    def test_native_route_is_fast_first_look_then_rea_for_depth(self):
+    def test_native_route_puts_rea_first_and_keeps_craft_anything_as_the_gap_filler(self):
         # Measured 2026-12-01 (VALIDATION.md): Craft Anything's built-in engine lists every
         # function in about a second; REA over the kit Ghidra finds more function bodies,
         # returns typed dossiers and decompiles in ~0.2 s once its session is warm.
@@ -330,7 +342,8 @@ class Routing(Fixture):
         self.assertFalse(triage.ANALYZERS["rea"][2], "REA analysis is minutes long; never a quick step")
         for fmt in ("pe-native", "elf", "macho"):
             names = triage.FORMATS[fmt][2]
-            self.assertLess(names.index("craft-anything-cli"), names.index("rea"), fmt)
+            # REA leads the depth route; Craft Anything follows it and still runs under --run.
+            self.assertLess(names.index("rea"), names.index("craft-anything-cli"), fmt)
             self.assertLess(names.index("rea"), names.index("analyzeHeadless"), fmt)
             deep = [n for n in names if not triage.ANALYZERS[n][2]]
             self.assertEqual(deep[0], "rea", "%s: REA must be the first deep analyzer" % fmt)
@@ -348,6 +361,31 @@ class Routing(Fixture):
         shims = {shim["name"] for tool in catalog["tools"] for shim in tool.get("shims", [])}
         missing = sorted(set(triage.ANALYZERS) - shims)
         self.assertEqual(missing, [], "triage routes to shims the catalog does not install")
+
+
+class ReaRoutes(Fixture):
+    """REA 7.1.0 reads more than native code: each format names its own subcommand."""
+
+    def test_every_route_names_a_known_format_and_one_json_command(self):
+        for fmt, argv in triage.REA_COMMANDS.items():
+            with self.subTest(fmt=fmt):
+                self.assertIn(fmt, triage.FORMATS)
+                self.assertEqual(argv.count("{target}"), 1)
+                self.assertIn("--json", argv, "an artifact an agent cannot parse is not evidence")
+                self.assertTrue(argv[0].replace("-", "").isalnum(), argv[0])
+
+    def test_the_report_shows_the_reader_that_fits_the_format(self):
+        report = triage.triage(self.write("System.evtx", b"ElfFile\x00" + b"\x00" * 32), self.kit(["rea"]))
+        rea = next(a for a in report["analyzers"] if a["shim"] == "rea")
+        self.assertEqual(rea["command"][1], "inspect-evtx-archive")
+        self.assertTrue(rea["quick"], "a bounded reader may run under --run")
+
+    def test_native_code_keeps_the_deep_procedure_inventory(self):
+        target = self.write("a.exe", pe_bytes())
+        report = triage.triage(target, self.kit(["rea"]))
+        rea = next(a for a in report["analyzers"] if a["shim"] == "rea")
+        self.assertEqual(rea["command"][1:4], ["list-procedures", str(target.resolve()), "--provider"])
+        self.assertFalse(rea["quick"], "a Ghidra analysis is minutes long")
 
 
 class Workspaces(Fixture):
@@ -373,15 +411,21 @@ class UnityVersions(Fixture):
     def test_v39_metadata_routes_to_cpp2il_and_drops_il2cppdumper(self):
         report = triage.triage(self.write("global-metadata.dat", self.metadata(39)), self.kit(["cpp2il", "il2cppdumper"]))
         shims = [a["shim"] for a in report["analyzers"]]
-        self.assertEqual(shims[0], "cpp2il")
+        # REA reads v39 itself (no dumper); the dumper that cannot read it is dropped.
+        self.assertEqual(shims[:2], ["rea", "cpp2il"])
         self.assertNotIn("il2cppdumper", shims)
         self.assertEqual(report["format"]["details"]["metadata_version"], 39)
         self.assertTrue(any("version 39" in note and "string table" in note for note in report["notes"]))
 
     def test_v29_metadata_keeps_il2cppdumper_first(self):
         report = triage.triage(self.write("global-metadata.dat", self.metadata(29)), self.kit())
-        self.assertEqual([a["shim"] for a in report["analyzers"]], ["il2cppdumper", "cpp2il"])
+        self.assertEqual([a["shim"] for a in report["analyzers"]], ["rea", "il2cppdumper", "cpp2il"])
         self.assertFalse(any("string table" in note for note in report["notes"]))
+
+    def test_a_version_rea_cannot_read_drops_its_reader(self):
+        # REA's metadata reader accepts 24, 27, 29, 31 and 39 only.
+        report = triage.triage(self.write("global-metadata.dat", self.metadata(20)), self.kit())
+        self.assertEqual([a["shim"] for a in report["analyzers"]], ["il2cppdumper", "cpp2il"])
 
     def test_unity6_folder_reads_both_versions(self):
         root = self.dir / "Game"
