@@ -7,10 +7,19 @@ param(
     [switch]$Apply,
     [switch]$UpdateTools,
     [switch]$Test,
-    [switch]$All
+    [switch]$All,
+    # The newest rollback of a tool is also removed once it is this old and the tool's current
+    # install still verifies against its receipt. 0 keeps the newest rollback forever.
+    [int]$RollbackDays = 14
 )
 
 $ErrorActionPreference = 'Stop'
+# Windows PowerShell 5.1 started from a PowerShell 7 shell (install.cmd from a pwsh terminal, an
+# agent's pwsh tool) inherits 7's module folders first and then cannot load Get-FileHash. Drop
+# those entries so 5.1 resolves its own modules; PowerShell 7 itself is left alone.
+if ($PSVersionTable.PSEdition -ne 'Core' -and $env:PSModulePath) {
+    $env:PSModulePath = (@($env:PSModulePath -split ';' | Where-Object { $_ -and $_ -notmatch '\\PowerShell\\|\\microsoft\.powershell_[^\\]*\\' }) -join ';')
+}
 if (-not $Root) { $Root = Split-Path -Parent $MyInvocation.MyCommand.Path }
 $Root = [IO.Path]::GetFullPath($Root).TrimEnd('\')
 if (-not $PointerPath) { $PointerPath = Join-Path $env:LOCALAPPDATA 'ReverseThis\kit.json' }
@@ -61,6 +70,8 @@ function Test-CleanupAllowed {
     }
     if ((Split-Path -Parent $p) -eq (Get-Normalized $sandbox) -and (Split-Path -Leaf $p) -match '^installed\.json\.pre-.*\.json$') { return $true }
     if ((Split-Path -Parent $p) -eq (Get-Normalized (Split-Path -Parent $PointerPath)) -and (Split-Path -Leaf $p) -match '^kit\.json\.pre-.*$') { return $true }
+    # Leftover audit transcripts that no run writes any more.
+    if ((Split-Path -Parent $p) -eq (Get-Normalized (Join-Path $sandbox 'log')) -and (Split-Path -Leaf $p) -like 'audit-*') { return $true }
     if ((Split-Path -Leaf $p) -eq '__pycache__') {
         foreach ($base in @((Join-Path $Root 'scripts'), (Join-Path $Root 'tests'), (Join-Path $Root 'kit'))) {
             if (Test-UnderRoot $p $base) { return $true }
@@ -97,6 +108,34 @@ function Remove-Stale {
             [void]$failures.Add("$($item.Path): $($_.Exception.Message)")
         }
     }
+}
+
+# Why the newest rollback of a tool must stay, or $null when it may go: the tool's current install
+# has to verify against its receipt (every bound file present with its recorded SHA-256), and a
+# rollback holding the only copy of the tool's portable data (catalog `portable_data`) is kept.
+function Get-RollbackKeepReason {
+    param([string]$Id, [string]$Backup)
+    if ($Id -eq 'source') { return 'kit source rollback (no receipt to verify against)' }
+    if (-not $script:MaintainState) { return 'no readable installed manifest' }
+    $row = $script:MaintainState.tools.$Id
+    if (-not $row) { return 'the tool is not in the installed manifest' }
+    if (-not $row.dir -or $row.owned -eq $false) { return 'no owned install to verify' }
+    $toolDir = Join-Path $Root ([string]$row.dir)
+    $files = @(if ($row.files) { $row.files.PSObject.Properties })
+    if (-not $files.Count) { return 'the current install has no file receipt' }
+    foreach ($file in $files) {
+        $path = Join-Path $toolDir $file.Name
+        if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return "the current install is missing $($file.Name)" }
+        if ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant() -ne [string]$file.Value) { return "the current $($file.Name) does not match its receipt" }
+    }
+    $tool = @($script:MaintainCatalog | Where-Object { $_.id -eq $Id }) | Select-Object -First 1
+    if ($tool -and $tool.portable_data) {
+        $carried = [string]$tool.portable_data
+        if ((Test-Path -LiteralPath (Join-Path $Backup $carried)) -and -not (Test-Path -LiteralPath (Join-Path $toolDir $carried))) {
+            return "it holds the only copy of $carried"
+        }
+    }
+    return $null
 }
 
 function Write-AtomicText {
@@ -272,15 +311,30 @@ if (Test-Path -LiteralPath $sandbox -PathType Container) {
     try {
         if ($Apply) { Repair-Owner }
         # The newest rollback payload of each tool and the newest state snapshot are the
-        # recovery floor (the installer applies the same rule after each run).
+        # recovery floor (the installer applies the same rule after each run). Past -RollbackDays
+        # the newest one goes too, but only while the tool it would restore still verifies.
+        $script:MaintainState = $null
+        $script:MaintainCatalog = @()
+        try { $script:MaintainState = Get-Content -LiteralPath $statePath -Raw -Encoding UTF8 | ConvertFrom-Json } catch { }
+        try { $script:MaintainCatalog = @((Get-Content -LiteralPath (Join-Path $Root 'catalog\tools.json') -Raw -Encoding UTF8 | ConvertFrom-Json).tools) } catch { }
         $backups = Join-Path $sandbox 'backups'
         if (Test-Path -LiteralPath $backups) {
             $groups = Get-ChildItem -LiteralPath $backups -Directory -Force -ErrorAction SilentlyContinue |
                 Group-Object { Get-RollbackGroup $_.Name }
             foreach ($group in $groups) {
-                $group.Group | Sort-Object LastWriteTime -Descending | Select-Object -Skip 1 |
-                    ForEach-Object { Add-Stale $_.FullName 'old tool rollback' }
+                $sorted = @($group.Group | Sort-Object LastWriteTime -Descending)
+                $sorted | Select-Object -Skip 1 | ForEach-Object { Add-Stale $_.FullName 'old tool rollback' }
+                if ($RollbackDays -gt 0 -and $sorted[0].LastWriteTime -lt (Get-Date).AddDays(-$RollbackDays)) {
+                    $keep = Get-RollbackKeepReason -Id $group.Name -Backup $sorted[0].FullName
+                    if ($keep) { Write-Host ("  kept rollback {0}: {1}" -f $sorted[0].Name, $keep) }
+                    else { Add-Stale $sorted[0].FullName ("rollback older than {0} days; the current tool verifies" -f $RollbackDays) }
+                }
             }
+        }
+        $logs = Join-Path $sandbox 'log'
+        if (Test-Path -LiteralPath $logs) {
+            Get-ChildItem -LiteralPath $logs -File -Filter 'audit-*' -Force -ErrorAction SilentlyContinue |
+                ForEach-Object { Add-Stale $_.FullName 'stale audit transcript' }
         }
         Get-ChildItem -LiteralPath $sandbox -File -Filter 'installed.json.pre-*.json' -ErrorAction SilentlyContinue |
             Sort-Object LastWriteTime -Descending | Select-Object -Skip 1 |
@@ -311,7 +365,7 @@ if (Test-Path -LiteralPath $sandbox -PathType Container) {
         }
         $bytes = [int64](($stale | Measure-Object -Property Bytes -Sum).Sum | ForEach-Object { if ($null -eq $_) { 0 } else { $_ } })
         Write-Host ("{0}: {1} stale item(s), {2:N1} MB" -f $Root, $stale.Count, ($bytes / 1MB))
-        $stale | ForEach-Object { Write-Host ("  {0}  {1}" -f $_.Reason, $_.Path) }
+        $stale | ForEach-Object { Write-Host ("  {0}  {1:N1} MB  {2}" -f $_.Reason, ($_.Bytes / 1MB), $_.Path) }
         if ($Apply -and $stale.Count) { Remove-Stale $stale }
     } finally { if ($cleanupLock) { $cleanupLock.Dispose() } }
 }
