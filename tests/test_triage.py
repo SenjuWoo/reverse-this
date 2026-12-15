@@ -497,6 +497,17 @@ class CommandLine(Fixture):
         missing = self.run_cli(str(self.dir / "absent.exe"))
         self.assertEqual(missing.returncode, 3)
         self.assertEqual(json.loads(missing.stdout)["error"], "no such file or folder")
+        # The agent contract: --json is accepted, and a missing target is still "not found" (3).
+        done = self.run_cli("--json", str(target), "--kit", str(self.dir / "kit (stub)"))
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual(json.loads(done.stdout)["format"]["id"], "pe-native")
+        self.assertEqual(self.run_cli("--json", str(self.dir / "nope.exe")).returncode, 3)
+        # A usage error is one JSON envelope on stdout, nothing on stderr, exit 2.
+        bad = self.run_cli("--no-such-flag", str(target))
+        self.assertEqual((bad.returncode, bad.stderr), (2, ""))
+        envelope = json.loads(bad.stdout)
+        self.assertFalse(envelope["ok"])
+        self.assertTrue(envelope["fix"] and envelope["next"].startswith("re-triage"))
 
     @unittest.skipUnless(os.name == "nt", "system binary")
     def test_real_system_binary(self):
