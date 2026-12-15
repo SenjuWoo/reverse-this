@@ -10,6 +10,7 @@ The user installs once and then asks. Do not hand the user a command list or ask
 - Resolve the kit pointer, read `sandbox/installed.json`, and call the `sandbox/bin` shim.
 - Ghidra native decompile: `analyzeHeadless`; no server is required.
 - Ghidra MCP is optional. `ghidra-mcp-up --launch` waits only when a bridge is configured; otherwise use `analyzeHeadless`.
+  `ghidra-mcp-up` probes the official GhidraMCP JSON health endpoint at `127.0.0.1:8080/health` and the MCP initialize handshake at `127.0.0.1:8081/mcp`, accepting JSON or Streamable HTTP SSE; a server that answers the 2025-11-25 initialize with JSON-RPC -32022 is reported as MCP with its supported revisions (a newer protocol, not a broken bridge). Its protocol probes are covered by offline fixtures, not by a real bridge handshake on Windows; report a live handshake separately and fall back to `analyzeHeadless`.
 - GUI tools are launched by the agent when the task needs them. If a shim fails, read its log and report the exact error.
 
 | Need | First choice |

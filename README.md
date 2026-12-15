@@ -52,6 +52,7 @@ The first run installs the catalog into `sandbox/tools` and writes stable shims 
 | `-Plan` | print the catalog; no network, no writes |
 | `-Doctor` | inspect without downloading or writing: re-hash every installed tool and list catalog tools you have not installed as optional, so a kit built with `-Only` passes (a tool named with `-Only` must be present). It also checks that the JDK, .NET, Node or Python each shim is bound to still exists, prints the cause group and fix command for every failure, and with `-Json` returns one JSON document ending in a `failures` list |
 | `-Offline` | check receipts and files without network, setup or writes |
+| `-Refresh` | ignore the 12-hour release-lookup cache (`sandbox/cache/resolve.json`) and look every version up again; a re-run inside the window is a seconds-long no-op that still re-hashes what is installed |
 | `-NoUpdate` | keep installed versions of upstream tools; missing selections can still install, and the kit's own scripts follow the kit |
 | `-InstallRoot <dir>` | an isolated test kit whose shims and `re-triage` use that kit, not the shared owner |
 | `-DebugLog` | detailed diagnostics in `sandbox/log/modkit.log` |
@@ -68,6 +69,8 @@ sandbox\bin\re-triage.cmd <file> --run --timeout 60     # seconds per analyzer (
 ```
 
 `--run` keeps results under `sandbox/work/<name>-<hash>/triage` unless you pass `--out`. `--timeout` ends the whole process tree a shim started. A tool listed as not installed is a fact to report or fix with `Install-Modkit.ps1 -Only <id>`, not a reason to stop.
+
+Agents use one entry command, `sandbox\bin\rethis.cmd` (`kit/rethis.py`): `plan "<what you want to reverse>"` ranks the analyzers that fit with the exact next command, `triage` is `re-triage`, and `doctor` is a bounded health summary (`--full` for the whole Doctor document). Every command accepts `--json`; listings stay under 8 KB. The contract is in [AGENTS.md](AGENTS.md#start-here).
 
 ![Terminal: re-triage notepad.exe --run --out triage runs pe-recon, diec and rz-bin, each with exit 0 and its time in seconds; capa, floss, analyzeHeadless, rea, x64dbg and yara are listed with ran false; the summary shows ran pe-recon, diec, rz-bin, failed empty and executed_target false](assets/presentation/screenshot-run.png)
 
@@ -105,6 +108,7 @@ Reverse THIS! installs **no Skyrim tools** and no game-authoring stack; Skyrim F
 ```text
 maintain.cmd              # report stale kit-owned files (exit 1 when it finds any)
 maintain.cmd -Apply       # remove old temp, cache and rollback leftovers
+maintain.cmd -Apply -RollbackDays 30  # age out a tool's last rollback after 30 days (default 14)
 maintain.cmd -UpdateTools # refresh the catalog + run Doctor
 maintain.cmd -Test        # packaged catalog/version checks; source catalog/encyclopedia only
 maintain.cmd -All         # cleanup + update + tests
@@ -114,7 +118,7 @@ maintain.cmd -All         # cleanup + update + tests
 
 A ZIP install updates its own source with `powershell -NoProfile -ExecutionPolicy Bypass -File .\Update-ReverseThis.ps1`; from 1.17.1 or older, run the latest release's copy once with `-Destination <your kit folder>` ([details](docs/standalone.md)).
 
-`Maintain.ps1` keeps the newest recovery copy of each tool and the newest state snapshot, removes generated junk only under explicitly owned paths (`sandbox/tmp`, `sandbox/backups`, one smoke-run subtree, source `__pycache__`), validates the owner pointer and `installed.json` independently and repairs either record after a move, and never touches target work, tools outside the kit, or system temp. `-Test` in a released ZIP verifies the packaged catalog/version contract; in a source checkout it runs only the catalog and encyclopedia checks. It does not run the installer, isolation, scheduled-task, AOB or Windows delivery suites; use `tests/` for those.
+`Maintain.ps1` keeps the newest recovery copy of each tool (until it is older than `-RollbackDays` and the current tool still verifies against its receipt) and the newest state snapshot, removes generated junk only under explicitly owned paths (`sandbox/tmp`, `sandbox/backups`, one smoke-run subtree, source `__pycache__`), validates the owner pointer and `installed.json` independently and repairs either record after a move, and never touches target work, tools outside the kit, or system temp. `-Test` in a released ZIP verifies the packaged catalog/version contract; in a source checkout it runs only the catalog and encyclopedia checks. It does not run the installer, isolation, scheduled-task, AOB or Windows delivery suites; use `tests/` for those.
 
 A weekly `maintenance` workflow checks the catalog, encyclopedia and bundle contract without writing to any owner. `Register-Maintenance.ps1` optionally registers a user-scoped weekly task; it is not enabled automatically. It refuses unrecognized tasks, honors `-WhatIf` for run/remove/register, and escapes the scheduled command. Its output is appended to `%LOCALAPPDATA%\ReverseThis\maintenance.log`; remove the task with `Register-Maintenance.ps1 -Remove`. The task records an absolute owner path: after moving the kit, re-register from the new root. The old task then fails visibly if its path is gone; it does not run stale source.
 
