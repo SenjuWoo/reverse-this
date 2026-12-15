@@ -653,6 +653,16 @@ public static class AtomicJsonLockFixture {
             $NoUpdate = $true
             $null = @(Install-One $localTool)
             Assert-True ((Get-Content -LiteralPath (Join-Path $ToolsDir 'lprobe\lprobe.cmd') -Raw) -match 'two') 'NoUpdate kept a stale copy of a kit script'
+            # extra_scripts land beside the main script, get their own shim, and a changed extra reinstalls.
+            Write-Utf8 -Path (Join-Path $localSource 'kit\lprobe_extra.cmd') -Text "@echo off`r`necho extra-one`r`n"
+            $localTool | Add-Member -NotePropertyName extra_scripts -NotePropertyValue @('kit/lprobe_extra.cmd')
+            $localTool.shims = @($localTool.shims[0], [pscustomobject]@{ name = 'lprobe-extra'; exe_glob = 'lprobe_extra.cmd' })
+            $null = @(Install-One $localTool)
+            Assert-True ((Get-Content -LiteralPath (Join-Path $ToolsDir 'lprobe\lprobe_extra.cmd') -Raw) -match 'extra-one') 'extra_scripts were not installed beside the script'
+            Assert-True (Test-Path -LiteralPath (Join-Path $BinDir 'lprobe-extra.cmd')) 'extra_scripts shim was not written'
+            Write-Utf8 -Path (Join-Path $localSource 'kit\lprobe_extra.cmd') -Text "@echo off`r`necho extra-two`r`n"
+            $null = @(Install-One $localTool)
+            Assert-True ((Get-Content -LiteralPath (Join-Path $ToolsDir 'lprobe\lprobe_extra.cmd') -Raw) -match 'extra-two') 'a changed extra script was not reinstalled'
         } finally {
             $SourceRoot = $savedSourceRoot
             $NoUpdate = $false

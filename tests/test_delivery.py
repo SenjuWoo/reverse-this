@@ -56,6 +56,14 @@ class ProductTests(unittest.TestCase):
             self.assertEqual(result.returncode,0,result.stdout+result.stderr)
             self.assertEqual(len(json.loads(result.stdout)),8)
 
+    def test_every_installed_kit_script_ships_in_the_product(self):
+        # A local-script entry (and its extra_scripts, such as the forge-mcp bridge) installs from the archive.
+        catalog=json.loads((ROOT/'catalog/tools.json').read_text(encoding='utf-8'))
+        for tool in catalog['tools']:
+            if tool['method']=='local-script':
+                for rel in [tool['script'],*tool.get('extra_scripts',[])]:
+                    self.assertIn(rel,builder.PRODUCT_FILES,tool['id'])
+
     def test_frozen_product_reproducible_private_files_absent_and_existing_output_preserved(self):
         with tempfile.TemporaryDirectory(prefix='Reverse ! ') as td:
             root=Path(td)

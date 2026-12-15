@@ -13,7 +13,7 @@ One entry command, JSON on stdout (indented at a terminal, compact in a pipe):
 - `sandbox/bin/rethis.cmd doctor`: kit health summary (counts, failures with cause and fix, drift of the kit's own installed scripts by SHA-256); `--full` returns the whole document.
 - `rethis capabilities [command]` lists every command; `rethis tools <words>` searches the catalog; `rethis run <shim> [args]` runs one shim with a bounded wait.
 
-Every command accepts `--json`. Exit codes: 0 ok, 1 failed, 2 usage, 3 kit or tool not found. A usage error is one JSON envelope on stdout (`error`, `fix`, `next`), stderr empty. `--version` and `--help` never start anything. Listings stay under 8 KB unless `--full`. Without the shim (an older kit, a bare checkout): `python kit/rethis.py <command>`. Opt-in MCP bridge: `python kit/forge_mcp.py` (stdio; `plan`, `capabilities`, `doctor`, `run`), never started automatically. In a source checkout, `tests/test_agent_contract.py` holds these claims to the CLI.
+Every command accepts `--json`. Exit codes: 0 ok, 1 failed, 2 usage, 3 kit or tool not found. A usage error is one JSON envelope on stdout (`error`, `fix`, `next`), stderr empty. `--version` and `--help` never start anything. Listings stay under 8 KB unless `--full`. Without the shim (an older kit, a bare checkout): `python kit/rethis.py <command>`. Opt-in MCP bridge: `sandbox/bin/forge-mcp.cmd` (`python kit/forge_mcp.py` in a checkout; stdio; `plan`, `capabilities`, `doctor`, `run`; `--check` self-tests), never started automatically. In a source checkout, `tests/test_agent_contract.py` holds these claims to the CLI.
 
 ## Find the kit
 

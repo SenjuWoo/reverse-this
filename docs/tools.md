@@ -50,6 +50,7 @@ The job-to-command table for a format you already know. For a target you have no
 | Obfuscated strings | `sandbox/bin/floss.cmd` |
 | Identify an unknown target and route it | `sandbox/bin/re-triage.cmd` |
 | Route with one agent command and run a shim | `sandbox/bin/rethis.cmd` |
+| The same commands as an opt-in stdio MCP server (`plan`, `capabilities`, `doctor`, `run`) | `sandbox/bin/forge-mcp.cmd` |
 | PE fingerprint (JSON) | `sandbox/bin/pe-recon.cmd` |
 | AOB signature | `sandbox/bin/aob-gen.cmd` |
 | Ghidra MCP status (optional) | `sandbox/bin/ghidra-mcp-up.cmd` |

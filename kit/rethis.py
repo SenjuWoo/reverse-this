@@ -33,37 +33,44 @@ DOCTOR_FAILURES = 8   # failures shown by default; --full shows every one
 
 # The routes in AGENTS.md "Which tool", in priority order. A request is scored against each
 # intent's words first; the catalog's keyword match only fills the remaining slots. An entry
-# "id:shim" names the shim to suggest when the tool's first shim is a GUI.
+# "id:shim" names the shim to suggest when the tool's first shim is a GUI. A word in an intent's
+# fifth set names a platform (.NET, C#, Unity, Unreal, Android) and weighs MARKER_WEIGHT, so
+# "decompile a .NET exe" goes to ILSpy rather than to the generic native verbs.
+MARKER_WEIGHT = 3
 INTENTS = [
     ("unity", "Unity: IL2CPP or Mono assemblies, assets, then a loader",
-     {"unity", "il2cpp", "mono", "globalmetadata", "metadata", "assetbundle", "bepinex", "melonloader", "assembly"},
-     ["cpp2il", "il2cppdumper", "assetripper", "ilspycmd", "unitypy", "bepinex5", "melonloader"]),
+     {"unity", "il2cpp", "mono", "globalmetadata", "metadata", "assetbundle", "bepinex", "melonloader"},
+     ["cpp2il", "il2cppdumper", "assetripper", "ilspycmd", "unitypy", "bepinex5", "melonloader"],
+     {"unity", "il2cpp", "globalmetadata", "assetbundle", "bepinex", "melonloader"}),
     ("unreal", "Unreal Engine: pak/utoc/ucas archives and uassets",
      {"unreal", "ue4", "ue5", "pak", "utoc", "ucas", "uasset", "iostore"},
-     ["fmodel", "repak", "retoc", "uassetgui", "ue4ss"]),
+     ["fmodel", "repak", "retoc", "uassetgui", "ue4ss"],
+     {"unreal", "ue4", "ue5", "utoc", "ucas", "uasset", "iostore"}),
     ("dotnet", ".NET assemblies (managed code)",
-     {"net", "dotnet", "csharp", "managed", "cil", "msil", "ilspy", "dnspy"},
-     ["ilspycmd", "dnspyex", "rea"]),
+     {"net", "dotnet", "csharp", "fsharp", "vbnet", "managed", "cil", "msil", "ilspy", "dnspy"},
+     ["ilspycmd", "dnspyex", "rea"],
+     {"net", "dotnet", "csharp", "fsharp", "vbnet", "managed", "cil", "msil", "ilspy", "dnspy"}),
     ("android", "Android and Java",
      {"android", "apk", "dex", "jar", "java", "kotlin", "smali", "aab"},
-     ["jadx", "apktool", "vineflower"]),
+     ["jadx", "apktool", "vineflower"],
+     {"android", "apk", "dex", "smali", "aab"}),
     ("live", "a running process: hooks, tracing, debugging",
      {"live", "running", "process", "hook", "hooking", "attach", "debug", "debugger", "breakpoint", "trace", "frida", "memory"},
-     ["frida", "x64dbg", "systeminformer"]),
+     ["frida", "x64dbg", "systeminformer"], set()),
     ("web-api", "a website's HTTP API",
      {"website", "web", "http", "https", "api", "endpoint", "har", "rest", "graphql", "site"},
-     ["reverse-api-engineer"]),
+     ["reverse-api-engineer"], set()),
     ("pe-facts", "PE facts, packers, signatures and capabilities",
      {"signature", "aob", "pattern", "packer", "packed", "protector", "imports", "exports", "header", "capabilities", "strings", "pdb"},
-     ["pe-recon", "aob-gen", "die", "capa", "floss"]),
+     ["pe-recon", "aob-gen", "die", "capa", "floss"], set()),
     ("native", "native code: REA first, Ghidra headless, Craft Anything's quick inventory",
      {"native", "decompile", "decompiler", "disassemble", "disassembly", "function", "functions", "exe", "dll", "binary",
       "reverse", "analyze", "analyse", "damage", "health", "ammo", "offset", "address", "xref", "xrefs", "ghidra", "cpp",
       "routine", "procedure", "pseudocode"},
-     ["rea", "ghidra:analyzeHeadless", "craft-anything:craft-anything-cli"]),
+     ["rea", "ghidra:analyzeHeadless", "craft-anything:craft-anything-cli"], set()),
     ("clean-room", "clean-room study and an agent rebuild of an app, site or game",
      {"rebuild", "clone", "recreate", "remake", "cleanroom", "parity"},
-     ["craft-anything:craft-anything-cli", "replica-skill"]),
+     ["craft-anything:craft-anything-cli", "replica-skill"], set()),
 ]
 
 
@@ -125,8 +132,15 @@ _STOP = frozenset("the and for with from into that this then than make want need
                   "use using get have has just like also out off one two new all are was not but you your my file".split())
 
 
+_SPELLED = ((re.compile(r"(?<![a-z0-9])c#"), " csharp "), (re.compile(r"(?<![a-z0-9])f#"), " fsharp "),
+            (re.compile(r"(?<![a-z0-9])vb\.net\b"), " vbnet "))
+
+
 def _words(text: str) -> set[str]:
-    return {w for w in re.findall(r"[a-z0-9]+", text.lower()) if len(w) > 1 and w not in _STOP}
+    text = text.lower()
+    for pattern, word in _SPELLED:  # "C#" and "F#" lose the '#' to the tokenizer
+        text = pattern.sub(word, text)
+    return {w for w in re.findall(r"[a-z0-9]+", text) if len(w) > 1 and w not in _STOP}
 
 
 def _score(request: str, text: str) -> int:
@@ -143,8 +157,12 @@ def _intent_hits(request: str) -> list[tuple[int, int, tuple]]:
     words = _words(request)
     hits = []
     for order, intent in enumerate(INTENTS):
-        keys = intent[2]
-        score = sum(1 for w in words if w in keys or (w.endswith("s") and w[:-1] in keys))
+        keys, markers = intent[2], intent[4]
+        score = 0
+        for w in words:
+            stem = w[:-1] if w.endswith("s") and w[:-1] in keys else w
+            if stem in keys:
+                score += MARKER_WEIGHT if stem in markers else 1
         if score:
             hits.append((score, order, intent))
     return sorted(hits, key=lambda h: (-h[0], h[1]))
@@ -197,7 +215,7 @@ def cmd_plan(a, kit, tri) -> int:
     picked: list[dict] = []
     seen: set[str] = set()
     intents = _intent_hits(request)
-    for _hit, _, (name, _desc, _, tools) in intents:
+    for _hit, _, (name, _desc, _, tools, _markers) in intents:
         for entry in tools:
             tool_id, _, shim = entry.partition(":")
             row = rows.get(tool_id)
@@ -223,7 +241,7 @@ def cmd_plan(a, kit, tri) -> int:
     path = next((w for w in words if len(w) > 2 and os.path.exists(w)), None)
     start = f'rethis triage "{path}"' if path else "rethis triage <file-or-folder>: the bytes decide the route"
     doc = {"ok": True, "request": request, "kit": str(kit) if kit else None,
-           "routes": [{"route": name, "about": about} for _, _, (name, about, _, _) in intents[:3]],
+           "routes": [{"route": name, "about": about} for _, _, (name, about, *_) in intents[:3]],
            "start": start, "matches": picked,
            "note": "routes follow AGENTS.md (REA first for native code); triage reads the bytes when the format is unknown"}
     return emit(_bounded(doc, "matches", "rethis tools <query> --full"))
@@ -298,12 +316,13 @@ def _drift(kit: Path | None) -> list[dict]:
     for t in _catalog(kit):
         if t.get("method") != "local-script" or not t.get("script"):
             continue
-        source = root / t["script"]
-        installed = kit / "sandbox" / "tools" / t["id"] / Path(t["script"]).name
-        if source.is_file() and installed.is_file():
-            if hashlib.sha256(source.read_bytes()).hexdigest() != hashlib.sha256(installed.read_bytes()).hexdigest():
-                drift.append({"id": t["id"], "installed": str(installed),
-                              "fix": _installer_command(kit, t["id"])})
+        for rel in [t["script"], *(t.get("extra_scripts") or [])]:
+            source = root / rel
+            installed = kit / "sandbox" / "tools" / t["id"] / Path(rel).name
+            if source.is_file() and installed.is_file():
+                if hashlib.sha256(source.read_bytes()).hexdigest() != hashlib.sha256(installed.read_bytes()).hexdigest():
+                    drift.append({"id": t["id"], "installed": str(installed),
+                                  "fix": _installer_command(kit, t["id"])})
     return drift
 
 
@@ -389,7 +408,7 @@ def cmd_capabilities(a, kit, tri) -> int:
     doc = {"ok": True, "version": _version(),
            "commands": cmds if a.full else {c["command"]: c["help"] for c in cmds},
            "exit_codes": {"0": "ok", "1": "failed", "2": "usage", "3": "kit or tool not found"},
-           "mcp": "python kit/forge_mcp.py (opt-in stdio server: plan, capabilities, doctor, run)",
+           "mcp": "sandbox/bin/forge-mcp.cmd, or python kit/forge_mcp.py in a checkout (opt-in stdio server: plan, capabilities, doctor, run)",
            "next": "rethis plan \"<request>\" or rethis triage <file-or-folder>"}
     if not a.full:
         doc["more"] = "rethis capabilities <command> for its arguments; --full for all"

@@ -176,6 +176,16 @@ class PlanRouting(unittest.TestCase):
         self.assertIn(self.plan("decompile a unity game")["matches"][0]["id"], ("cpp2il", "il2cppdumper"))
         self.assertEqual(self.plan("reconstruct the http api of a website")["matches"][0]["id"], "reverse-api-engineer")
 
+    def test_a_named_dotnet_platform_ranks_ilspy_before_native_and_unity(self):
+        # "assembly" alone is not Unity, and "decompile"/"exe"/"dll" do not outvote a .NET or C# marker.
+        for request in ("decompile a .NET assembly", "inspect a C# dll", "decompile a dotnet assembly",
+                        "decompile a managed assembly", "decompile a .NET exe"):
+            doc = self.plan(request)
+            self.assertEqual([m["id"] for m in doc["matches"][:2]], ["ilspycmd", "dnspyex"], request)
+            self.assertEqual(doc["routes"][0]["route"], "dotnet", request)
+            self.assertNotIn("unity", [r["route"] for r in doc["routes"]], request)
+        self.assertEqual(self.plan("disassemble an assembly function")["matches"][0]["id"], "rea")
+
     def test_installed_tools_are_never_told_to_reinstall(self):
         for request in ("decompile a unity game", "load a bepinex mod in a unity game", "find the damage function in game.exe"):
             for match in self.plan(request)["matches"]:
@@ -197,6 +207,15 @@ class PlanRouting(unittest.TestCase):
 class AgentDocs(unittest.TestCase):
     """AGENTS.md is the one home of the agent contract, and it stays true."""
 
+    def test_the_mcp_bridge_is_installed_beside_rethis_with_its_own_shim(self):
+        # The bridge starts rethis.py from its own folder, so the installer must put both in one tool folder.
+        catalog = json.loads((ROOT / "catalog" / "tools.json").read_text(encoding="utf-8"))
+        entry = next(t for t in catalog["tools"] if t["id"] == "rethis")
+        self.assertIn("kit/forge_mcp.py", entry.get("extra_scripts", []))
+        self.assertEqual({s["name"]: s["exe_glob"] for s in entry["shims"]},
+                         {"rethis": "rethis.py", "forge-mcp": "forge_mcp.py"})
+        self.assertIn('"argv": ["rethis.py"]', BRIDGE.read_text(encoding="utf-8"))
+
     def test_claude_md_is_only_the_pointer(self):
         self.assertEqual((ROOT / "CLAUDE.md").read_text(encoding="utf-8").strip(), "@AGENTS.md")
 
@@ -205,7 +224,7 @@ class AgentDocs(unittest.TestCase):
         self.assertLess(len(text.encode("utf-8")), 9000)
         self.assertEqual(text.count("## Target project ownership"), 1)
         self.assertNotIn("``", text, "nested backticks render as broken markup")
-        for claim in ("rethis.cmd", "plan", "triage", "doctor", "--json", "capabilities", "forge_mcp.py", "docs/RELEASE.md"):
+        for claim in ("rethis.cmd", "forge-mcp.cmd", "plan", "triage", "doctor", "--json", "capabilities", "forge_mcp.py", "docs/RELEASE.md"):
             self.assertIn(claim, text)
         for path in re.findall(r"`((?:docs|kit|scripts|tests|encyclopedia)/[\w./-]+\.(?:md|py|ps1|json))`", text):
             self.assertTrue((ROOT / path).is_file(), path)

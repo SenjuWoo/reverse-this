@@ -2,7 +2,7 @@
 
 - Goal: one Windows binary-analysis and modding workbench with stable `sandbox/bin` shims, one owner kit and preserved private targets.
 - Version: 1.28.0, committed locally on `main`, not pushed or released yet. Last published release: v1.27.0 from d469be6 (https://github.com/SenjuWoo/reverse-this/releases/tag/v1.27.0). 98 catalog tools.
-- Agent entry: `sandbox/bin/rethis.cmd plan|triage|doctor` (`kit/rethis.py`); JSON on stdout, `--json` everywhere, exit 0/1/2/3, listings under 8 KB. Opt-in MCP bridge `kit/forge_mcp.py`.
+- Agent entry: `sandbox/bin/rethis.cmd plan|triage|doctor` (`kit/rethis.py`); JSON on stdout, `--json` everywhere, exit 0/1/2/3, listings under 8 KB. Opt-in MCP bridge `sandbox/bin/forge-mcp.cmd` (`kit/forge_mcp.py`).
 - Verify: `python scripts/verify.py` (full gate, 26 checks, ends with a `failures` list) - `--quick` about 15 s; `--live` adds Doctor and tool smoke on the installed kit. Run it in the foreground. Windows PowerShell 5.1 and PowerShell 7.7 are both installed here; the gate is run from a PowerShell 7 parent and its children run under 5.1 with the inherited PowerShell 7 module path removed.
 - Run: `install.cmd` or `powershell -NoProfile -ExecutionPolicy Bypass -File Install-Modkit.ps1`; health: `rethis doctor`, `-Doctor` or `-Doctor -Json`. Logs: `sandbox/log/modkit.log`; last run: `sandbox/last-run.json`; release-lookup cache: `sandbox/cache/resolve.json` (12 h).
 - Release: `docs/RELEASE.md` (bump, gate, push; release.yml tags after green CI; compare asset hash; reinstall changed ids; doctor).

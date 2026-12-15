@@ -177,6 +177,9 @@ def main():
             script = tool.get("script")
             if not script or not (ROOT / script).is_file():
                 errors.append("{0} has no local script".format(tool["id"]))
+            for extra in tool.get("extra_scripts", []):
+                if not (ROOT / extra).is_file():
+                    errors.append("{0} has no extra script {1}".format(tool["id"], extra))
             python = tool.get("python")
             if python not in (["shared"] + ids):
                 errors.append("{0} has unknown python {1}".format(tool["id"], python))
