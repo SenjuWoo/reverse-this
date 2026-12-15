@@ -10,6 +10,12 @@ PowerShell 5.1 no longer breaks when it is started from PowerShell 7.
   `rethis run <shim> --help`, `drop-in: <folder>` for an installed loader or SDK, and an
   `Install-Modkit.ps1 -Only <id>` line only for a tool that is not installed. A request naming an
   existing file or folder starts with `rethis triage`.
+  A named platform outranks generic verbs: `.NET`, `dotnet`, `C#`, `F#`, `VB.NET` or `managed` puts
+  ILSpy and dnSpyEx first even beside "decompile", "exe" or "dll", and the bare word "assembly" no
+  longer pulls in the Unity route.
+- `sandbox/bin/forge-mcp.cmd` starts the opt-in MCP bridge from the installed kit. A `local-script`
+  catalog entry can list `extra_scripts` installed beside its script; the `rethis` entry carries
+  `kit/forge_mcp.py`, and Doctor and `rethis doctor` check that copy and its shim like the script.
 - Fleet agent contract: every `rethis` and `re-triage` command accepts `--json`; a usage error is one
   JSON envelope on stdout (`error`, `fix`, `next`) with exit 2 and an empty stderr; JSON is compact
   when piped; `tools`, `capabilities` and `doctor` stay under 8 KB (`--full` for everything).

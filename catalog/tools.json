@@ -1182,14 +1182,22 @@
     {
       "id": "rethis",
       "name": "Agent entry point",
-      "job": "One JSON CLI for agents: plan a request onto the catalog, triage, search tools, run a shim with a bounded wait, doctor.",
+      "job": "One JSON CLI for agents: plan a request onto the catalog, triage, search tools, run a shim with a bounded wait, doctor; forge-mcp is its opt-in stdio MCP bridge.",
       "method": "local-script",
       "script": "kit/rethis.py",
+      "extra_scripts": [
+        "kit/forge_mcp.py"
+      ],
       "python": "shared",
       "shims": [
         {
           "name": "rethis",
           "exe_glob": "rethis.py",
+          "python_script": true
+        },
+        {
+          "name": "forge-mcp",
+          "exe_glob": "forge_mcp.py",
           "python_script": true
         }
       ]

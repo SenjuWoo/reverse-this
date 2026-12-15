@@ -1466,9 +1466,20 @@ function Install-LocalScriptTool {
     param($Tool)
     $source = Join-Path $SourceRoot ([string]$Tool.script)
     if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw "missing local script $($Tool.script)" }
+    # extra_scripts land beside the main script (rethis.py and its MCP bridge forge_mcp.py).
+    $extras = @(foreach ($rel in (ConvertTo-Array $Tool.extra_scripts)) {
+        $path = Join-Path $SourceRoot ([string]$rel)
+        if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "missing local script $rel" }
+        $path
+    })
     $dest = Get-ToolDirectory $Tool.id
     $hash = Get-Sha256Hex $source
-    $marker = 'local|{0}|{1}' -f $kitVersion, $hash.Substring(0, 16)
+    $bundleHash = $hash
+    foreach ($extra in $extras) { $bundleHash += '|' + (Get-Sha256Hex $extra) }
+    if ($extras.Count) {
+        $bundleHash = -join ([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::ASCII.GetBytes($bundleHash)) | ForEach-Object { $_.ToString('x2') })
+    }
+    $marker = 'local|{0}|{1}' -f $kitVersion, $bundleHash.Substring(0, 16)
     if (Test-AlreadyInstalled -Dest $dest -Marker $marker) {
         Write-KitLog "skip $($Tool.id) $marker"
         return $script:CachedRecord
@@ -1477,6 +1488,7 @@ function Install-LocalScriptTool {
     New-Item -ItemType Directory -Force -Path $stage | Out-Null
     try {
         Copy-Item -LiteralPath $source -Destination $stage
+        foreach ($extra in $extras) { Copy-Item -LiteralPath $extra -Destination $stage }
         Move-FlattenedStage -Stage $stage -Dest $dest
     } finally {
         # Move-FlattenedStage empties the stage; the folder itself used to stay in sandbox\tmp after every run.
@@ -2374,13 +2386,19 @@ if ($Doctor) {
                 # before 1.26.0 kept it) verifies against its own receipt; compare it with the
                 # copy this kit ships.
                 if ($tool.method -eq 'local-script') {
-                    $kitCopy = Join-Path $SourceRoot ([string]$tool.script)
-                    $installedCopy = Join-Path $toolDir ([IO.Path]::GetFileName([string]$tool.script))
-                    if ((Test-Path -LiteralPath $kitCopy -PathType Leaf) -and (Test-Path -LiteralPath $installedCopy -PathType Leaf) -and
-                        (Get-Sha256Hex $kitCopy) -ne (Get-Sha256Hex $installedCopy)) {
-                        $stage = 'stale'
-                        $where = $installedCopy
-                        throw "installed copy ($($row.version)) differs from this kit's $($tool.script) ($kitVersion)"
+                    foreach ($rel in @([string]$tool.script) + @(ConvertTo-Array $tool.extra_scripts)) {
+                        $kitCopy = Join-Path $SourceRoot ([string]$rel)
+                        $installedCopy = Join-Path $toolDir ([IO.Path]::GetFileName([string]$rel))
+                        if ((Test-Path -LiteralPath $kitCopy -PathType Leaf) -and -not (Test-Path -LiteralPath $installedCopy -PathType Leaf)) {
+                            $stage = 'stale'
+                            $where = $installedCopy
+                            throw "installed copy ($($row.version)) lacks this kit's $rel ($kitVersion)"
+                        }
+                        if ((Test-Path -LiteralPath $kitCopy -PathType Leaf) -and (Get-Sha256Hex $kitCopy) -ne (Get-Sha256Hex $installedCopy)) {
+                            $stage = 'stale'
+                            $where = $installedCopy
+                            throw "installed copy ($($row.version)) differs from this kit's $rel ($kitVersion)"
+                        }
                     }
                 }
             }
