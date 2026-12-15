@@ -26,7 +26,7 @@ import sys
 import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -96,7 +96,8 @@ def child_environment(host: str | None, base: dict | None = None) -> dict:
     inherits PSModulePath with 7's module folders first, and then cannot load Get-FileHash or
     find PSScriptAnalyzer. Dropping the variable lets 5.1 rebuild its own default; pwsh keeps it."""
     environment = dict(os.environ if base is None else base)
-    if host and Path(host).name.lower() == "powershell.exe":
+    # PureWindowsPath splits on both separators, so a Windows host path reads the same on any OS.
+    if host and PureWindowsPath(host).name.lower() == "powershell.exe":
         for key in [k for k in environment if k.upper() == "PSMODULEPATH"]:
             del environment[key]
     return environment
