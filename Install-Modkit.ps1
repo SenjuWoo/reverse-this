@@ -19,12 +19,20 @@ param(
     [switch]$Force,
     [switch]$NoUpdate,
     [switch]$Offline,
+    [switch]$Refresh,
+    [double]$ResolveTtlHours = 12,
     [string]$InstallRoot,
     [string[]]$ToolDirectories,
     [string[]]$Only
 )
 
 $ErrorActionPreference = 'Stop'
+# Windows PowerShell 5.1 started from a PowerShell 7 shell (install.cmd from a pwsh terminal, an
+# agent's pwsh tool) inherits 7's module folders first and then cannot load Get-FileHash. Drop
+# those entries so 5.1 resolves its own modules; PowerShell 7 itself is left alone.
+if ($PSVersionTable.PSEdition -ne 'Core' -and $env:PSModulePath) {
+    $env:PSModulePath = (@($env:PSModulePath -split ';' | Where-Object { $_ -and $_ -notmatch '\\PowerShell\\|\\microsoft\.powershell_[^\\]*\\' }) -join ';')
+}
 $KitRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $SourceRoot = $KitRoot
 $CatalogPath = Join-Path $KitRoot 'catalog\tools.json'
@@ -36,6 +44,7 @@ $TmpDir = Join-Path $Sandbox 'tmp'
 $LogDir = Join-Path $Sandbox 'log'
 $LogPath = Join-Path $LogDir 'modkit.log'
 $StatePath = Join-Path $Sandbox 'installed.json'
+$ResolveCachePath = Join-Path $Sandbox 'cache\resolve.json'
 $PointerDir = Join-Path $env:LOCALAPPDATA 'ReverseThis'
 $PointerPath = Join-Path $PointerDir 'kit.json'
 
@@ -155,7 +164,8 @@ function Install-RuntimePackage {
 function Initialize-SharedPython {
     if ($script:PythonExe) { return $script:PythonExe }
     $found = Find-SharedPython
-    if ($found -and -not $NoUpdate -and $found -match '(?i)[\\/]Python[\\/]pythoncore-(\d+\.\d+)-[^\\/]+[\\/]python.exe$') {
+    $pythonChecked = Get-CachedResolution -Kind 'runtime-update' -Parts @('python')
+    if ($found -and -not $NoUpdate -and -not $pythonChecked -and $found -match '(?i)[\\/]Python[\\/]pythoncore-(\d+\.\d+)-[^\\/]+[\\/]python.exe$') {
         $feature = $Matches[1]
         $manager = Get-Command pymanager -CommandType Application -ErrorAction SilentlyContinue
         if ($manager) {
@@ -165,6 +175,7 @@ function Initialize-SharedPython {
             $found = Find-SharedPython
             if (-not $found) { throw 'Shared Python was unavailable after its manager update.' }
         } else { Write-KitLog 'Shared Python retained; its Python manager is not callable for patch updates.' }
+        Set-CachedResolution -Kind 'runtime-update' -Parts @('python') -Value 'checked'
     }
     if (-not $found) {
         $manager = Get-Command pymanager -CommandType Application -ErrorAction SilentlyContinue
@@ -223,7 +234,9 @@ function Initialize-SharedNode {
     if ($script:Node -and (Test-CompatibleNodeVersion $script:Node.version $Rea)) { return $script:Node }
     $found = Find-SharedNode $Rea
     $existing = if ($found) { $found } else { Find-SharedNode $Rea -AllowIncompatible }
-    if ($existing) {
+    # A compatible Node whose patch level was checked inside the resolve window needs no winget query.
+    $nodeChecked = $found -and ($NoUpdate -or (Get-CachedResolution -Kind 'runtime-update' -Parts @('node')))
+    if ($existing -and -not $nodeChecked) {
         $winget = Get-Command winget -CommandType Application -ErrorAction SilentlyContinue
         $managed = $false
         if ($winget -and $existing.node -eq (Join-Path $env:ProgramFiles 'nodejs\node.exe')) {
@@ -244,6 +257,7 @@ function Initialize-SharedNode {
             }
             $found = Find-SharedNode $Rea
         }
+        if ($found -and -not $NoUpdate) { Set-CachedResolution -Kind 'runtime-update' -Parts @('node') -Value 'checked' }
         if (-not $found) { throw "Existing Node/npm $($existing.version) is incompatible and was preserved at $($existing.node). Update it through its owner; no parallel Node was installed." }
     }
     if (-not $found) {
@@ -262,6 +276,14 @@ function Resolve-PackageVersion {
     # Every unpinned package tool follows its registry. capa is excluded: Install-One locks it to the
     # mandiant/capa release tag so the package matches its rules and signatures.
     if ($NoUpdate -or $Tool.package_version -or -not $Tool.package -or $Tool.id -eq 'capa') { return }
+    if ($Tool.method -notin @('pip-venv', 'npm-tool', 'dotnet-tool')) { return }
+    $parts = @([string]$Tool.method, [string]$Tool.package)
+    $cached = Get-CachedResolution -Kind 'registry' -Parts $parts
+    if ($cached -and [string]$cached.version -match '^\d+(\.\d+){1,3}$') {
+        if ($Tool.method -eq 'npm-tool') { $Tool | Add-Member -NotePropertyName npm_integrity -NotePropertyValue ([string]$cached.npm_integrity) -Force }
+        $Tool | Add-Member -NotePropertyName package_version -NotePropertyValue ([string]$cached.version) -Force
+        return
+    }
     if ($Tool.method -eq 'pip-venv') {
         $metadata = Invoke-RestMethod -Uri ('https://pypi.org/pypi/' + $Tool.package + '/json') -UseBasicParsing
         $version = [string]$metadata.info.version
@@ -275,6 +297,7 @@ function Resolve-PackageVersion {
     } else { return }
     if (-not $version -or $version -notmatch '^\d+(\.\d+){1,3}$') { throw "Invalid stable package version for $($Tool.package): $version" }
     $Tool | Add-Member -NotePropertyName package_version -NotePropertyValue $version -Force
+    Set-CachedResolution -Kind 'registry' -Parts $parts -Value ([pscustomobject]@{ version = [string]$version; npm_integrity = [string]$Tool.npm_integrity })
 }
 
 # Explicit existing owner receipts authorize reuse/update at their current location; no disk search is involved.
@@ -504,9 +527,17 @@ function Select-OneAsset {
 }
 
 function Invoke-SelfTest {
+    $failed = @()
+    # Every receipt check hashes files; a host that lost Get-FileHash (an inherited PowerShell 7
+    # module path) would report every installed tool as broken. First, before any other cmdlet
+    # of that module loads it from the right place.
+    try {
+        $cmdletHash = (Get-FileHash -LiteralPath $CatalogPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($cmdletHash -notmatch '^[0-9a-f]{64}$') { $failed += 'Get-FileHash returned no digest' }
+        elseif ((Get-Sha256Hex $CatalogPath) -ne $cmdletHash) { $failed += 'the receipt hasher disagrees with Get-FileHash' }
+    } catch { $failed += "this PowerShell cannot hash files: $($_.Exception.Message)" }
     $catalog = Get-Catalog
     $fixture = Get-Content -LiteralPath $FixturePath -Raw -Encoding UTF8 | ConvertFrom-Json
-    $failed = @()
     foreach ($tool in (ConvertTo-Array $catalog.tools)) {
         if ($tool.method -eq 'github-release') {
             $row = $fixture.($tool.id)
@@ -610,7 +641,39 @@ function Save-Url {
 
 function Get-Sha256Hex {
     param([string]$Path)
-    return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+    # While one tool is checked without changes (Use-ToolCaches), a file hashed for its receipt is
+    # not hashed again for the new receipt; any write to the tool drops the memo (Reset-ToolCaches).
+    $item = Get-Item -LiteralPath $Path -Force
+    if ($null -eq $script:HashMemo) { return Get-FileSha256 $item.FullName }
+    $key = '{0}|{1}|{2}' -f $item.FullName, $item.Length, $item.LastWriteTimeUtc.Ticks
+    if (-not $script:HashMemo.ContainsKey($key)) { $script:HashMemo[$key] = Get-FileSha256 $item.FullName }
+    return $script:HashMemo[$key]
+}
+
+# The same SHA-256 as Get-FileHash, read through the CryptoAPI provider with a 1 MB buffer: about
+# twice as fast under Windows PowerShell 5.1, whose default SHA256 class is the managed one. A no-op
+# run re-hashes every receipt-bound file (1.5 GB on a full kit), so this is most of its time.
+function Get-FileSha256 {
+    param([string]$FullName)
+    try { $algorithm = New-Object System.Security.Cryptography.SHA256CryptoServiceProvider }
+    catch { $algorithm = [Security.Cryptography.SHA256]::Create() }
+    try {
+        $stream = New-Object System.IO.FileStream ($FullName, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read, 1MB)
+        try { $bytes = $algorithm.ComputeHash($stream) } finally { $stream.Dispose() }
+    } finally { $algorithm.Dispose() }
+    return ([BitConverter]::ToString($bytes) -replace '-', '').ToLowerInvariant()
+}
+
+# Install runs read each tool tree once while it is unchanged; every step that writes into a tool
+# folder calls Reset-ToolCaches first, so a check after a write always reads the disk again.
+function Use-ToolCaches {
+    $script:ToolTreeCache = @{}
+    $script:HashMemo = @{}
+}
+
+function Reset-ToolCaches {
+    $script:ToolTreeCache = $null
+    $script:HashMemo = $null
 }
 
 function Get-GitHubHeaders {
@@ -644,10 +707,32 @@ function Get-GitHubHeaders {
     return $headers
 }
 
+# Which release is current is cached for -ResolveTtlHours (see Get-CachedResolution). The cache
+# never replaces a check: a download still verifies the published digest, a skip still re-hashes
+# its receipt. -Refresh or -Force looks every release up again.
 function Get-GitHubRelease {
     param([string]$Repo, [string]$Release, [string]$AssetPattern)
+    $parts = @($Repo, [string]$Release, [string]$AssetPattern)
+    $cached = Get-CachedResolution -Kind 'github-release' -Parts $parts
+    if ($cached -and $cached.tag_name) { return $cached }
+    $found = Find-GitHubRelease -Repo $Repo -Release $Release -AssetPattern $AssetPattern
+    Set-CachedResolution -Kind 'github-release' -Parts $parts -Value (ConvertTo-ReleaseRecord $found)
+    return $found
+}
+
+# Only the fields the installer reads: the tag, and each asset's name, URL and published digest.
+function ConvertTo-ReleaseRecord {
+    param($Release)
+    $assets = @(ConvertTo-Array $Release.assets | ForEach-Object {
+        [pscustomobject]@{ name = [string]$_.name; browser_download_url = [string]$_.browser_download_url; digest = [string]$_.digest }
+    })
+    return [pscustomobject]@{ tag_name = [string]$Release.tag_name; assets = $assets }
+}
+
+function Find-GitHubRelease {
+    param([string]$Repo, [string]$Release, [string]$AssetPattern)
     $url = Get-ReleaseApiUrl -Repo $Repo -Release $Release
-    $latest = Invoke-RestMethod -Headers (Get-GitHubHeaders) -Uri $url
+    $latest = Invoke-GitHubApi -ApiPath $url
     if ($Release -or -not $AssetPattern) { return $latest }
     if (@($latest.assets | Where-Object { $_.name -cmatch $AssetPattern }).Count) {
         Select-OneAsset -Assets $latest.assets -Pattern $AssetPattern | Out-Null
@@ -670,8 +755,136 @@ function Get-GitHubRelease {
 
 function Invoke-GitHubApi {
     param([string]$ApiPath)
-    $url = 'https://api.github.com/' + $ApiPath.TrimStart('/')
+    $url = if ($ApiPath -like 'https://*') { $ApiPath } else { 'https://api.github.com/' + $ApiPath.TrimStart('/') }
     return Invoke-RestMethod -Headers (Get-GitHubHeaders) -Uri $url
+}
+
+function Invoke-GitHubGraphQL {
+    param([string]$Query)
+    $body = [pscustomobject]@{ query = $Query } | ConvertTo-Json -Compress
+    return Invoke-RestMethod -Method Post -Headers (Get-GitHubHeaders) -Uri 'https://api.github.com/graphql' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -ContentType 'application/json'
+}
+
+# ---- resolution cache: sandbox\cache\resolve.json ------------------------------------------
+# One entry per lookup (a release, a registry version, a runtime patch check), keyed by a hash of
+# what was asked, with the time it was answered. An entry younger than -ResolveTtlHours (default
+# 12) is reused, so a no-op run inside that window makes no network calls. An unreadable file is
+# ignored and rewritten; writes are atomic (Write-AtomicJson).
+function Get-ResolveKey {
+    param([string[]]$Parts)
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { $bytes = $sha.ComputeHash([Text.Encoding]::UTF8.GetBytes(($Parts -join "`n"))) } finally { $sha.Dispose() }
+    return (-join ($bytes[0..11] | ForEach-Object { $_.ToString('x2') }))
+}
+
+function Import-ResolveCache {
+    if ($null -ne $script:ResolveCache) { return }
+    $script:ResolveCache = @{}
+    if (-not $ResolveCachePath -or -not (Test-Path -LiteralPath $ResolveCachePath -PathType Leaf)) { return }
+    try {
+        $doc = Get-Content -LiteralPath $ResolveCachePath -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($doc.schema -ne 1 -or -not $doc.entries) { throw 'unknown cache schema' }
+        foreach ($property in $doc.entries.PSObject.Properties) { $script:ResolveCache[$property.Name] = $property.Value }
+    } catch {
+        $script:ResolveCache = @{}
+        Write-KitLog "WARN resolve cache ignored and rebuilt: $($_.Exception.Message)"
+    }
+}
+
+function Get-CachedResolution {
+    param([string]$Kind, [string[]]$Parts, [switch]$Peek)
+    if ($Force -or $Refresh -or -not ($ResolveTtlHours -gt 0)) { return $null }
+    Import-ResolveCache
+    $entry = $script:ResolveCache[(Get-ResolveKey (@($Kind) + $Parts))]
+    if (-not $entry -or $entry.kind -ne $Kind -or $null -eq $entry.checked_unix -or $null -eq $entry.value) { return $null }
+    $age = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() - [int64]$entry.checked_unix
+    if ($age -lt 0 -or $age -ge ($ResolveTtlHours * 3600)) { return $null }
+    if (-not $Peek) { $script:ResolveHits = [int]$script:ResolveHits + 1 }
+    return $entry.value
+}
+
+function Set-CachedResolution {
+    param([string]$Kind, [string[]]$Parts, $Value)
+    Import-ResolveCache
+    $script:ResolveFetched = [int]$script:ResolveFetched + 1
+    $script:ResolveCache[(Get-ResolveKey (@($Kind) + $Parts))] = [pscustomobject]@{
+        kind = $Kind; key = ($Parts -join '|'); checked_unix = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds(); value = $Value
+    }
+    $script:ResolveDirty = $true
+}
+
+function Save-ResolveCache {
+    if (-not $script:ResolveDirty -or -not $ResolveCachePath -or $null -eq $script:ResolveCache) { return }
+    # Entries a week past their check are dropped; nothing else ages the file.
+    $oldest = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() - 7 * 86400
+    $entries = [ordered]@{}
+    foreach ($key in @($script:ResolveCache.Keys | Sort-Object)) {
+        $entry = $script:ResolveCache[$key]
+        if ($entry -and [int64]$entry.checked_unix -ge $oldest) { $entries[$key] = $entry }
+    }
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $ResolveCachePath) | Out-Null
+    Write-AtomicJson -Path $ResolveCachePath -Text ([pscustomobject]@{ schema = 1; entries = $entries } | ConvertTo-Json -Depth 10 -Compress)
+    $script:ResolveDirty = $false
+}
+
+# The GitHub lookups a tool needs: (repo, release pin, asset pattern) as Get-GitHubRelease keys them.
+function Get-ReleaseLookups {
+    param($Tool)
+    $all = @()
+    switch ([string]$Tool.method) {
+        'github-release' { $all += ,@([string]$Tool.repo, [string]$Tool.release, [string]$Tool.asset_pattern) }
+        'github-files' { $all += ,@([string]$Tool.repo, [string]$Tool.release, '') }
+        'renderdoc-stable-zip' { $all += ,@([string]$Tool.repo, '', '') }
+        'github-archive' { if ($Tool.ref -eq 'release') { $all += ,@([string]$Tool.repo, [string]$Tool.release, '') } }
+    }
+    if ($Tool.id -eq 'capa') { $all += ,@('mandiant/capa', '', '') }
+    return ,$all
+}
+
+# A cold run resolves every uncached GitHub release in one GraphQL query instead of one REST call
+# per tool. Anything the batch cannot answer exactly as REST would (no token, a missing release,
+# an asset list over 100, a latest release without the wanted asset) is left to the REST path.
+function Initialize-ReleaseBatch {
+    param($Tools)
+    if ($NoUpdate -or $Force -or $Refresh -or -not ($ResolveTtlHours -gt 0)) { return }
+    $lookups = [ordered]@{}
+    foreach ($tool in @(ConvertTo-Array $Tools)) {
+        foreach ($p in (Get-ReleaseLookups $tool)) {
+            if ($p[0] -notmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' -or ($p[1] -and $p[1] -notmatch '^[A-Za-z0-9._+-]+$')) { continue }
+            if (Get-CachedResolution -Kind 'github-release' -Parts $p -Peek) { continue }
+            $lookups[($p -join "`n")] = $p
+        }
+    }
+    if ($lookups.Count -lt 2) { return }
+    Get-GitHubHeaders | Out-Null
+    if (-not $script:GitHubToken) { return }
+    $pending = @($lookups.Values)
+    $answered = 0
+    for ($start = 0; $start -lt $pending.Count; $start += 50) {
+        $chunk = @($pending[$start..([Math]::Min($start + 49, $pending.Count - 1))])
+        $fields = 'tagName isDraft isPrerelease releaseAssets(first: 100) { totalCount nodes { name downloadUrl digest } }'
+        $aliases = for ($i = 0; $i -lt $chunk.Count; $i++) {
+            $owner, $name = $chunk[$i][0] -split '/', 2
+            $what = if ($chunk[$i][1]) { 'release(tagName: "' + $chunk[$i][1] + '")' } else { 'latestRelease' }
+            'r{0}: repository(owner: "{1}", name: "{2}") {{ {3} {{ {4} }} }}' -f $i, $owner, $name, $what, $fields
+        }
+        try { $reply = Invoke-GitHubGraphQL -Query ('query { ' + ($aliases -join ' ') + ' }') }
+        catch { Write-KitLog "WARN release batch failed; each tool asks GitHub on its own: $($_.Exception.Message)"; return }
+        for ($i = 0; $i -lt $chunk.Count; $i++) {
+            $repository = if ($reply -and $reply.data) { $reply.data.("r$i") } else { $null }
+            $release = $null
+            if ($repository) { $release = if ($chunk[$i][1]) { $repository.release } else { $repository.latestRelease } }
+            if (-not $release -or $release.isDraft -or (-not $chunk[$i][1] -and $release.isPrerelease)) { continue }
+            if ([int]$release.releaseAssets.totalCount -gt 100) { continue }
+            $assets = @(ConvertTo-Array $release.releaseAssets.nodes | ForEach-Object {
+                [pscustomobject]@{ name = [string]$_.name; browser_download_url = [string]$_.downloadUrl; digest = [string]$_.digest }
+            })
+            if ($chunk[$i][2] -and -not @($assets | Where-Object { $_.name -cmatch $chunk[$i][2] }).Count) { continue }
+            Set-CachedResolution -Kind 'github-release' -Parts $chunk[$i] -Value ([pscustomobject]@{ tag_name = [string]$release.tagName; assets = $assets })
+            $answered++
+        }
+    }
+    Write-KitLog "resolve: $answered of $($pending.Count) release lookup(s) answered by one GraphQL batch"
 }
 
 function Get-WebText {
@@ -790,8 +1003,9 @@ function Get-StaleVenvLauncher {
 function Assert-ToolPayload {
     param($Tool, [string]$Dest)
     if (-not (Test-Path -LiteralPath $Dest -PathType Container)) { throw "missing tool directory: $Dest" }
-    $payload = @((Get-ToolTree $Dest).Files | Where-Object { $_.Name -notlike '.kit-*' } | Select-Object -First 1)
-    if (-not $payload.Count) { throw "$($Tool.id) has no payload files" }
+    $payload = $false
+    foreach ($candidate in (Get-ToolTree $Dest).Files) { if ($candidate.Name -notlike '.kit-*') { $payload = $true; break } }
+    if (-not $payload) { throw "$($Tool.id) has no payload files" }
     if ($Tool.method -eq 'pip-venv') {
         if (-not (Test-Path -LiteralPath (Join-Path $Dest 'Scripts\python.exe'))) { throw "$($Tool.id) missing Python interpreter" }
         $metadata = @(Get-ChildItem -Path (Join-Path $Dest 'Lib\site-packages') -Directory -Filter (($Tool.package -replace '-', '_') + '-*.dist-info') -ErrorAction SilentlyContinue)
@@ -821,6 +1035,7 @@ function Assert-ToolPayload {
 
 function Move-FlattenedStage {
     param([string]$Stage, [string]$Dest)
+    Reset-ToolCaches
     $fresh = Join-Path $TmpDir ('fresh-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Force -Path $fresh | Out-Null
     try {
@@ -849,6 +1064,7 @@ function Move-FlattenedStage {
             throw
         }
     } finally {
+        Reset-ToolCaches
         if (Test-Path -LiteralPath $fresh) { Remove-Item -LiteralPath $fresh -Recurse -Force -ErrorAction SilentlyContinue }
     }
 }
@@ -867,6 +1083,7 @@ function Restore-PortableData {
     $target = Join-Path $Dest $Name
     if (-not (Test-Path -LiteralPath $source)) { return $false }
     if (Test-Path -LiteralPath $target) { return $false }
+    Reset-ToolCaches
     Copy-Item -LiteralPath $source -Destination $target -Recurse -Force
     Write-KitLog "carried $Name forward from the replaced tool folder"
     return $true
@@ -961,7 +1178,11 @@ function Find-ToolFile {
     param([string]$Root, [string]$Glob, [string]$Prefer)
     if (-not $Glob -or -not (Test-Path -LiteralPath $Root -PathType Container)) { return $null }
     $pattern = New-Object System.Management.Automation.WildcardPattern ($Glob, [System.Management.Automation.WildcardOptions]::IgnoreCase)
-    $hits = @((Get-ToolTree $Root).Files | Where-Object { $pattern.IsMatch($_.Name) -and -not ($_.Attributes -band [IO.FileAttributes]::Hidden) })
+    # A loop, not Where-Object: a tool tree can hold 20,000 files and the pipeline costs seconds.
+    $hits = New-Object System.Collections.Generic.List[System.IO.FileInfo]
+    foreach ($candidate in (Get-ToolTree $Root).Files) {
+        if ($pattern.IsMatch($candidate.Name) -and -not ($candidate.Attributes -band [IO.FileAttributes]::Hidden)) { $hits.Add($candidate) }
+    }
     if ($hits.Count -eq 0) { return $null }
     if ($Prefer) {
         $preferred = @($hits | Where-Object { $_.FullName -match $Prefer })
@@ -969,7 +1190,8 @@ function Find-ToolFile {
         if ($preferred.Count -gt 1) { throw "ambiguous executable $Glob under $Root" }
     }
     # Portable archives can also contain helpers for another architecture.
-    $direct = @($hits | Where-Object { $_.DirectoryName -eq (Get-Item -LiteralPath $Root -Force).FullName })
+    $rootFull = (Get-Item -LiteralPath $Root -Force).FullName
+    $direct = @($hits | Where-Object { $_.DirectoryName -eq $rootFull })
     if ($direct.Count -eq 1) { return $direct[0] }
     if ($hits.Count -gt 1) { throw "ambiguous executable $Glob under $Root" }
     return $hits[0]
@@ -1058,7 +1280,10 @@ function Write-Shim {
             }
         }
     }
-    Write-Utf8 -Path $dest -Text (($lines -join "`r`n") + "`r`n")
+    $text = ($lines -join "`r`n") + "`r`n"
+    # An unchanged shim is left alone: no write, and its time stays the install time.
+    if ((Test-Path -LiteralPath $dest -PathType Leaf) -and [IO.File]::ReadAllText($dest) -ceq $text) { return $dest }
+    Write-Utf8 -Path $dest -Text $text
     return $dest
 }
 
@@ -1075,8 +1300,18 @@ function Get-RelativeKitPath {
 function Test-AlreadyInstalled {
     param([string]$Dest, [string]$Marker)
     $markerPath = Join-Path $Dest '.kit-ok'
-    if ($Force) { return $false }
-    if (-not (Test-Path -LiteralPath $markerPath)) { return $false }
+    # Whatever follows a failed check writes into the tool folder, so it must read the disk again.
+    if ($Force -or -not (Test-Path -LiteralPath $markerPath)) { Reset-ToolCaches; return $false }
+    # Caches that exist are current: every write into a tool folder drops them first.
+    if ($null -eq $script:ToolTreeCache) { Use-ToolCaches }
+    $verified = Test-InstalledPayload -Dest $Dest -Marker $Marker -MarkerPath $markerPath
+    if (-not $verified) { Reset-ToolCaches }
+    return $verified
+}
+
+function Test-InstalledPayload {
+    param([string]$Dest, [string]$Marker, [string]$MarkerPath)
+    $markerPath = $MarkerPath
     $have = (Get-Content -LiteralPath $markerPath -Raw -Encoding UTF8).Trim()
     if ($have -ne $Marker) { return $false }
     $recordPath = Join-Path $Dest '.kit-record.json'
@@ -1144,6 +1379,9 @@ function Save-State {
 function Write-AtomicJson {
     param([string]$Path, [string]$Text)
     $Text | ConvertFrom-Json | Out-Null
+    # The same document is not written again (a no-op run used to rewrite every record and the
+    # 125 KB manifest once per tool on a hard disk).
+    if ((Test-Path -LiteralPath $Path -PathType Leaf) -and [IO.File]::ReadAllText($Path) -ceq $Text) { return }
     $temp = $Path + '.new'
     Write-Utf8 -Path $temp -Text $Text
     $replacing = Test-Path -LiteralPath $Path
@@ -1458,6 +1696,7 @@ function Install-DotNetTool {
         Write-KitLog "skip $($Tool.id)"
         return $script:CachedRecord
     }
+    Reset-ToolCaches
     $prev = $ErrorActionPreference
     $versionArgs = if ($Tool.package_version) { @('--version', $Tool.package_version) } else { @() }
     try {
@@ -1497,6 +1736,7 @@ function Install-PipVenv {
         Write-KitLog "skip $($Tool.id)"
         return $script:CachedRecord
     }
+    Reset-ToolCaches
     $prev = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     # --clear rewrites a moved venv; pip would otherwise keep its stale launchers.
@@ -1571,6 +1811,7 @@ function Install-NpmTool {
         $script:JavaHome = Install-Jdk -Major ([int]$Tool.needs_jdk)
         Write-KitLog "jdk home $($script:JavaHome)"
     }
+    Reset-ToolCaches
     New-Item -ItemType Directory -Force -Path $dest | Out-Null
     $prev = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
@@ -1658,6 +1899,7 @@ function Get-SevenZip {
     $parentCached = $script:CachedRecord
     $parentBackup = $script:PromotedBackup
     try { $row = Install-One $tool } finally {
+        Reset-ToolCaches
         $script:CurrentTool = $parentTool
         $script:CachedRecord = $parentCached
         $script:PromotedBackup = $parentBackup
@@ -1712,12 +1954,16 @@ function Install-GitHubArchive {
         $marker = 'tag|' + $refName
         $version = $refName
     } else {
-        $meta = Invoke-GitHubApi -ApiPath ("repos/" + $repo)
-        $branch = [string]$meta.default_branch
-        if (-not $branch) { throw "$($Tool.id) has no default branch" }
-        $commit = Invoke-GitHubApi -ApiPath ("repos/" + $repo + "/commits/" + $branch)
-        $sha = [string]$commit.sha
-        if ($sha -notmatch '^[0-9a-f]{40}$') { throw "$($Tool.id) commit sha was not a sha" }
+        $sha = [string](Get-CachedResolution -Kind 'github-head' -Parts @($repo))
+        if ($sha -notmatch '^[0-9a-f]{40}$') {
+            $meta = Invoke-GitHubApi -ApiPath ("repos/" + $repo)
+            $branch = [string]$meta.default_branch
+            if (-not $branch) { throw "$($Tool.id) has no default branch" }
+            $commit = Invoke-GitHubApi -ApiPath ("repos/" + $repo + "/commits/" + $branch)
+            $sha = [string]$commit.sha
+            if ($sha -notmatch '^[0-9a-f]{40}$') { throw "$($Tool.id) commit sha was not a sha" }
+            Set-CachedResolution -Kind 'github-head' -Parts @($repo) -Value $sha
+        }
         $url = Get-GitHubArchiveUrl -Repo $repo -Kind 'commit' -Ref $sha
         $marker = 'commit|' + $sha
         $version = $sha.Substring(0, 12)
@@ -1752,7 +1998,11 @@ function Install-GitHubArchive {
 
 function Install-FighterFactory {
     param($Tool)
-    $url = Resolve-FighterFactoryZipUrl
+    $url = [string](Get-CachedResolution -Kind 'web-page' -Parts @('fighter-factory'))
+    if (-not $url -or -not (Test-AllowedDownloadUrl $url)) {
+        $url = Resolve-FighterFactoryZipUrl
+        Set-CachedResolution -Kind 'web-page' -Parts @('fighter-factory') -Value $url
+    }
     $name = [IO.Path]::GetFileName(([Uri]$url).AbsolutePath)
     if ($name -notmatch '^[A-Za-z0-9._-]+\.zip$') { throw "bad fighter factory file name $name" }
     $dest = Get-ToolDirectory $Tool.id
@@ -1800,6 +2050,9 @@ function Select-InstallTools {
 function Install-One {
     param($Tool)
     $script:CurrentTool = $Tool
+    # Fresh caches per tool: the ownership check, the skip check and the receipt share one read of
+    # the tree and one hash per file until something writes into the folder (Reset-ToolCaches).
+    Use-ToolCaches
     $dest = Get-ToolDirectory $Tool.id
     # Explicit no-update mode reuses valid bytes before any release or registry lookup. The kit's
     # own scripts are not upstream releases: they belong to this kit version, need no lookup, and
@@ -1868,6 +2121,7 @@ function Install-One {
             Write-AtomicJson -Path (Join-Path $dest '.kit-record.json') -Text ($script:CachedRecord | ConvertTo-Json -Depth 8)
             return $script:CachedRecord
         }
+        Reset-ToolCaches
         $backupCandidate = Join-Path $Sandbox ('backups/' + $Tool.id + '-' + [guid]::NewGuid().ToString('N'))
         New-Item -ItemType Directory -Force -Path (Split-Path -Parent $backupCandidate) | Out-Null
         Copy-Item -LiteralPath $dest -Destination $backupCandidate -Recurse
@@ -1886,12 +2140,15 @@ function Install-One {
         default { throw "unknown method $($Tool.method)" }
     }
     if ($row -is [array] -or -not $row -or $row.id -ne $Tool.id) { throw "invalid install result: $($Tool.id)" }
+    # A verified skip keeps its tree and hashes; anything installed is read from disk again.
+    if (-not ($script:CachedRecord -and [object]::ReferenceEquals($row, $script:CachedRecord))) { Reset-ToolCaches }
     Assert-ToolPayload -Tool $Tool -Dest $dest
     $row = Add-ToolReceipt -Tool $Tool -Row $row -Directory $dest
     Write-AtomicJson -Path (Join-Path $dest '.kit-record.json') -Text ($row | ConvertTo-Json -Depth 8)
     return $row
     } catch {
         $failure = $_
+        Reset-ToolCaches
         $rollbackErrors = @()
         if ($capaTag) { $script:ExtraInstalled = $previousExtra }
         $rollback = if ($packageBackup) { $packageBackup } elseif ($parentStarted) { $script:PromotedBackup } else { $null }
@@ -2050,6 +2307,7 @@ $TmpDir = Join-Path $Sandbox 'tmp'
 $LogDir = Join-Path $Sandbox 'log'
 $LogPath = Join-Path $LogDir 'modkit.log'
 $StatePath = Join-Path $Sandbox 'installed.json'
+$ResolveCachePath = Join-Path $Sandbox 'cache\resolve.json'
 if ($InstallRoot) { $PointerPath = $null }
 foreach ($path in @($KitRoot,$Sandbox,$BinDir,$ToolsDir,$TmpDir,$LogDir)) {
     if ((Test-Path -LiteralPath $path) -and ((Get-Item -LiteralPath $path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw "Linked owner state path refused: $path" }
@@ -2220,6 +2478,7 @@ if ($pythonTools.Count) {
 }
 if (@($selected | Where-Object { $_.method -eq 'npm-tool' }).Count) { Initialize-SharedNode ($selected.id -contains 'rea') | Out-Null }
 if (@($selected | Where-Object { $_.method -eq 'local-script' -and $_.python -eq 'shared' }).Count) { Initialize-SharedPython | Out-Null }
+try { Initialize-ReleaseBatch $selected } catch { Write-KitLog "WARN release batch skipped: $($_.Exception.Message)" }
 $ok = @()
 $bad = @()
 $index = 0
@@ -2227,13 +2486,20 @@ foreach ($tool in $selected) {
     $index += 1
     Write-KitLog ("[{0}/{1}] {2}" -f $index, $selected.Count, $tool.id)
     try {
+        $previous = $state.tools.($tool.id)
+        $before = if ($previous) { $previous | ConvertTo-Json -Depth 8 -Compress } else { '' }
         $row = Install-One $tool
         if ($row) {
             $state.tools | Add-Member -NotePropertyName $tool.id -NotePropertyValue $row -Force
         }
+        $javaBefore = $state.java_home
         if ($script:JavaHome) { $state.java_home = $script:JavaHome }
+        # The manifest is written after each changed tool (so a stopped run keeps what finished);
+        # an unchanged tool does not rewrite it, and the end of the run writes it once regardless.
+        $changed = $script:ExtraInstalled.Count -or $state.java_home -ne $javaBefore -or
+            ($row -and ($row | ConvertTo-Json -Depth 8 -Compress) -ne $before)
         Merge-ExtraInstalled $state
-        Save-State $state
+        if ($changed) { Save-State $state }
         $ok += $tool.id
     } catch {
         Write-KitLog "FAIL $($tool.id): $($_.Exception.Message)"
@@ -2242,7 +2508,10 @@ foreach ($tool in $selected) {
         Save-State $state
     }
 }
+Save-State $state
 try { Remove-OldRollback -FailedIds $bad } catch { Write-KitLog "WARN rollback retention skipped: $($_.Exception.Message)" }
+try { Save-ResolveCache } catch { Write-KitLog "WARN resolve cache not written: $($_.Exception.Message)" }
+Write-KitLog ("resolve: {0} cached, {1} fetched (cache {2:g} h; -Refresh looks everything up)" -f [int]$script:ResolveHits, [int]$script:ResolveFetched, $ResolveTtlHours)
 Write-KitLog ("done ok={0} failed={1}" -f $ok.Count, $bad.Count)
 # Machine-readable result for callers (the bundle reports a partial run as degraded
 # instead of parsing this log). Failed tools keep any previously installed version.

@@ -72,6 +72,14 @@ class VerifyTests(unittest.TestCase):
         self.assertIn("unknown check nope", done.stderr)
         self.assertIn("triage", done.stderr)
 
+    def test_windows_powershell_children_do_not_inherit_a_powershell_7_module_path(self):
+        parent = {"PATH": "x", "PSModulePath": r"C:\Users\u\Documents\PowerShell\Modules;C:\WINDOWS\system32\WindowsPowerShell\v1.0\Modules"}
+        self.assertNotIn("PSModulePath", verify.child_environment(r"C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe", parent))
+        self.assertEqual(verify.child_environment(r"C:\Program Files\PowerShell\7\pwsh.exe", parent)["PSModulePath"], parent["PSModulePath"])
+        self.assertEqual(verify.child_environment(None, parent), parent)
+        lint = (ROOT / "scripts/lint.py").read_text(encoding="utf-8")
+        self.assertIn("PSMODULEPATH", lint, "lint.py must drop the inherited module path for powershell.exe too")
+
     def test_json_mode_is_one_document(self):
         done = subprocess.run([sys.executable, str(ROOT / "scripts/verify.py"), "--only", "encyclopedia", "--json"], capture_output=True, text=True)
         report = json.loads(done.stdout)

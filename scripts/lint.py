@@ -98,6 +98,11 @@ def lint_powershell() -> int:
         pairs.append("%s|%s" % (ROOT / path, settings))
     encoded = base64.b64encode(PS_SCRIPT.encode("utf-16-le")).decode("ascii")
     environment = dict(os.environ, RT_LINT_FILES=chr(10).join(pairs))
+    if Path(host).name.lower() == "powershell.exe":
+        # Started from PowerShell 7, 5.1 inherits 7's module folders and misses its own
+        # CurrentUser PSScriptAnalyzer; without the variable it rebuilds its default path.
+        for key in [k for k in environment if k.upper() == "PSMODULEPATH"]:
+            del environment[key]
     done = subprocess.run([host, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
                            "-EncodedCommand", encoded], cwd=str(ROOT), env=environment, stdin=subprocess.DEVNULL)
     if done.returncode == UNAVAILABLE:

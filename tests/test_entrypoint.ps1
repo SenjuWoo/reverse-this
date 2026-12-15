@@ -51,6 +51,29 @@ try {
         Assert-True ($result.Output -notmatch 'Press any key') 'Argument-driven runs must not pause.'
     }
 
+    # install.cmd started from a PowerShell 7 terminal: Windows PowerShell 5.1 inherits 7's module
+    # folders first. A Core-only Microsoft.PowerShell.Utility there hides Get-FileHash from 5.1
+    # unless the installer drops those entries; -SelfTest hashes a file to prove it did.
+    $fakeModules = Join-Path $testRoot 'PowerShell\7\Modules'
+    $fakeUtility = Join-Path $fakeModules 'Microsoft.PowerShell.Utility'
+    New-Item -ItemType Directory -Force -Path $fakeUtility | Out-Null
+    [IO.File]::WriteAllText((Join-Path $fakeUtility 'Microsoft.PowerShell.Utility.psd1'), @"
+@{
+GUID = '1DA87E53-152B-403E-98DC-74D7B4D63D59'
+ModuleVersion = '7.0.0.0'
+CompatiblePSEditions = @('Core')
+PowerShellVersion = '3.0'
+CmdletsToExport = @('Get-FileHash', 'New-Guid', 'ConvertTo-Json')
+NestedModules = @('Microsoft.PowerShell.Commands.Utility.dll')
+}
+"@)
+    $savedModulePath = $env:PSModulePath
+    try {
+        $env:PSModulePath = $fakeModules + ';' + [Environment]::GetFolderPath('ProgramFiles') + '\WindowsPowerShell\Modules;' + $env:SystemRoot + '\system32\WindowsPowerShell\v1.0\Modules'
+        $result = Invoke-Entrypoint -Directory $root -Arguments '-SelfTest'
+    } finally { $env:PSModulePath = $savedModulePath }
+    Assert-True ($result.ExitCode -eq 0 -and $result.Output -match 'selftest ok') "An inherited PowerShell 7 module path broke the installer: $($result.Output) $($result.Error)"
+
     $fixture = Join-Path $testRoot ('kit & ' + [char]0x4e2d + ' ! path')
     New-Item -ItemType Directory -Force -Path $fixture | Out-Null
     Copy-Item -LiteralPath (Join-Path $root 'install.cmd') -Destination (Join-Path $fixture 'install.cmd')
