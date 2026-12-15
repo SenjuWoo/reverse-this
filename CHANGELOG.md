@@ -1,5 +1,46 @@
 # Changelog
 
+## 1.28.0 (2026-12-15)
+
+One agent entry command, a seconds-long no-op reinstall, age-based rollback pruning, and Windows
+PowerShell 5.1 no longer breaks when it is started from PowerShell 7.
+
+- `rethis plan "<what you want to reverse>"` now ranks the analyzers that fit the request (REA first for
+  native code, Cpp2IL first for Unity IL2CPP, and so on) and gives each the exact next command:
+  `rethis run <shim> --help`, `drop-in: <folder>` for an installed loader or SDK, and an
+  `Install-Modkit.ps1 -Only <id>` line only for a tool that is not installed. A request naming an
+  existing file or folder starts with `rethis triage`.
+- Fleet agent contract: every `rethis` and `re-triage` command accepts `--json`; a usage error is one
+  JSON envelope on stdout (`error`, `fix`, `next`) with exit 2 and an empty stderr; JSON is compact
+  when piped; `tools`, `capabilities` and `doctor` stay under 8 KB (`--full` for everything).
+  `rethis doctor` is a bounded summary with failure causes and fixes, optional tools not installed,
+  and drift of the kit's own installed scripts by SHA-256.
+- The opt-in MCP bridge `kit/forge_mcp.py` started `kit/kit/rethis.py` and answered nothing; it now
+  runs, and its test (which had been skipping itself) runs the handshake and a `plan` call.
+- No-op reinstall: release lookups are cached in `sandbox/cache/resolve.json` for 12 hours
+  (`-ResolveTtlHours`, `-Refresh` to bypass; `-Force` implies it); uncached lookups go out as one GraphQL
+  batch when a GitHub token is available; the manifest is written once per run instead of once per
+  tool; unchanged shims and records are not rewritten; payload hashing uses a 1 MB-buffered SHA-256
+  with a per-run memo. A warm no-op run of the 95-tool live kit went from 50-84 s to 8 s; every
+  installed file is still re-hashed against its receipt and every download against its digest.
+- Windows PowerShell 5.1 started from PowerShell 7 inherited a module path that hides `Get-FileHash`;
+  the installer, maintenance, updater, scheduled-task and isolated-lab scripts, `scripts/verify.py` and
+  the lint runner drop it. `-SelfTest` now checks `Get-FileHash` first.
+- `maintain.cmd -RollbackDays <n>` (default 14): the newest rollback of a tool is also pruned once it is
+  older than that and the tool's current install verifies against its receipt; a rollback holding the
+  only copy of the tool's `portable_data` is kept. Leftover `sandbox/log/audit-*` transcripts are owned
+  temp. The dry run lists every item with its size and says why an aged rollback stays.
+- `re-triage` with a missing target exits 3 with `fix` and `next`; a bad flag is a JSON usage envelope.
+- Docs: `CLAUDE.md` is only `@AGENTS.md`; `AGENTS.md` is under 9 KB and leads with
+  `rethis plan|triage|doctor`; installer and maintenance detail moved to `docs/standalone.md`, the
+  GhidraMCP probe detail to `docs/binary-analysis.md`; one release path in `docs/RELEASE.md`. The
+  vendored `skills/reverse-api-engineer/SKILL.md` is byte-for-byte upstream again (a stamped contract
+  block had been added to it). `PLAN.md` holds open rows only; `VALIDATION.md` keeps the gate table.
+- Tests: the agent contract (envelope, byte ceilings, compact pipes, doctor summary, plan routing, MCP
+  handshake), a public-text guard over every tracked file, a check that every file the shipped guides
+  name is in the release archive, the resolution cache and GraphQL batch, the PowerShell 7 module path,
+  and the rollback age rule.
+
 ## 1.27.0 (2026-12-14)
 
 REA moves to 7.1.0 and Craft Anything to 0.7.0, and triage routes the formats REA's new readers cover.
