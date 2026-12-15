@@ -6,6 +6,12 @@
 param([switch]$Plan, [switch]$Offline, [switch]$NoUpdate, [switch]$DebugLog, [string]$Archive, [string]$Sha256,
     [Alias('KitRoot')][string]$Destination)
 $ErrorActionPreference = 'Stop'
+# Windows PowerShell 5.1 started from a PowerShell 7 shell (install.cmd from a pwsh terminal, an
+# agent's pwsh tool) inherits 7's module folders first and then cannot load Get-FileHash. Drop
+# those entries so 5.1 resolves its own modules; PowerShell 7 itself is left alone.
+if ($PSVersionTable.PSEdition -ne 'Core' -and $env:PSModulePath) {
+    $env:PSModulePath = (@($env:PSModulePath -split ';' | Where-Object { $_ -and $_ -notmatch '\\PowerShell\\|\\microsoft\.powershell_[^\\]*\\' }) -join ';')
+}
 # Windows PowerShell 5.1 leaves $PSScriptRoot empty in an advanced script's param() defaults.
 if (-not $Destination) { $Destination = $PSScriptRoot }
 

@@ -296,6 +296,7 @@ public static class AtomicJsonLockFixture {
         function Invoke-RestMethod { return $script:ReleaseFixture }
         function Invoke-GitHubApi {
             param([string]$ApiPath)
+            if ($ApiPath -like '*/releases/latest' -or $ApiPath -like '*/releases/tags/*') { return $script:ReleaseFixture }
             $script:ReleasePages++
             if ($ApiPath -like '*page=1') {
                 # Invoke-RestMethod emits a JSON array as one pipeline object.
@@ -334,6 +335,78 @@ public static class AtomicJsonLockFixture {
     } finally {
         if ($savedRest) { Set-Item Function:\Invoke-RestMethod -Value $savedRest.ScriptBlock } else { Remove-Item Function:\Invoke-RestMethod }
         Set-Item Function:\Invoke-GitHubApi -Value $savedApi
+    }
+
+    # Release resolution is cached: a cold run of several tools asks GitHub once (GraphQL), a second
+    # run inside the window asks nothing, and -Refresh, an expired entry or a corrupt file ask again.
+    $savedApi = ${function:Invoke-GitHubApi}
+    $savedGraph = ${function:Invoke-GitHubGraphQL}
+    $savedHeaders = ${function:Get-GitHubHeaders}
+    try {
+        $ResolveCachePath = Join-Path $Sandbox 'cache\resolve.json'
+        $ResolveTtlHours = 12
+        $Refresh = $false
+        $script:ResolveCache = $null; $script:ResolveHits = 0; $script:ResolveFetched = 0; $script:ResolveDirty = $false
+        $script:RestCalls = 0; $script:GraphCalls = 0; $script:GraphQuery = ''
+        function Get-GitHubHeaders { $script:GitHubToken = 'fixture'; return @{} }
+        function Invoke-GitHubApi {
+            param([string]$ApiPath)
+            $script:RestCalls++
+            $repoName = ($ApiPath -split '/')[5]
+            return [pscustomobject]@{ tag_name = 'v1'; assets = @([pscustomobject]@{ name = "$repoName.zip"; browser_download_url = "https://github.com/o/$repoName/releases/download/v1/$repoName.zip"; digest = 'sha256:' + ('a' * 64) }) }
+        }
+        function Invoke-GitHubGraphQL {
+            param([string]$Query)
+            $script:GraphCalls++
+            $script:GraphQuery = $Query
+            $node = {
+                param($tag, $name)
+                [pscustomobject]@{ tagName = $tag; isDraft = $false; isPrerelease = $false
+                    releaseAssets = [pscustomobject]@{ totalCount = 1; nodes = @([pscustomobject]@{ name = $name; downloadUrl = "https://github.com/o/x/releases/download/$tag/$name"; digest = 'sha256:' + ('b' * 64) }) } }
+            }
+            return [pscustomobject]@{ data = [pscustomobject]@{
+                r0 = [pscustomobject]@{ latestRelease = (& $node 'v2' 'one.zip') }
+                r1 = [pscustomobject]@{ release = (& $node 'v7' 'two.zip') }
+                r2 = [pscustomobject]@{ latestRelease = (& $node 'v3' 'source-only.tar.gz') } } }
+        }
+        $batchTools = @(
+            [pscustomobject]@{ id = 'one'; method = 'github-release'; repo = 'o/one'; release = $null; asset_pattern = '^one\.zip$' },
+            [pscustomobject]@{ id = 'two'; method = 'github-release'; repo = 'o/two'; release = 'v7'; asset_pattern = '^two\.zip$' },
+            [pscustomobject]@{ id = 'three'; method = 'github-release'; repo = 'o/three'; release = $null; asset_pattern = '^three\.zip$' })
+        Initialize-ReleaseBatch $batchTools
+        Assert-True ($script:GraphCalls -eq 1 -and $script:RestCalls -eq 0) "A cold run of three tools did not use one GraphQL call ($script:GraphCalls graph, $script:RestCalls REST)"
+        Assert-True ($script:GraphQuery -match 'release\(tagName: "v7"\)' -and $script:GraphQuery -match 'latestRelease') 'The batch did not ask for the pinned tag and the latest release'
+        foreach ($t in $batchTools) { Get-GitHubRelease -Repo $t.repo -Release $t.release -AssetPattern $t.asset_pattern | Out-Null }
+        Assert-True ($script:RestCalls -eq 1) "Only the release the batch could not answer (no wanted asset) may fall back to REST; got $script:RestCalls"
+        $first = Get-GitHubRelease -Repo 'o/one' -AssetPattern '^one\.zip$'
+        Assert-True ($first.tag_name -eq 'v2' -and @($first.assets)[0].digest -eq ('sha256:' + ('b' * 64))) 'The batch lost the tag or the published digest'
+        Save-ResolveCache
+        Assert-True (Test-Path -LiteralPath $ResolveCachePath) 'The resolve cache was not written'
+        # The next run reads the cache from disk.
+        $script:ResolveCache = $null; $script:RestCalls = 0; $script:GraphCalls = 0
+        Initialize-ReleaseBatch $batchTools
+        foreach ($t in $batchTools) { Get-GitHubRelease -Repo $t.repo -Release $t.release -AssetPattern $t.asset_pattern | Out-Null }
+        Assert-True ($script:RestCalls -eq 0 -and $script:GraphCalls -eq 0) "A second run inside the window asked GitHub ($script:GraphCalls graph, $script:RestCalls REST)"
+        $Refresh = $true
+        Get-GitHubRelease -Repo 'o/one' -AssetPattern '^one\.zip$' | Out-Null
+        Assert-True ($script:RestCalls -eq 1) '-Refresh reused a cached release'
+        $Refresh = $false
+        foreach ($key in @($script:ResolveCache.Keys)) { $script:ResolveCache[$key].checked_unix = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() - 13 * 3600 }
+        Get-GitHubRelease -Repo 'o/two' -Release 'v7' -AssetPattern '^two\.zip$' | Out-Null
+        Assert-True ($script:RestCalls -eq 2) 'An entry past the 12 h window was reused'
+        [IO.File]::WriteAllText($ResolveCachePath, '{"schema":1,"entries":{"x":')
+        $script:ResolveCache = $null
+        $again = Get-GitHubRelease -Repo 'o/one' -AssetPattern '^one\.zip$'
+        Assert-True ($script:RestCalls -eq 3 -and $again.tag_name -eq 'v1') 'A corrupt cache file was trusted or broke the run'
+        Save-ResolveCache
+        Assert-True ((Get-Content -LiteralPath $ResolveCachePath -Raw | ConvertFrom-Json).schema -eq 1) 'A corrupt cache file was not rewritten'
+    } finally {
+        Set-Item Function:\Invoke-GitHubApi -Value $savedApi
+        Set-Item Function:\Invoke-GitHubGraphQL -Value $savedGraph
+        Set-Item Function:\Get-GitHubHeaders -Value $savedHeaders
+        $ResolveTtlHours = 0
+        $script:ResolveCache = $null
+        $script:GitHubToken = $null; $script:GitHubTokenChecked = $false
     }
 
     $savedRelease = ${function:Get-GitHubRelease}

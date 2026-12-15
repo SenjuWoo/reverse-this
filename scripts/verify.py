@@ -91,6 +91,17 @@ def powershell_host(explicit: str | None) -> str | None:
     return shutil.which(host)
 
 
+def child_environment(host: str | None, base: dict | None = None) -> dict:
+    """The environment for a check. Windows PowerShell 5.1 started from a PowerShell 7 parent
+    inherits PSModulePath with 7's module folders first, and then cannot load Get-FileHash or
+    find PSScriptAnalyzer. Dropping the variable lets 5.1 rebuild its own default; pwsh keeps it."""
+    environment = dict(os.environ if base is None else base)
+    if host and Path(host).name.lower() == "powershell.exe":
+        for key in [k for k in environment if k.upper() == "PSMODULEPATH"]:
+            del environment[key]
+    return environment
+
+
 def command_for(kind: str, path: str, extra: list[str], host: str | None) -> list[str] | None:
     if kind == "py":
         return [sys.executable, str(ROOT / path), *extra]
@@ -106,7 +117,7 @@ def run_suite(suite: tuple, host: str | None, logs: Path, timeout: float) -> dic
     if command is None:
         row["cause"] = "Windows-only check; not runnable on this host"
         return row
-    environment = dict(os.environ, PYTHONUTF8="1", PYTHONDONTWRITEBYTECODE="1")
+    environment = dict(child_environment(host), PYTHONUTF8="1", PYTHONDONTWRITEBYTECODE="1")
     if host:
         environment["PSHOST"] = host
     started = time.monotonic()
