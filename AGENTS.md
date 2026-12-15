@@ -85,4 +85,4 @@ Target releases contain runtime product/mod files and required licences; keep ch
 
 ## Releasing this kit
 
-`docs/RELEASE.md` is the one release path: bump `VERSION` and `CHANGELOG.md`, full gate, push, CI creates the tag and release, then reinstall the live kit and run the doctor.
+`docs/RELEASE.md` is the one release path, run from a source checkout: bump `VERSION` and `CHANGELOG.md`, full gate, push, CI creates the tag and release, then reinstall the live kit and run the doctor.

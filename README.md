@@ -8,7 +8,7 @@
 [![Catalog](https://img.shields.io/badge/catalog-98%20tools-33566E?labelColor=0d1117)](catalog/tools.json)
 [![License: MIT](https://img.shields.io/badge/license-MIT-33566E?labelColor=0d1117)](LICENSE)
 
-**[Install](#install)** · **[Triage](#start-with-triage)** · **[What it covers](#what-it-covers)** · **[Maintenance](#self-maintaining-by-default)** · **[How it works](#how-it-works)** · **[Changelog](CHANGELOG.md)**
+**[Install](#install)** · **[Triage](#start-with-triage)** · **[What it covers](#what-it-covers)** · **[Maintenance](#self-maintaining-by-default)** · **[How it works](#how-it-works)** · **[Changelog](https://github.com/SenjuWoo/reverse-this/blob/main/CHANGELOG.md)**
 
 </div>
 
@@ -174,10 +174,10 @@ Tools run with your account's permissions. This kit does not grant rights to gam
 ## Development and releases
 
 - Source lives in this Git checkout; installed payloads live under `sandbox/` and are ignored.
-- `python scripts/verify.py` is the whole gate in one command and ends with a `failures` list (check, file, one-line cause); `--quick` runs the offline subset in seconds, `--live` adds the installed kit, `--json` prints one document. CI runs the same file under Windows PowerShell 5.1 and PowerShell 7.
+- In a source checkout, `python scripts/verify.py` is the whole gate in one command and ends with a `failures` list (check, file, one-line cause); `--quick` runs the offline subset in seconds, `--live` adds the installed kit, `--json` prints one document. CI runs the same file under Windows PowerShell 5.1 and PowerShell 7.
 - Version and changelog are updated together.
-- The release workflow builds twice from the exact green commit, requires identical bytes, attests the artifact, publishes it, and re-downloads it to compare. The archive is stored uncompressed so `python scripts/build_release.py <zip> --commit <tag>` gives the published SHA-256 on any host.
-- Manual maintenance and recovery commands are in [docs/standalone.md](docs/standalone.md); release history is in [CHANGELOG.md](CHANGELOG.md).
+- The release workflow builds twice from the exact green commit, requires identical bytes, attests the artifact, publishes it, and re-downloads it to compare. The archive is stored uncompressed so, in a source checkout, `python scripts/build_release.py <zip> --commit <tag>` gives the published SHA-256 on any host.
+- Manual maintenance and recovery commands are in [docs/standalone.md](docs/standalone.md); release history is in the repository's [changelog](https://github.com/SenjuWoo/reverse-this/blob/main/CHANGELOG.md).
 
 ## License
 

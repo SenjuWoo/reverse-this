@@ -240,19 +240,38 @@ class AgentDocs(unittest.TestCase):
         product = builder.PRODUCT_FILES | builder.ENCYCLOPEDIA_REQUIRED
 
         def shipped(name):
-            return name in product or (name.startswith(("catalog/", "docs/", "encyclopedia/", "skills/"))
-                                       and not name.startswith("docs/superpowers/"))
+            # Mirrors build_release.build: listed files plus whole folders, minus changelogs and agent plans.
+            stem = Path(name).stem.casefold()
+            if "changelog" in stem or name.startswith("docs/superpowers/"):
+                return False
+            return name in product or name.startswith(("catalog/", "docs/", "encyclopedia/", "skills/"))
 
+        # docs/RELEASE.md is a maintainer page that ships; its opening paragraph says it runs from a checkout.
+        source_only = {"docs/RELEASE.md"}
+        # A record the target project keeps, named as a convention, not a kit file.
+        target_records = {"WORKSPACE_OWNERSHIP.md"}
+        guides = ["AGENTS.md", "README.md", "kit/README.md", "docs/RELEASE.md"]
+        guides += [p.relative_to(ROOT).as_posix() for p in sorted((ROOT / "skills").glob("*/SKILL.md"))]
+        token = re.compile(r"(?<![\w/.:-])((?:[\w-]+/)*[\w.-]+\.(?:md|py|ps1|cmd|json|txt))(?!\w)")
         missing = []
-        for guide in ("AGENTS.md", "kit/README.md", "docs/RELEASE.md"):
-            for line in (ROOT / guide).read_text(encoding="utf-8").splitlines():
+        for guide in guides:
+            self.assertTrue(shipped(guide), guide)
+            text = (ROOT / guide).read_text(encoding="utf-8")
+            if guide in source_only:
+                self.assertIn("source checkout", text.split("\n\n", 2)[1], guide)
+                continue
+            for line in text.splitlines():
                 if "source checkout" in line:
                     continue
-                for name in re.findall(r"`((?:docs|kit|scripts|tests|encyclopedia|catalog|skills)/[\w./-]+\.(?:md|py|ps1|json))`", line):
+                for name in token.findall(line):
+                    name = name.removeprefix("./")
+                    # Runtime state under sandbox/ is written by the installer; only real repo files count.
+                    if name.startswith("sandbox/") or name in target_records or not (ROOT / name).is_file():
+                        continue
                     if not shipped(name):
                         missing.append(f"{guide}: {name}")
         self.assertEqual(missing, [])
-        self.assertTrue(shipped("docs/RELEASE.md"))
+        self.assertFalse(shipped("CHANGELOG.md"))
 
     def test_plan_md_holds_open_rows_only(self):
         text = (ROOT / "PLAN.md").read_text(encoding="utf-8")
