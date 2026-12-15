@@ -1,6 +1,6 @@
 # Releasing Reverse THIS!
 
-There is one release path. A `VERSION` bump that reaches `main` with green CI is the release request; nobody tags by hand.
+There is one release path, and every step runs in a source checkout of https://github.com/SenjuWoo/reverse-this (the release ZIP carries this page but not the maintainer files it names). A `VERSION` bump that reaches `main` with green CI is the release request; nobody tags by hand.
 
 1. Bump `VERSION` (semver: minor for a new command, flag or contract change, patch for fixes) and add a `## <version> - <date>` section at the top of `CHANGELOG.md`. The catalog check fails when the heading for the current version is missing.
 2. In a source checkout, run the full gate in the foreground: `python scripts/verify.py`. It must end with `failures: none`. Any edit after a pass means a fresh run.
