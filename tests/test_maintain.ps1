@@ -34,7 +34,8 @@ try {
     & $hostExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot '../Maintain.ps1') -Root $root -PointerPath $pointer -Apply
     if ($LASTEXITCODE -ne 0) { throw 'Maintain.ps1 failed' }
     if (-not (Test-Path -LiteralPath (Join-Path $sandbox 'backups/tool-a-aaaaaaaa3'))) { throw 'newest backup removed' }
-    # One rollback per tool; a lone rollback is kept however old it is.
+    # One rollback per tool; a lone rollback whose tool cannot be verified (tool-c has no receipt)
+    # is kept however old it is.
     foreach ($n in 1..2) { if (Test-Path -LiteralPath (Join-Path $sandbox "backups/tool-a-aaaaaaaa$n")) { throw "older backup $n kept" } }
     if (-not (Test-Path -LiteralPath (Join-Path $sandbox 'backups/tool-b-bbbbbbbb'))) { throw 'the only recent rollback was removed' }
     if (-not (Test-Path -LiteralPath (Join-Path $sandbox 'backups/tool-c-cccccccc'))) { throw 'the only rollback of a tool was removed because it is old' }
@@ -144,6 +145,50 @@ try {
     & $hostExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot '../Maintain.ps1') -Root $freshRoot -PointerPath $pointer -Apply
     if ($LASTEXITCODE -ne 0) { throw 'maintenance failed in a checkout without an installed manifest' }
     if ((Get-FileHash -LiteralPath $pointer).Hash -ne $before) { throw 'maintenance rewrote the pointer without an installed manifest' }
+
+    # Age pruning of the newest rollback: only past -RollbackDays, only while the current tool still
+    # verifies against its receipt, never the only copy of portable data. A dry run lists sizes and
+    # removes nothing; stale audit transcripts go, the live installer log stays.
+    $ageRoot = Join-Path $root 'age kit'
+    $ageSandbox = Join-Path $ageRoot 'sandbox'
+    $rows = [ordered]@{}
+    foreach ($id in @('fresh', 'old', 'changed', 'carried')) {
+        $dir = Join-Path $ageSandbox "tools/$id"
+        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+        Set-Content -LiteralPath (Join-Path $dir 'tool.exe') -Value "payload $id" -Encoding ASCII
+        $hash = (Get-FileHash -LiteralPath (Join-Path $dir 'tool.exe') -Algorithm SHA256).Hash.ToLowerInvariant()
+        $rows[$id] = [ordered]@{ id = $id; dir = "sandbox/tools/$id"; files = [ordered]@{ 'tool.exe' = $hash } }
+    }
+    Set-Content -LiteralPath (Join-Path $ageSandbox 'tools/changed/tool.exe') -Value 'changed after install' -Encoding ASCII
+    Set-Content -LiteralPath (Join-Path $ageSandbox 'installed.json') -Value ([ordered]@{ schema = 1; kit_root = $ageRoot; tools = $rows } | ConvertTo-Json -Depth 6) -Encoding ASCII
+    New-Item -ItemType Directory -Force -Path (Join-Path $ageRoot 'catalog') | Out-Null
+    Set-Content -LiteralPath (Join-Path $ageRoot 'catalog/tools.json') -Value '{"tools":[{"id":"carried","portable_data":"CarriedData"}]}' -Encoding ASCII
+    Touch (Join-Path $ageSandbox 'backups/fresh-11111111/tool.exe') 2
+    Touch (Join-Path $ageSandbox 'backups/old-22222222/tool.exe') 30
+    Touch (Join-Path $ageSandbox 'backups/changed-33333333/tool.exe') 30
+    Touch (Join-Path $ageSandbox 'backups/carried-44444444/CarriedData/settings.ini') 30
+    (Get-Item -LiteralPath (Join-Path $ageSandbox 'backups/carried-44444444')).LastWriteTime = (Get-Date).AddDays(-30)
+    Touch (Join-Path $ageSandbox 'log/audit-old-watch.log') 40
+    Touch (Join-Path $ageSandbox 'log/modkit.log') 40
+    $agePointer = Join-Path $ageRoot 'pointer/kit.json'
+    $maintain = Join-Path $PSScriptRoot '../Maintain.ps1'
+    $report = & $hostExe -NoProfile -ExecutionPolicy Bypass -File $maintain -Root $ageRoot -PointerPath $agePointer -RollbackDays 0 | Out-String
+    if ($report -match 'rollback older than') { throw "-RollbackDays 0 still aged out a rollback: $report" }
+    $report = & $hostExe -NoProfile -ExecutionPolicy Bypass -File $maintain -Root $ageRoot -PointerPath $agePointer | Out-String
+    if ($LASTEXITCODE -ne 1) { throw 'a dry run with stale items did not report them (exit 1)' }
+    if ($report -notmatch '(?s)rollback older than 14 days; the current tool verifies\s+[\d.]+ MB\s.*?old-22222222') { throw "the dry run did not list the old rollback with its size: $report" }
+    if (($report -replace '\s+', ' ') -notmatch 'changed-33333333: the current tool\.exe does not match its receipt') { throw "a rollback of a changed tool was not explained: $report" }
+    if (($report -replace '\s+', ' ') -notmatch 'carried-4444444 ?4: it holds the only copy of CarriedData') { throw "the only copy of portable data was not protected: $report" }
+    if (-not (Test-Path -LiteralPath (Join-Path $ageSandbox 'backups/old-22222222'))) { throw 'a dry run removed a rollback' }
+    & $hostExe -NoProfile -ExecutionPolicy Bypass -File $maintain -Root $ageRoot -PointerPath $agePointer -Apply | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Maintain.ps1 -Apply failed on the age fixture' }
+    if (Test-Path -LiteralPath (Join-Path $ageSandbox 'backups/old-22222222')) { throw 'an old rollback of a verified tool was kept' }
+    foreach ($kept in @('fresh-11111111', 'changed-33333333', 'carried-44444444')) {
+        if (-not (Test-Path -LiteralPath (Join-Path $ageSandbox "backups/$kept"))) { throw "rollback $kept was removed" }
+    }
+    if (Test-Path -LiteralPath (Join-Path $ageSandbox 'log/audit-old-watch.log')) { throw 'a stale audit transcript was kept' }
+    if (-not (Test-Path -LiteralPath (Join-Path $ageSandbox 'log/modkit.log'))) { throw 'the installer log was removed' }
+    $global:LASTEXITCODE = 0
 
     Write-Output 'maintenance checks ok'
 } finally {
