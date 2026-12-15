@@ -19,7 +19,7 @@ import os
 import shutil
 import subprocess
 import sys
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 ROOT = Path(__file__).resolve().parents[1]
 UNAVAILABLE = 77
@@ -98,7 +98,7 @@ def lint_powershell() -> int:
         pairs.append("%s|%s" % (ROOT / path, settings))
     encoded = base64.b64encode(PS_SCRIPT.encode("utf-16-le")).decode("ascii")
     environment = dict(os.environ, RT_LINT_FILES=chr(10).join(pairs))
-    if Path(host).name.lower() == "powershell.exe":
+    if PureWindowsPath(host).name.lower() == "powershell.exe":
         # Started from PowerShell 7, 5.1 inherits 7's module folders and misses its own
         # CurrentUser PSScriptAnalyzer; without the variable it rebuilds its default path.
         for key in [k for k in environment if k.upper() == "PSMODULEPATH"]:
