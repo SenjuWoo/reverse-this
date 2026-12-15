@@ -197,7 +197,7 @@ def cmd_plan(a, kit, tri) -> int:
     picked: list[dict] = []
     seen: set[str] = set()
     intents = _intent_hits(request)
-    for _score, _, (name, _about, _, tools) in intents:
+    for _hit, _, (name, _desc, _, tools) in intents:
         for entry in tools:
             tool_id, _, shim = entry.partition(":")
             row = rows.get(tool_id)
