@@ -6,9 +6,9 @@ tools: plan, capabilities, doctor and run. Nothing starts it automatically.
 
 Register it in an MCP host (Hermes, Claude, Codex, ...):
     command: python
-    args:    ["<forge root>/forge_mcp.py"]
+    args:    ["<kit root>/kit/forge_mcp.py"]
 
-Self-check without a host:  python forge_mcp.py --check
+Self-check without a host:  python kit/forge_mcp.py --check
 """
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ import sys
 FORGE = {
     "id": "rethis",
     "title": "Reverse THIS!",
-    "argv": ["kit/rethis.py"],            # how to start the CLI, after the Python interpreter
+    "argv": ["rethis.py"],                # how to start the CLI, after the Python interpreter (relative to ROOT)
     "pythonpath": [],    # folders (relative to this file) put on PYTHONPATH
     "plan": ["plan"],            # route a plain-language request
     "doctor": ["doctor"],        # health report as JSON

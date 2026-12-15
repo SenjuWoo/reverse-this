@@ -841,22 +841,48 @@ def triage(target: Path, kit: Path | None, run: bool = False, out: str | None = 
     return report
 
 
+class _UsageError(Exception):
+    pass
+
+
+class _Parser(argparse.ArgumentParser):
+    def error(self, message):  # one JSON envelope on stdout, never argparse text on stderr
+        raise _UsageError(message)
+
+
+def _print_json(doc: dict) -> None:
+    """Indented for a person at a terminal, compact for a program reading a pipe."""
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):
+        pass
+    tty = sys.stdout.isatty()
+    print(json.dumps(doc, indent=2 if tty else None, separators=None if tty else (",", ":"), ensure_ascii=False))
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="re-triage", description=__doc__.split("\n\n")[0])
+    parser = _Parser(prog="re-triage", description=__doc__.split("\n\n")[0])
     parser.add_argument("target", help="file or folder to identify")
     parser.add_argument("--run", action="store_true", help="also run the quick read-only analyzers and keep their output")
     parser.add_argument("--out", help="folder for --run output (default: <kit>/sandbox/work/<name>-<hash>/triage)")
     parser.add_argument("--kit", help="kit root (default: the kit this script is installed in, then the owner pointer)")
     parser.add_argument("--timeout", type=float, default=120, help="seconds allowed per analyzer")
+    parser.add_argument("--json", action="store_true", help="accepted for the agent contract; output is always JSON")
     parser.add_argument("--version", action="version", version="re-triage schema %s" % VERSION)
-    args = parser.parse_args(argv)
+    try:
+        args = parser.parse_args(argv)
+    except _UsageError as exc:
+        _print_json({"schema": 1, "ok": False, "error": "re-triage: %s" % exc,
+                     "fix": "pass one file or folder; flags: --run, --out, --kit, --timeout, --json",
+                     "next": "re-triage --help"})
+        return 2
     target = Path(args.target)
     if not target.exists():
-        print(json.dumps({"schema": 1, "error": "no such file or folder", "target": str(target)}, indent=2))
+        _print_json({"schema": 1, "ok": False, "error": "no such file or folder", "target": str(target),
+                     "fix": "pass an existing file or game folder", "next": "re-triage <file-or-folder>"})
         return 3
     report = triage(target, find_kit(args.kit), run=args.run, out=args.out, timeout=args.timeout)
-    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    print(json.dumps(report, indent=2))
+    _print_json(report)
     return 0
 
 

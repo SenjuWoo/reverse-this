@@ -41,6 +41,9 @@ class WebApiTests(unittest.TestCase):
         self.assertIn("MIT License", (skill / "LICENSE").read_text(encoding="utf-8"))
         text = (skill / "SKILL.md").read_text(encoding="utf-8")
         self.assertTrue(text.startswith("---\nname: reverse-api-engineer\n"))
+        # Byte-for-byte upstream: the kit's own agent contract lives in AGENTS.md only.
+        self.assertNotIn("Agent contract", text)
+        self.assertNotIn("rethis", text)
         for ref in ("sessions.md", "setup.md", "troubleshooting.md"):
             self.assertIn(f"references/{ref}", text)
             self.assertTrue((skill / "references" / ref).is_file())
