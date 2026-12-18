@@ -17,13 +17,13 @@
 ## Live kit on this machine (2026-12-15)
 
 - This checkout is the owner kit (`%LOCALAPPDATA%\ReverseThis\kit.json`) on a hard disk.
-- Ghidra 12.2 on Microsoft JDK 25; `rea` 7.1.0 (exact npm pin); `reverse-api-engineer` 0.17.0; Craft Anything 0.7.0 (`deep_mode = true`, carried `CraftAnythingData`); `fmodel-mcp` 1.2.0.
+- Ghidra 12.2 on Microsoft JDK 25; `rea` 7.2.0 (exact npm pin); `reverse-api-engineer` 0.17.0; Craft Anything 0.7.0 (`deep_mode = true`, carried `CraftAnythingData`); `fmodel-mcp` 1.2.0.
 - `maintain.cmd` dry run: 43 stale items, 1,465 MB, of which six aged rollbacks of tools that verify; applying it waits for the owner (PLAN.md O1).
 - REA and Craft Anything MCP are registered at user scope in the owner's agent apps (owner's choice, 2026-12-03); each agent session starts its own `rea mcp` server. `%USERPROFILE%\.local\bin` holds `craft-anything-cli` / `craft-anything` stubs that forward to the kit shims.
 
 ## Known limits
 
-- REA 7.1.0 refuses Ghidra 12.1 (its bridge needs the 12.2 `PrototypeModel.getStorageLocations`); every admitted 12.2 build carries provider defects `ghidra-9996` and `ghidra-10154` (`encyclopedia/ERROR-REGISTRY.json`).
+- REA 7.2.0 refuses Ghidra 12.1 (its bridge needs the 12.2 `PrototypeModel.getStorageLocations`); every admitted 12.2 build carries provider defects `ghidra-9996` and `ghidra-10154` (`encyclopedia/ERROR-REGISTRY.json`).
 - REA refuses a kit path with cmd metacharacters (`!`, `(`, `)`, `&`, `%`). REA prints TOON by default; pass `--json`. Past its 32 KB agent budget a result is a retained summary unless `--detail complete` or `--evidence_output` is used.
 - Ghidra refuses project paths whose elements start with `.`; pass absolute paths to `analyzeHeadless`. `diec --version` hangs when started through cmd; analysis is unaffected.
 - GhidraMCP probes are covered by offline fixtures only. Doctor proves files, receipts, shims and bound runtimes, not that every GUI or target works.

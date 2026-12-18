@@ -32,7 +32,7 @@ The folder named sandbox is **not** process isolation.
 
 ## REA CLI
 
-The optional `rea` catalog component pins `rea-agents@7.1.0` and npm integrity;
+The optional `rea` catalog component pins `rea-agents@7.2.0` and npm integrity;
 Node ^22.23.4, ^24.22.1 or >=26.12.1 is required. If needed for the current authorized task,
 install it through this standalone workbench; reuse an existing compatible shared Node runtime:
 
@@ -76,7 +76,7 @@ readers as safe for `--run` (they finish in about a second):
 | ISO image, SWF, Android sparse/super, tar and `ar` archives | `inspect-artifact` |
 | Packet capture | `inspect-pcap-capture` (needs TShark) |
 
-Everything else REA 7.1.0 reads stays reachable through `rea --help`: firmware regions,
+Everything else REA 7.2.0 reads stays reachable through `rea --help`: firmware regions,
 vector tables and MMIO, UEFI volumes and NVRAM, PE imports/resources/certificates/load config,
 ELF notes and unwind ranges, DWARF, kernel modules, OCI layouts, Debian packages, pcap, and the
 runtime observers (`sample-windows-process`, `observe-native-ui`, `capture-native-ui-scenario`).
@@ -85,9 +85,9 @@ Do not run `rea setup`, `rea update`, or an upstream skill installer over
 bundle-managed provider trees. No extra REA skill collection is needed.
 Windows native Ghidra support is experimental with specific Ghidra/JDK/format
 requirements; discover the existing kit and check REA's provider doctor before
-using that route. REA 7.1.0 passed `rea doctor --provider ghidra`, a read-only `notepad.exe` analysis (`list-procedures`, 853 procedures) and `rea mcp doctor` (285 tools, 6 prompts, protocol 2025-11-25) with the kit default Ghidra 12.2 on JDK 25 (2026-12-14).
+using that route. REA 7.2.0 passed `rea doctor --provider ghidra`, a read-only `notepad.exe` analysis (`list-procedures`, 853 procedures) and `rea mcp doctor` (288 tools, 6 prompts, protocol 2025-11-25) with the kit default Ghidra 12.2 on JDK 25 (2026-12-17).
 
-REA 7.1.0 admits **Ghidra 12.x >= 12.2 only** — its bridge calls the four-argument
+REA 7.2.0 admits **Ghidra 12.x >= 12.2 only** — its bridge calls the four-argument
 `PrototypeModel.getStorageLocations` added in 12.2, and a 12.1 tree is refused, so the older
 "drop an official 12.1.4 into `sandbox/tools/ghidra-12.1.4`" route no longer applies; the kit's
 12.2 is the supported build. On Windows REA refuses to launch Ghidra when its install path or the
@@ -105,9 +105,9 @@ REA is the kit's default for native depth; `re-triage --run` gives the fast firs
 CLI-first avoids attaching a large MCP inventory to ordinary chats. A needed MCP
 must be scoped and filtered using the current host's supported features. Measure
 the installed version's actual schemas; old inventory sizes are not current
-tool counts or billing measurements. REA 7.1.0 measured 2026-12-14: every family
-advertises 285 tools; `REA_MCP_TOOL_FAMILIES=direct,native,session`
-advertises 117 (173 KB of `tools/list`), `native,session` 74 (127 KB). Craft Anything's MCP list follows its
+tool counts or billing measurements. REA 7.2.0 measured 2026-12-17: every family
+advertises 288 tools; `REA_MCP_TOOL_FAMILIES=direct,native,session`
+advertises 119 (168 KB of `tools/list`), `native,session` 76 (124 KB). Craft Anything's MCP list follows its
 settings: 31 tools (32 KB) in clean room, 40 (44 KB) with deep mode on, measured 2026-12-14. Register REA through the kit's `rea-mcp` launcher (1.21.0+), never the
 packaged `npx rea-agents mcp` line: it runs `rea mcp` with the kit JDK and Ghidra and
 defaults `REA_MCP_TOOL_FAMILIES` to `direct,native,session` unless the client sets its
@@ -143,10 +143,10 @@ own script; that is expected.
 A warm session on `curl.exe`: `open_binary` 2.5 s, first analysis ~45 s, then
 `procedure_pseudo_code` ~0.2 s per function (738- and 796-line functions).
 
-The official [REA 7.1.0 npm record](https://registry.npmjs.org/rea-agents/7.1.0)
+The official [REA 7.2.0 npm record](https://registry.npmjs.org/rea-agents/7.2.0)
 was verified against the catalog integrity; the matching upstream tag is
-[`rea-agents-7.1.0`](https://github.com/morluto/rea/releases/tag/rea-agents-7.1.0).
+[`rea-agents-7.2.0`](https://github.com/morluto/rea/releases/tag/rea-agents-7.2.0).
 
 Sources: [REA upstream](https://github.com/morluto/rea),
-[published 7.1.0 package](https://www.npmjs.com/package/rea-agents/v/7.1.0),
+[published 7.2.0 package](https://www.npmjs.com/package/rea-agents/v/7.2.0),
 [Reverse THIS!](https://github.com/SenjuWoo/reverse-this).

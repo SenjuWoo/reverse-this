@@ -184,30 +184,31 @@ class CurrencyTests(unittest.TestCase):
 
     def test_compatibility_uses_published_stable_range(self):
         cases = [
-            # REA 7.1.0 admits Ghidra 12.x >= 12.2; 12.1 is refused outright.
-            ({"rea": "7.1.0", "ghidra": "12.2"}, "compatible"),
-            ({"rea": "7.1.0", "ghidra": "12.3"}, "compatible"),
-            ({"rea": "7.1.0", "ghidra": "12.1.4"}, "incompatible"),
-            ({"rea": "7.1.0", "ghidra": "12.0.3"}, "incompatible"),
-            ({"rea": "7.1.0", "ghidra": None}, "missing-ghidra"),
-            ({"rea": "7.1.0", "ghidra": "11.4"}, "unknown-ghidra"),
+            # REA 7.2.0 admits Ghidra 12.x >= 12.2; 12.1 is refused outright.
+            ({"rea": "7.2.0", "ghidra": "12.2"}, "compatible"),
+            ({"rea": "7.2.0", "ghidra": "12.3"}, "compatible"),
+            ({"rea": "7.2.0", "ghidra": "12.1.4"}, "incompatible"),
+            ({"rea": "7.2.0", "ghidra": "12.0.3"}, "incompatible"),
+            ({"rea": "7.2.0", "ghidra": None}, "missing-ghidra"),
+            ({"rea": "7.2.0", "ghidra": "11.4"}, "unknown-ghidra"),
             ({"rea": "6.8.0", "ghidra": "12.2"}, "unknown-version"),
-            ({"rea": "7.2.0", "ghidra": "12.2"}, "unknown-version"),
+            ({"rea": "7.1.0", "ghidra": "12.2"}, "unknown-version"),
+            ({"rea": "7.3.0", "ghidra": "12.2"}, "unknown-version"),
             ({"rea": None, "ghidra": "12.1"}, "not-evaluated"),
         ]
         for observed, expected in cases:
             self.assertEqual(check_upstreams.compatibility_status("rea", observed), expected, observed)
         self.assertEqual(check_upstreams.java_compatibility(
-            {"rea": "7.1.0", "java": "21"}, {"min": 21, "max": None}), "within-ghidra-bounds")
+            {"rea": "7.2.0", "java": "21"}, {"min": 21, "max": None}), "within-ghidra-bounds")
         self.assertEqual(check_upstreams.java_compatibility(
-            {"rea": "7.1.0", "java": "25"}, {"min": 21, "max": None}), "within-ghidra-bounds")
+            {"rea": "7.2.0", "java": "25"}, {"min": 21, "max": None}), "within-ghidra-bounds")
         self.assertEqual(check_upstreams.java_compatibility(
-            {"rea": "7.1.0", "java": "17"}, {"min": 21, "max": None}), "outside-ghidra-bounds")
+            {"rea": "7.2.0", "java": "17"}, {"min": 21, "max": None}), "outside-ghidra-bounds")
         self.assertEqual(check_upstreams.java_compatibility(
-            {"rea": "7.1.0", "java": "25"}, {"min": 21, "max": 25}), "within-ghidra-bounds")
+            {"rea": "7.2.0", "java": "25"}, {"min": 21, "max": 25}), "within-ghidra-bounds")
         self.assertEqual(check_upstreams.java_compatibility(
-            {"rea": "7.1.0", "java": "21"}), "unverified-bounds")
-        self.assertEqual(check_upstreams.java_compatibility({"rea": "7.1.0"}), "missing-java")
+            {"rea": "7.2.0", "java": "21"}), "unverified-bounds")
+        self.assertEqual(check_upstreams.java_compatibility({"rea": "7.2.0"}), "missing-java")
 
 
 if __name__ == "__main__":

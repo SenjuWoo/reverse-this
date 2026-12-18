@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.28.1 (2026-12-17)
+
+Pin updates: REA 7.2.0 and ruff 0.17.8.
+
+- `rea` moves from `rea-agents@7.1.0` to the exact pin `7.2.0` with its npm integrity. It went through the
+  documented gate in an isolated install: `rea doctor --provider ghidra` healthy with the kit Ghidra 12.2
+  on JDK 25, a read-only `notepad.exe` `list-procedures` (853 procedures, as on 7.1.0), and `rea mcp doctor`
+  healthy (288 tools, 6 prompts, protocol 2025-11-25). Every subcommand `re-triage` names still exists.
+  REA 7.2.0 still admits Ghidra 12.x >= 12.2 only and keeps the `ghidra-9996` and `ghidra-10154` records.
+  Its breaking changes (decimal-only `--filter-output` bounds, retained summaries for `read_bytes` and
+  `inspect_sqlite_database` past the result budget, new per-call budgets on some readers) touch no kit
+  command; `--detail complete` was already the documented way past the budget.
+  `scripts/check_upstreams.py` treats 7.2.0 as the verified REA.
+- Test-only: `ruff` 0.17.8 (`requirements-test.txt`). Its new default-on rules are preview-only, and the kit
+  lint passes unchanged.
+- `upstreams.json` records the tested versions.
+
 ## 1.28.0 (2026-12-15)
 
 One agent entry command, a seconds-long no-op reinstall, age-based rollback pruning, and Windows

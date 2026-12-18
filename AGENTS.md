@@ -42,7 +42,7 @@ The user installs once (`install.cmd`) and then asks. Do not hand the user a com
 ## REA first, Craft Anything for the gaps
 
 1. For a target you have not looked at, `re-triage <target>` first (`--run` adds the quick read-only readers and keeps their output under `sandbox/work/<name>-<hash>/triage`; it never executes the target). A tool listed as not installed is a fact to report or fix, not a reason to stop.
-2. REA is the default for depth: `rea list-procedures` / `rea function <path> <address>`, or its MCP session (`rea-mcp.cmd`). REA 7.1.0 also reads Go and .NET assemblies, IL2CPP metadata, WebAssembly, compiled Python, event logs, shortcuts, SQLite, model weights, NuGet/VSIX, ISO and pcap; `re-triage` names the subcommand. Pass `--json`; past REA's 32 KB budget use `--detail complete` or `--evidence_output <file>`.
+2. REA is the default for depth: `rea list-procedures` / `rea function <path> <address>`, or its MCP session (`rea-mcp.cmd`). REA 7.2.0 also reads Go and .NET assemblies, IL2CPP metadata, WebAssembly, compiled Python, event logs, shortcuts, SQLite, model weights, NuGet/VSIX, ISO and pcap; `re-triage` names the subcommand. Pass `--json`; past REA's 32 KB budget use `--detail complete` or `--evidence_output <file>`.
 3. Craft Anything (`craft-anything-cli.cmd`, `craft-anything-cli.cmd mcp` for agents) is the quick function inventory and the clean-room study and rebuild tool (`docs/clean-room.md`). It does not replace REA for binary depth.
 
 ## Which tool
