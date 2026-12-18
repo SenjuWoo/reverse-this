@@ -1,0 +1,118 @@
+{
+  "schema": 1,
+  "owner": "reverse-this",
+  "upstreams": [
+    {
+      "id": "ghidra",
+      "kind": "github-release",
+      "source": "NationalSecurityAgency/ghidra",
+      "tested": "12.2",
+      "adopt": "docs/compatibility.md",
+      "note": "Catalog installs the current release; 12.2 is the tested build, and REA needs 12.x >= 12.2."
+    },
+    {
+      "id": "ghidra-mcp",
+      "kind": "github-release",
+      "source": "LaurieWired/GhidraMCP",
+      "tested": "2.0",
+      "adopt": "docs/compatibility.md",
+      "note": "Optional bridge; 2.0 is the version the probe in ghidra-mcp-up was reviewed against."
+    },
+    {
+      "id": "rea-agents",
+      "kind": "npm",
+      "source": "rea-agents",
+      "tested": "7.1.0",
+      "adopt": "catalog/tools.json",
+      "note": "Exact pin with integrity hash; bump only after rea doctor and a real analysis pass."
+    },
+    {
+      "id": "reverse-api-engineer",
+      "kind": "pypi",
+      "source": "reverse-api-engineer",
+      "tested": "0.17.0",
+      "adopt": "catalog/tools.json",
+      "note": "Exact pin; the vendored agent skill comes from the same tag."
+    },
+    {
+      "id": "cpp2il",
+      "kind": "manual",
+      "source": "https://github.com/SamboyCoding/Cpp2IL/releases",
+      "tested": "2022.1.0-pre-release.21",
+      "adopt": "catalog/tools.json",
+      "note": "Pinned pre-release; /releases/latest resolves to stable 2022.0.7, which predates Unity 6 metadata, so look on the releases page for a newer 2022.1.0-pre-release.N with binaries."
+    },
+    {
+      "id": "ilspy",
+      "kind": "github-release",
+      "source": "icsharpcode/ILSpy",
+      "tested": "11.3",
+      "adopt": "docs/compatibility.md",
+      "note": "Catalog installs the current release; 11.3 is the last reviewed."
+    },
+    {
+      "id": "fmodel-mcp",
+      "kind": "github-release",
+      "source": "MayankS-Code/fmodel-mcp",
+      "tested": "1.2.0",
+      "adopt": "docs/compatibility.md",
+      "note": "Catalog installs the current release, digest-checked; 1.2.0 is the last reviewed."
+    },
+    {
+      "id": "capstone",
+      "kind": "pypi",
+      "source": "capstone",
+      "tested": "5.0.9",
+      "adopt": "requirements-test.txt",
+      "note": "Pinned for the AOB regression fixtures."
+    },
+    {
+      "id": "ruff",
+      "kind": "pypi",
+      "source": "ruff",
+      "tested": "0.17.6",
+      "adopt": "requirements-test.txt",
+      "note": "Pinned lint tool."
+    },
+    {
+      "id": "ilspycmd",
+      "kind": "manual",
+      "source": "https://www.nuget.org/packages/ilspycmd",
+      "tested": "11.3.0.10298",
+      "adopt": "docs/compatibility.md",
+      "note": "NuGet dotnet tool, installed unpinned; version shows in the compatibility table."
+    },
+    {
+      "id": "jdk",
+      "kind": "manual",
+      "source": "Microsoft Build of OpenJDK (winget Microsoft.OpenJDK.25)",
+      "tested": "25",
+      "adopt": "docs/compatibility.md",
+      "note": "Version shows in the compatibility table; Ghidra 12.2 declares a minimum of 25."
+    },
+    {
+      "id": "dotnet-sdk",
+      "kind": "manual",
+      "source": "https://dotnet.microsoft.com/download",
+      "tested": "10",
+      "adopt": "docs/compatibility.md",
+      "note": "ilspycmd needs the .NET 10 SDK; version shows in the compatibility table."
+    },
+    {
+      "id": "psscriptanalyzer",
+      "kind": "manual",
+      "source": "https://www.powershellgallery.com/packages/PSScriptAnalyzer",
+      "tested": "1.25.0",
+      "adopt": ".github/workflows/ci.yml",
+      "note": "Pinned lint module; version shows in the CI install step."
+    },
+    {
+      "id": "reverse-api-engineer-skill",
+      "kind": "github-release",
+      "source": "kalil0321/reverse-api-engineer",
+      "tested": "v0.17.0",
+      "adopt": "skills/reverse-api-engineer/UPSTREAM.md",
+      "note": "Vendored agent skill, byte-identical to the tag; diff it when the pin moves."
+    }
+  ]
+}
