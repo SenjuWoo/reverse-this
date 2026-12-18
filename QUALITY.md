@@ -4,10 +4,10 @@ How good the current version really is, scored from evidence. "Done" means the
 tasks are finished; this file says whether the result is good. Re-assess after
 every release or any change that touches what is scored here.
 
-Version: 1.28.1
+Version: 1.28.2
 Commit: 3258a58
-Date: 2026-12-17
-Assessor: pin-update session for 1.28.1 (REA 7.2.0, ruff 0.17.8), from REA's documented isolated-install gate (doctor, a real analysis, MCP doctor) and the full gate on the release commit; the 1.28.0 scores stand for everything the pins do not touch
+Date: 2026-12-18
+Assessor: claude-opus-5-5, learning-loop pass for 1.28.2: only `AGENTS.md` text and the changelog changed, checked by the contract tests in the quick gate and by CI; the 1.28.1 scores and runs stand for everything else
 Verdict: usable-with-gaps
 Bar: Mature single-purpose analysis CLIs (REA's own doctor and evidence envelopes, Detect It Easy / pefile for PE facts, ruff/gh for JSON CLIs and lint discipline); no comparable all-in-one Windows analysis workbench was benchmarked
 

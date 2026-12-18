@@ -22,7 +22,7 @@ Every command accepts `--json`. Exit codes: 0 ok, 1 failed, 2 usage, 3 kit or to
 3. If no owner pointer exists, this source directory is the initial kit root. Run `powershell -NoProfile -ExecutionPolicy Bypass -File .\Install-Modkit.ps1` when installation is needed (`-Only <id>` for one tool).
 4. Stop if none of those exist and ask for the kit root. Do not scan `Program Files`, Downloads, or a personal tools dump.
 
-Installer flags, update and rollback rules, the 12 h release-lookup cache and maintenance (`maintain.cmd`, dry-run by default) are in `docs/standalone.md`.
+Installer flags, updates, rollback, the 12 h release-lookup cache and `maintain.cmd` (dry-run by default): `docs/standalone.md`.
 
 ## Run it yourself
 
@@ -65,7 +65,7 @@ Call the shim, not the jar or script: shims bind the runtime the installer recor
 
 ## Composition
 
-This repository is the optional binary analysis layer: REA, the analysis catalog, `sandbox/bin` shims, the target workspace and the encyclopedia. Provider setup, shared runtimes, general skills and GitHub routing belong to the [Starter Bundle](https://github.com/SenjuWoo/Ultimate-AI-Starter-Bundle); Skyrim work belongs to Skyrim Forge. Reuse `UABS_PYTHON`, `UABS_TOOL_ROOTS` and an existing `um`; do not edit another owner's settings. Mod loop and field notes: https://github.com/rehan-remade/universal-modder. Details: `docs/companions.md`.
+This repository is the optional binary analysis layer: REA, the analysis catalog, `sandbox/bin` shims, the target workspace and the encyclopedia. Provider setup, shared runtimes, general skills and GitHub routing belong to the [Starter Bundle](https://github.com/SenjuWoo/Ultimate-AI-Starter-Bundle); Skyrim work belongs to Skyrim Forge. Reuse `UABS_PYTHON`, `UABS_TOOL_ROOTS` and an existing `um`; do not edit another owner's settings. Read `lesson-inbox/` first, take each lesson on its merits (a defect gets a test) and close it with the bundle's `lesson.py done <file> --into <where>`; what you learn about another owner's tool, forge or skill that the next agent should not rediscover goes to its owner via `lesson.py drop <owner>`. Mod loop and field notes: https://github.com/rehan-remade/universal-modder. Details: `docs/companions.md`.
 
 ## Safety
 
@@ -81,7 +81,7 @@ Before substantive target edits, establish one source project with `WORKSPACE_OW
 
 New work stays local/private until publication is requested. "Put it on GitHub" means public and MIT for original work by default, subject to third-party rights and platform terms; preserve existing licences and explicit choices. Generic publication uses the appropriate destination (normally Nexus Mods for Skyrim). A mod needing no compilation does not get a duplicate GitHub repository by default; add source hosting when requested or needed for development.
 
-Target releases contain runtime product/mod files and required licences; keep changelogs, ownership/progress files, decompilation notes, tests and backups outside deployment ZIPs. Kit AGENTS/CLAUDE and docs are usage instructions, not target payloads.
+Target releases contain runtime product/mod files and required licences; keep changelogs, ownership/progress files, decompilation notes, tests and backups outside deployment ZIPs.
 
 ## Releasing this kit
 
