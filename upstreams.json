@@ -22,7 +22,7 @@
       "id": "rea-agents",
       "kind": "npm",
       "source": "rea-agents",
-      "tested": "7.1.0",
+      "tested": "7.2.0",
       "adopt": "catalog/tools.json",
       "note": "Exact pin with integrity hash; bump only after rea doctor and a real analysis pass."
     },
@@ -70,7 +70,7 @@
       "id": "ruff",
       "kind": "pypi",
       "source": "ruff",
-      "tested": "0.17.6",
+      "tested": "0.17.8",
       "adopt": "requirements-test.txt",
       "note": "Pinned lint tool."
     },

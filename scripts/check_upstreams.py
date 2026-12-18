@@ -24,7 +24,7 @@ STATE = ROOT / "sandbox" / "installed.json"
 CATALOG = ROOT / "catalog" / "tools.json"
 TEST_PIN = ROOT / "requirements-test.txt"
 
-BASELINES = {"dotnet": "10", "capstone": "5.0.9", "rea": "7.1.0", "java": "25"}
+BASELINES = {"dotnet": "10", "capstone": "5.0.9", "rea": "7.2.0", "java": "25"}
 ENDPOINTS = {
     "ghidra": "https://api.github.com/repos/NationalSecurityAgency/ghidra/releases/latest",
     "ghidra-mcp": "https://api.github.com/repos/LaurieWired/GhidraMCP/releases/latest",
@@ -35,10 +35,10 @@ ENDPOINTS = {
     "capstone": "https://pypi.org/pypi/capstone/json",
     "java": None,
 }
-# REA 7.1.0 admits Ghidra 12.x >= 12.2 only: its bridge calls the four-argument
+# REA 7.2.0 admits Ghidra 12.x >= 12.2 only: its bridge calls the four-argument
 # PrototypeModel.getStorageLocations added in 12.2, and 12.1 is refused. The kit
 # Ghidra 12.2 declares JDK 25 as its minimum, so 25 is the verified major.
-REA_STABLE = (7, 1, 0)
+REA_STABLE = (7, 2, 0)
 REA_GHIDRA_LINE = (12, 2)
 REA_JAVA_MAJOR = 25
 
