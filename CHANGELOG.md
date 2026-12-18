@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.28.2 (2026-12-18)
+
+Agent contract: the learning loop.
+
+- `AGENTS.md` now tells an agent to read `lesson-inbox/` before working, take each lesson on its merits
+  and close it with the Starter Bundle's `lesson.py done`, and to hand anything learned about another
+  owner's tool, forge or skill that the next agent should not rediscover to that owner with
+  `lesson.py drop <owner>`. The installer-flags pointer and the target-release paragraph were tightened
+  to keep the contract under its size ceiling. No kit behaviour change.
+
 ## 1.28.1 (2026-12-17)
 
 Pin updates: REA 7.2.0 and ruff 0.17.8.
