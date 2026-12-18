@@ -1,20 +1,21 @@
-# Reverse THIS! state (2026-12-15)
+# Reverse THIS! state (2026-12-17)
 
 - Goal: one Windows binary-analysis and modding workbench with stable `sandbox/bin` shims, one owner kit and preserved private targets.
-- Version: 1.28.0, released as v1.28.0 from 33610b4 (https://github.com/SenjuWoo/reverse-this/releases/tag/v1.28.0). 98 catalog tools.
+- Version: 1.28.1, released as v1.28.1 from 6addbb8 (https://github.com/SenjuWoo/reverse-this/releases/tag/v1.28.1). 98 catalog tools.
 - Agent entry: `sandbox/bin/rethis.cmd plan|triage|doctor` (`kit/rethis.py`); JSON on stdout, `--json` everywhere, exit 0/1/2/3, listings under 8 KB. Opt-in MCP bridge `sandbox/bin/forge-mcp.cmd` (`kit/forge_mcp.py`).
 - Verify: `python scripts/verify.py` (full gate, 26 checks, ends with a `failures` list) - `--quick` about 15 s; `--live` adds Doctor and tool smoke on the installed kit. Run it in the foreground. Windows PowerShell 5.1 and PowerShell 7.7 are both installed here; the gate is run from a PowerShell 7 parent and its children run under 5.1 with the inherited PowerShell 7 module path removed.
 - Run: `install.cmd` or `powershell -NoProfile -ExecutionPolicy Bypass -File Install-Modkit.ps1`; health: `rethis doctor`, `-Doctor` or `-Doctor -Json`. Logs: `sandbox/log/modkit.log`; last run: `sandbox/last-run.json`; release-lookup cache: `sandbox/cache/resolve.json` (12 h).
 - Release: `docs/RELEASE.md` (bump, gate, push; release.yml tags after green CI; compare asset hash; reinstall changed ids; doctor).
 
-## Last known-good: v1.28.0 (2026-12-15)
+## Last known-good: v1.28.1 (2026-12-17)
 
-- Commit 33610b4 on `main`: ci run 49648017926 (catalog, installer under Windows PowerShell 5.1 and PowerShell 7) and CodeQL (actions, python, c-cpp) green; release run 49648485375 built twice, attested and published. Open Dependabot, code-scanning and secret-scanning alerts: 0.
-- `Reverse-This-1.28.0.zip` SHA-256 `76a3abf48281e5ee79c50f68568d7892ce6f68d9695d6e325b112f85d0fc764f` (686,484 bytes) equals `SHA256SUMS.txt`, a local `python scripts/build_release.py <zip> --commit v1.28.0` and the build attestation for 33610b4.
-- Live kit: the documented `Install-Modkit.ps1 -Only rethis,triage` under Windows PowerShell 5.1 ok=2; a full no-op reinstall of every installed id took 6.8 s ("94 cached, 0 fetched", ok=96 failed=0). A cold-disk run re-hashes about 1.5 GB and takes minutes.
-- `rethis doctor --json`: ok, 98 ok, 0 failed, 0 not installed, no script drift (5 s); every installed kit script equals its `kit/` source by SHA-256.
+- Pin update only: `rea` 7.1.0 -> 7.2.0 (exact npm pin + integrity) and test-only `ruff` 0.17.6 -> 0.17.8; `upstreams.json` records both. REA passed the documented gate in an isolated install first: `rea doctor --provider ghidra` healthy (Ghidra 12.2, JDK 25), read-only `notepad.exe` `list-procedures` 853 procedures, `rea mcp doctor` healthy (288 tools, 6 prompts). Under heavy load from other jobs on this machine the first analysis hit REA's default 330 s startup deadline; with `REA_GHIDRA_STARTUP_TIMEOUT_MS` raised it finished in 401 s.
+- `python scripts/verify.py` 26 passed on 3258a58 (ruff 0.17.8). Commit 6addbb8 on `main`: ci run 50215623880 (catalog, installer under Windows PowerShell 5.1 and PowerShell 7) and CodeQL run 50215622493 (actions, python, c-cpp) green; release run 50216108873 built twice, attested and published v1.28.1. Open secret-scanning alerts: 0 (Dependabot and code-scanning counts not read: API rate limit).
+- `Reverse-This-1.28.1.zip` SHA-256 `90af9dda0688a92057f63a57ef055f26750067ba39522723b1dd6bafe20af359` (686,484 bytes) equals `SHA256SUMS.txt`, a local `python scripts/build_release.py <zip> --commit v1.28.1` and the build attestation for 6addbb8.
+- Live kit: the documented `Install-Modkit.ps1 -Only rea` under Windows PowerShell 5.1 ok=1 failed=0 (about 4 min on the hard disk, most of it the rollback copy of the 242 MB tree); `sandbox\bin\rea.cmd --version` 7.2.0, `rea doctor --provider ghidra` healthy, `rea-mcp.cmd doctor` healthy (7.2.0, 119 tools with the kit's default families). An `rea mcp` server an agent app started before the install keeps running the old code until that app restarts it.
+- `rethis doctor --json`: ok, kit 1.28.1, 98 ok, 0 failed, 0 not installed, no script drift.
 
-## Live kit on this machine (2026-12-15)
+## Live kit on this machine (2026-12-17)
 
 - This checkout is the owner kit (`%LOCALAPPDATA%\ReverseThis\kit.json`) on a hard disk.
 - Ghidra 12.2 on Microsoft JDK 25; `rea` 7.2.0 (exact npm pin); `reverse-api-engineer` 0.17.0; Craft Anything 0.7.0 (`deep_mode = true`, carried `CraftAnythingData`); `fmodel-mcp` 1.2.0.
