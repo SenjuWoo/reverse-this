@@ -70,7 +70,7 @@ sandbox\bin\re-triage.cmd <file> --run --timeout 60     # seconds per analyzer (
 
 `--run` keeps results under `sandbox/work/<name>-<hash>/triage` unless you pass `--out`. `--timeout` ends the whole process tree a shim started. A tool listed as not installed is a fact to report or fix with `Install-Modkit.ps1 -Only <id>`, not a reason to stop.
 
-Agents use one entry command, `sandbox\bin\rethis.cmd` (`kit/rethis.py`): `plan "<what you want to reverse>"` ranks the analyzers that fit with the exact next command, `triage` is `re-triage`, and `doctor` is a bounded health summary (`--full` for the whole Doctor document). Every command accepts `--json`; listings stay under 8 KB. The contract is in [AGENTS.md](AGENTS.md#start-here).
+Agents use one entry command, `sandbox\bin\rethis.cmd` (`kit/rethis.py`): `plan "<what you want to reverse>"` ranks the analyzers that fit with the exact next command, `unity-export` turns a Unity bundle or game into GLB, PNG, audio and JSON files without a GUI, `triage` is `re-triage`, and `doctor` is a bounded health summary (`--full` for the whole Doctor document). Every command accepts `--json`; listings stay under 8 KB. The contract is in [AGENTS.md](AGENTS.md#start-here).
 
 ![Terminal: re-triage notepad.exe --run --out triage runs pe-recon, diec and rz-bin, each with exit 0 and its time in seconds; capa, floss, analyzeHeadless, rea, x64dbg and yara are listed with ran false; the summary shows ran pe-recon, diec, rz-bin, failed empty and executed_target false](assets/presentation/screenshot-run.png)
 

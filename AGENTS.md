@@ -8,9 +8,10 @@ The `sandbox` directory is not process isolation. Tools and targets inherit the 
 
 One entry command, JSON on stdout (indented at a terminal, compact in a pipe):
 
-- `sandbox/bin/rethis.cmd plan "<what you want to reverse>"`: the analyzers that fit, REA first for native code, each with the exact next command. An installed tool without a shim (loaders, SDKs) gets `drop-in: <folder>`; only a tool that is not installed gets an `Install-Modkit.ps1 -Only <id>` line.
+- `sandbox/bin/rethis.cmd plan "<what you want to reverse>"`: the analyzers that fit, each with the command to run (its real arguments; fill in `<...>`). An empty list means the kit has no tool for the job. An installed tool without a shim (loaders, SDKs) gets `drop-in: <folder>`; only a tool that is not installed gets an `Install-Modkit.ps1 -Only <id>` line.
 - `sandbox/bin/rethis.cmd triage <file-or-folder> [--run]` (same as `re-triage`): reads the bytes and names the route.
 - `sandbox/bin/rethis.cmd doctor`: kit health summary (counts, failures with cause and fix, drift of the kit's own installed scripts by SHA-256); `--full` returns the whole document.
+- `sandbox/bin/rethis.cmd unity-export <bundle-or-game-folder> <new-folder> [--project]`: Unity assets as GLB, PNG, audio and JSON (or an editable project) without a GUI.
 - `rethis capabilities [command]` lists every command; `rethis tools <words>` searches the catalog; `rethis run <shim> [args]` runs one shim with a bounded wait.
 
 Every command accepts `--json`. Exit codes: 0 ok, 1 failed, 2 usage, 3 kit or tool not found. A usage error is one JSON envelope on stdout (`error`, `fix`, `next`), stderr empty. `--version` and `--help` never start anything. Listings stay under 8 KB unless `--full`. Without the shim (an older kit, a bare checkout): `python kit/rethis.py <command>`. Opt-in MCP bridge: `sandbox/bin/forge-mcp.cmd` (`python kit/forge_mcp.py` in a checkout; stdio; `plan`, `capabilities`, `doctor`, `run`; `--check` self-tests), never started automatically. In a source checkout, `tests/test_agent_contract.py` holds these claims to the CLI.
@@ -54,7 +55,7 @@ The user installs once (`install.cmd`) and then asks. Do not hand the user a com
 | Unknown target | `sandbox/bin/re-triage.cmd` |
 | Native analysis | `rea.cmd` (agents: `rea-mcp.cmd`), `analyzeHeadless.cmd`, `ghidra.cmd` |
 | .NET | `ilspycmd.cmd`, `dnspy.cmd` |
-| Unity | `cpp2il.cmd` (v23-v39), `il2cppdumper.cmd` (v16-v31), `assetripper.cmd`, loaders under `sandbox/tools` |
+| Unity | `cpp2il.cmd` (v23-v39), `il2cppdumper.cmd` (v16-v31), `rethis.cmd unity-export`, loaders under `sandbox/tools` |
 | Unreal | `fmodel.cmd`, `fmodel-mcp.cmd --config <json>` (`docs/unreal-mcp.md`), `repak.cmd`, `retoc.cmd` |
 | Android / Java | `jadx.cmd`, `apktool.cmd`, `vineflower.cmd` |
 | PE facts, signatures | `pe-recon.cmd`, `aob-gen.cmd`, `diec.cmd`, `capa.cmd` |
@@ -75,13 +76,9 @@ Do not commit or publish game files or decompiled output. Native decompilers out
 
 Read `sandbox/last-run.json` (`ok`/`failed` ids), then `sandbox/log/modkit.log`. Fix the failed id, or re-run with `-Only <id> -DebugLog`. A missing shim means the archive lacked the expected executable; use `sandbox/installed.json` and the unpacked folder instead of guessing another install. In a source checkout, `python scripts/verify.py` runs every check and ends with a `failures` list (`--quick` while iterating).
 
-## Target project ownership and publication
+## Target project ownership
 
-Before substantive target edits, establish one source project with `WORKSPACE_OWNERSHIP.md`; preserve existing records, source layout and repository. The kit owner and target project are different owners. When available, use workspace-organization/ensure_ownership.py; otherwise create the same explicit record before writing. Do not publish extracted third-party code or assets by assumption.
-
-New work stays local/private until publication is requested. "Put it on GitHub" means public and MIT for original work by default, subject to third-party rights and platform terms; preserve existing licences and explicit choices. Generic publication uses the appropriate destination (normally Nexus Mods for Skyrim). A mod needing no compilation does not get a duplicate GitHub repository by default; add source hosting when requested or needed for development.
-
-Target releases contain runtime product/mod files and required licences; keep changelogs, ownership/progress files, decompilation notes, tests and backups outside deployment ZIPs.
+The kit and the project you analyse for have different owners. Before substantive target edits, find or create that project's `WORKSPACE_OWNERSHIP.md` and keep its layout and repository. Work stays local until the user asks to publish; a target release holds runtime files and required licences only, never decompiled output, notes or backups.
 
 ## Releasing this kit
 

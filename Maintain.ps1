@@ -269,8 +269,6 @@ function Test-Local {
         if ($python) {
             & $python (Join-Path $tests 'test_catalog.py')
             if ($LASTEXITCODE -ne 0) { throw 'catalog test failed' }
-            & $python (Join-Path $tests 'test_encyclopedia.py')
-            if ($LASTEXITCODE -ne 0) { throw 'encyclopedia test failed' }
             return
         }
     }

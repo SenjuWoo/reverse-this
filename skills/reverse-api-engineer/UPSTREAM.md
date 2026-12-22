@@ -1,9 +1,9 @@
 # Upstream agent skill (vendored, unmodified)
 
 - Source: https://github.com/kalil0321/reverse-api-engineer, `skills/reverse-api-engineer`
-- Tag `v0.17.0`, commit `5868caea31f0f50442a716a6a1a993f049a525a6` (byte-identical to the v0.16.0 skill)
+- Tag `v0.18.0`, commit `01ad830c44f516a4d520d0ac2f31b022d7b59deb` (byte-identical to the v0.16.0 skill)
 - Licence: MIT, copied as `LICENSE` in this folder
-- Matches the CLI pin in `catalog/tools.json` (`reverse-api-engineer` 0.17.0)
+- Matches the CLI pin in `catalog/tools.json` (`reverse-api-engineer` 0.18.0)
 
 `SKILL.md` and `references/` are byte-for-byte upstream so a later pin can be
 diffed directly. Kit-specific differences:
@@ -21,4 +21,4 @@ diffed directly. Kit-specific differences:
 Agents reach this skill through the Starter Bundle's `reverse-engineering`
 skill and `docs/web-api.md`; Reverse THIS! does not install it into provider
 skill folders. To refresh: change the pin, fetch the same folder at the new
-tag, diff, rerun `tests/test_web_api.py` and the dry runs in `docs/web-api.md`.
+tag, diff, rerun `tests/test_catalog.py` and the dry runs in `docs/web-api.md`.

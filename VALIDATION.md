@@ -4,10 +4,10 @@ One command runs every check and ends with a `failures` list (check, file, one-l
 
 | Gate | Command |
 |---|---|
-| Everything CI requires (15 Python suites, `-SelfTest`, `-Plan`, 7 PowerShell suites, ruff and PSScriptAnalyzer lint) | `python scripts/verify.py` |
+| Everything CI requires (the Python suites, `-SelfTest`, `-Plan`, 7 PowerShell suites, ruff and PSScriptAnalyzer lint) | `python scripts/verify.py` |
 | Lint alone (exit 77, reported as skipped, when the analyzer is missing; `RT_LINT_REQUIRED=1` makes that a failure, as CI's Windows jobs do) | `python scripts/lint.py python`, `python scripts/lint.py powershell` |
 | Fast offline subset while iterating (about 5 s) | `python scripts/verify.py --quick` |
-| Full gate plus the installed kit (Doctor, tool smoke) | `python scripts/verify.py --live` |
+| Full gate plus the installed kit (Doctor, tool smoke, and every command `triage` and `plan` hand out checked against the installed tool's own help) | `python scripts/verify.py --live` |
 | Named checks, or the table itself | `python scripts/verify.py --only triage,catalog`, `--list` |
 | Machine-readable result | `python scripts/verify.py --json` |
 | Under PowerShell 7 | `python scripts/verify.py --pshost pwsh` (CI runs both hosts) |

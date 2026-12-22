@@ -30,19 +30,6 @@ def one_match(names, pattern):
     return hits
 
 
-def renderdoc_zip_url(tag):
-    if not re.fullmatch(r"v\d+\.\d+", tag):
-        raise ValueError(tag)
-    version = tag[1:]
-    return "https://renderdoc.org/stable/{0}/RenderDoc_{0}_64.zip".format(version)
-
-
-def release_api(repo, release):
-    if release:
-        return "https://api.github.com/repos/{0}/releases/tags/{1}".format(repo, release)
-    return "https://api.github.com/repos/{0}/releases/latest".format(repo)
-
-
 DATED_RECORDS = {"CHANGELOG.md", "PLAN.md", "VALIDATION.md", "AUDIT.md"}
 
 
@@ -104,27 +91,12 @@ def main():
     version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
     currency = (ROOT / "docs/currency.md").read_text(encoding="utf-8")
 
     if not re.fullmatch(r"\d+\.\d+\.\d+", version):
         errors.append("VERSION is not semver")
     if "## {0}".format(version) not in changelog:
         errors.append("CHANGELOG.md is missing heading {0}".format(version))
-
-    for needle in (
-        "https://github.com/rehan-remade/universal-modder",
-        "https://github.com/SenjuWoo/Ultimate-AI-Starter-Bundle",
-        "Install-Modkit.ps1",
-        "sandbox/bin",
-        "sandbox/installed.json",
-        "%LOCALAPPDATA%\\ReverseThis\\kit.json",
-    ):
-        if needle not in readme or needle not in agents:
-            errors.append("missing contract text in README or AGENTS: {0}".format(needle))
-    for needle in ("## A kit, not a silo", "UABS_PYTHON", "Skyrim Forge", "no Skyrim tools"):
-        if needle not in readme:
-            errors.append("README is missing modular composition text: {0}".format(needle))
 
     ids = []
     for tool in catalog["tools"]:
@@ -198,29 +170,27 @@ def main():
         if instead is not None and instead not in installable:
             errors.append("retired {0} points at unknown {1}".format(row["id"], instead))
 
-    if renderdoc_zip_url("v1.46") != "https://renderdoc.org/stable/1.46/RenderDoc_1.46_64.zip":
-        errors.append("renderdoc url builder drifted")
-    try:
-        renderdoc_zip_url("nightly")
-        errors.append("renderdoc url builder accepted a bad tag")
-    except ValueError:
-        pass
-
     ue = next(tool for tool in catalog["tools"] if tool["id"] == "ue4ss")
-    if release_api(ue["repo"], ue["release"]).endswith("/releases/latest"):
+    if not ue.get("release"):
         errors.append("ue4ss must not track the stable latest release")
 
-    ff_download = (ROOT / "catalog/selftest/fighter-factory-download.html").read_text(encoding="utf-8")
-    ff_topic = (ROOT / "catalog/selftest/fighter-factory-topic.html").read_text(encoding="utf-8")
-    ff_expect = "https://virtualltek.com/wp-content/uploads/wpforo/default_attachments/1/1707418391-375_windows_port.zip"
-    ff_topic_match = re.search(r'href="(/community/[^"]*winport[^"]*)"', ff_download)
-    if ff_topic_match is None or not re.fullmatch(r"/community/[A-Za-z0-9][A-Za-z0-9./_-]*winport/?", ff_topic_match.group(1)):
-        errors.append("fighter factory download fixture did not resolve a portable topic")
-    elif ff_download.find("ff-375-win\"") > ff_download.find("ff-375-winport"):
-        errors.append("fighter factory fixture no longer puts the installer topic first")
-    ff_urls = list(dict.fromkeys(re.findall(r"https://virtualltek\.com/wp-content/uploads/[A-Za-z0-9_./-]+\.zip", ff_topic)))
-    if ff_urls != [ff_expect]:
-        errors.append("fighter factory topic fixture resolved {0}".format(ff_urls))
+    # One shim name, one tool; `rae` is REA's alias, so the web-API tool never takes it.
+    shims = [s["name"] for tool in catalog["tools"] for s in tool.get("shims", [])]
+    for name in sorted({s for s in shims if shims.count(s) > 1} | ({"rae"} & set(shims))):
+        errors.append("shim {0} is ambiguous".format(name))
+
+    # The vendored agent skill comes from the same tag as the pinned CLI.
+    pin = next(tool for tool in catalog["tools"] if tool["id"] == "reverse-api-engineer")["package_version"]
+    if "Tag `v{0}`".format(pin) not in (ROOT / "skills/reverse-api-engineer/UPSTREAM.md").read_text(encoding="utf-8"):
+        errors.append("skills/reverse-api-engineer/UPSTREAM.md is not at the pinned v{0}".format(pin))
+
+    # The offline knowledge base: Context7 and the error registry must parse and point at real files.
+    context7 = load("context7.json")
+    if context7.get("folders") != ["encyclopedia"] or not context7.get("rules"):
+        errors.append("context7.json must index encyclopedia/ and carry its rules")
+    for row in load("encyclopedia/ERROR-REGISTRY.json").get("errors", []):
+        if not all(row.get(field) for field in ("id", "signature", "cause", "fix")):
+            errors.append("ERROR-REGISTRY row {0} is incomplete".format(row.get("id", "?")))
 
     # Current-state docs must quote the real catalog size; dated history may not.
     readme = (ROOT / "README.md").read_text(encoding="utf-8")

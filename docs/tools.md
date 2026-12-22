@@ -10,7 +10,8 @@ The job-to-command table for a format you already know. For a target you have no
 | .NET debug or edit | `sandbox/bin/dnspy.cmd` |
 | IL2CPP metadata v16-v31 | `sandbox/bin/il2cppdumper.cmd` |
 | IL2CPP metadata v23-v39 (Unity 6) | `sandbox/bin/cpp2il.cmd --game-path <game> --output-as dummydll --output-to <out>` |
-| Unity extract | `sandbox/bin/assetripper.cmd` and `sandbox/tools/uabea` |
+| Unity assets to files, no GUI | `sandbox/bin/rethis.cmd unity-export <bundle, .assets or game folder> <new-folder>` (GLB, PNG, audio, JSON; `--project` for an editable Unity project). It drives AssetRipper, whose own `assetripper.cmd` takes no file argument: it is a local web app |
+| Unity edit one asset (GUI) | `sandbox/tools/uabea` |
 | Unity Mono loader | `sandbox/tools/bepinex5` |
 | Unity IL2CPP loader | `sandbox/tools/melonloader` |
 | Unity live inspector | the matching folder under `sandbox/tools/unityexplorer-*` |
@@ -27,7 +28,7 @@ The job-to-command table for a format you already know. For a target you have no
 | REDengine edit | `sandbox/bin/wolvenkit.cmd`; scripted work with `wolvenkit-cli.cmd` |
 | FromSoftware mod loading | `sandbox/bin/modengine2.cmd` |
 | FromSoftware params/maps | `sandbox/bin/smithbox.cmd` |
-| GameMaker `data.win` | `sandbox/bin/undertalemodtool.cmd` or `utmt-cli.cmd` |
+| GameMaker `data.win` | `sandbox/bin/utmt-cli.cmd dump <data.win> -c UMT_DUMP_ALL -s -o <out>` (`load <data.win> -s <script.csx> -o <new.win>` patches); GUI `undertalemodtool.cmd` |
 | Switch NSP/XCI/NCA/RomFS | `sandbox/bin/nstool.cmd` |
 | Switch BNTX/common formats | `sandbox/bin/switch-toolbox.cmd` |
 | League `.wad.client` | `sandbox/bin/wadtools.cmd` |

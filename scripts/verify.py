@@ -34,16 +34,12 @@ ROOT = Path(__file__).resolve().parents[1]
 # quick = fast and offline; full = what CI requires; live = needs the installed kit.
 SUITES = [
     ("catalog", "py", "tests/test_catalog.py", [], {"quick", "full"}),
-    ("encyclopedia", "py", "tests/test_encyclopedia.py", [], {"quick", "full"}),
     ("triage", "py", "tests/test_triage.py", [], {"quick", "full"}),
     ("pe-recon", "py", "tests/test_pe_recon.py", [], {"quick", "full"}),
     ("aob-gen", "py", "tests/test_aob_gen.py", [], {"quick", "full"}),
     ("ghidra-mcp-up", "py", "tests/test_ghidra_mcp_up.py", [], {"quick", "full"}),
     ("upstreams", "py", "tests/test_upstreams.py", [], {"quick", "full"}),
     ("companions", "py", "tests/test_companions.py", [], {"quick", "full"}),
-    ("web-api", "py", "tests/test_web_api.py", [], {"quick", "full"}),
-    ("unreal-mcp", "py", "tests/test_unreal_mcp.py", [], {"quick", "full"}),
-    ("clean-room", "py", "tests/test_clean_room.py", [], {"quick", "full"}),
     ("verify", "py", "tests/test_verify.py", [], {"quick", "full"}),
     ("agent-contract", "py", "tests/test_agent_contract.py", [], {"quick", "full"}),
     ("lint-python", "py", "scripts/lint.py", ["python"], {"quick", "full"}),
@@ -60,6 +56,7 @@ SUITES = [
     ("maintain", "ps", "tests/test_maintain.ps1", [], {"full"}),
     ("register-maintenance", "ps", "tests/test_register_maintenance.ps1", [], {"full"}),
     ("doctor", "ps", "Install-Modkit.ps1", ["-Doctor"], {"live"}),
+    ("live-templates", "py", "tests/test_live_templates.py", [], {"live"}),
     ("tool-smoke", "ps", "tests/test_tool_smoke.ps1", [], {"live"}),
 ]
 

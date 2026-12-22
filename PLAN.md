@@ -15,6 +15,6 @@ Open work only. Finished work is in `CHANGELOG.md`; the current state is in `STA
 ## Standing items
 
 1. Track rea-agents releases; bump the exact pin only after an isolated install plus `rea doctor`, a real analysis and `rea mcp doctor` pass.
-2. Track Craft Anything releases; bump the asset pattern when upstream changes the portable zip name, and re-run the `clean-room` check.
+2. Track Craft Anything releases; bump the asset pattern when upstream changes the portable zip name, and re-run the `catalog` check.
 3. Keep sibling owners (`Ai tools` Forges, Unity MCPs, Blender, `Bundle-Splits`) as documented links, not copied toolchains.
 4. Keep this file to open work only; finished work goes to `CHANGELOG.md`.

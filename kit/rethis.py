@@ -5,6 +5,7 @@
     rethis triage <file-or-folder> [--run]      identify a target (same as re-triage)
     rethis tools [query] [--installed]          search the catalog, with installed state and shim
     rethis run <shim> [args...]                 run one sandbox/bin shim with a bounded wait
+    rethis unity-export <source> <new-folder>   Unity bundle or game to GLB/PNG/audio/JSON, headless
     rethis doctor [--full]                      kit health summary (Install-Modkit.ps1 -Doctor -Json)
     rethis capabilities [command] [--full]      every command, generated from this parser
 
@@ -19,58 +20,109 @@ import argparse
 import hashlib
 import importlib.util
 import json
+import math
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
+import tempfile
+import time
+import urllib.parse
+import urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve()
 EXIT_OK, EXIT_FAIL, EXIT_USAGE, EXIT_MISSING = 0, 1, 2, 3
 LISTING_LIMIT = 8000  # bytes of compact JSON a default listing may print
+PLAN_ROWS = 8         # tools a plan names
 DOCTOR_FAILURES = 8   # failures shown by default; --full shows every one
 
+# Commands for shims the triage table does not cover. "<file>" becomes the path the request names.
+USAGE = {
+    "aob-gen": ["{target}", "--rva", "<0xRVA>"],
+    "texconv": ["-ft", "png", "-o", "<existing-out-dir>", "{target}"],
+    "wadtools": ["extract", "-i", "{target}", "-o", "<out-dir>"],
+    "ritobin-tools": ["convert", "{target}", "-t", "rito"],
+    "lol2gltf": ["skn2gltf", "-m", "<model.skn>", "-s", "<model.skl>", "-g", "<out.glb>"],
+    "rz-asm": ["-d", "<hex-bytes>", "-a", "x86", "-b", "64"],
+    "reverse-api-engineer": ["agent", "-p", "<what data you need>", "-u", "<https://site>", "--headless", "--dry-run"],
+    "rea:firmware": ["extract-firmware", "{target}", "<new-out-dir>", "--json"],
+    "fmodel-mcp": ["--config", "<config.json>"],
+}
+
 # The routes in AGENTS.md "Which tool", in priority order. A request is scored against each
-# intent's words first; the catalog's keyword match only fills the remaining slots. An entry
-# "id:shim" names the shim to suggest when the tool's first shim is a GUI. A word in an intent's
-# fifth set names a platform (.NET, C#, Unity, Unreal, Android) and weighs MARKER_WEIGHT, so
-# "decompile a .NET exe" goes to ILSpy rather than to the generic native verbs.
+# intent's words first; the catalog's keyword match only fills the remaining slots. An entry is
+# "id", "id:shim" (when the tool's first shim is a GUI) or "rea:rea:<format>" for the REA reader of
+# one triage format. A word in an intent's fifth set names a platform or file format and weighs
+# MARKER_WEIGHT, so "decompile a .NET exe" goes to ILSpy rather than to the generic native verbs.
 MARKER_WEIGHT = 3
+
+
+def _route(name: str, about: str, tools: list[str], markers: str, words: str = "") -> tuple:
+    marked = set(markers.split())
+    return name, about, marked | set(words.split()), tools, marked
+
+
 INTENTS = [
-    ("unity", "Unity: IL2CPP or Mono assemblies, assets, then a loader",
-     {"unity", "il2cpp", "mono", "globalmetadata", "metadata", "assetbundle", "bepinex", "melonloader"},
-     ["cpp2il", "il2cppdumper", "assetripper", "ilspycmd", "unitypy", "bepinex5", "melonloader"],
-     {"unity", "il2cpp", "globalmetadata", "assetbundle", "bepinex", "melonloader"}),
-    ("unreal", "Unreal Engine: pak/utoc/ucas archives and uassets",
-     {"unreal", "ue4", "ue5", "pak", "utoc", "ucas", "uasset", "iostore"},
-     ["fmodel", "repak", "retoc", "uassetgui", "ue4ss"],
-     {"unreal", "ue4", "ue5", "utoc", "ucas", "uasset", "iostore"}),
-    ("dotnet", ".NET assemblies (managed code)",
-     {"net", "dotnet", "csharp", "fsharp", "vbnet", "managed", "cil", "msil", "ilspy", "dnspy"},
-     ["ilspycmd", "dnspyex", "rea"],
-     {"net", "dotnet", "csharp", "fsharp", "vbnet", "managed", "cil", "msil", "ilspy", "dnspy"}),
-    ("android", "Android and Java",
-     {"android", "apk", "dex", "jar", "java", "kotlin", "smali", "aab"},
-     ["jadx", "apktool", "vineflower"],
-     {"android", "apk", "dex", "smali", "aab"}),
-    ("live", "a running process: hooks, tracing, debugging",
-     {"live", "running", "process", "hook", "hooking", "attach", "debug", "debugger", "breakpoint", "trace", "frida", "memory"},
-     ["frida", "x64dbg", "systeminformer"], set()),
-    ("web-api", "a website's HTTP API",
-     {"website", "web", "http", "https", "api", "endpoint", "har", "rest", "graphql", "site"},
-     ["reverse-api-engineer"], set()),
-    ("pe-facts", "PE facts, packers, signatures and capabilities",
-     {"signature", "aob", "pattern", "packer", "packed", "protector", "imports", "exports", "header", "capabilities", "strings", "pdb"},
-     ["pe-recon", "aob-gen", "die", "capa", "floss"], set()),
-    ("native", "native code: REA first, Ghidra headless, Craft Anything's quick inventory",
-     {"native", "decompile", "decompiler", "disassemble", "disassembly", "function", "functions", "exe", "dll", "binary",
-      "reverse", "analyze", "analyse", "damage", "health", "ammo", "offset", "address", "xref", "xrefs", "ghidra", "cpp",
-      "routine", "procedure", "pseudocode"},
-     ["rea", "ghidra:analyzeHeadless", "craft-anything:craft-anything-cli"], set()),
-    ("clean-room", "clean-room study and an agent rebuild of an app, site or game",
-     {"rebuild", "clone", "recreate", "remake", "cleanroom", "parity"},
-     ["craft-anything:craft-anything-cli", "replica-skill"], set()),
+    _route("unity", "Unity: IL2CPP or Mono assemblies, assets, then a loader",
+           ["cpp2il", "il2cppdumper", "assetripper", "ilspycmd", "unitypy", "bepinex5", "melonloader"],
+           "unity il2cpp globalmetadata assetbundle bepinex melonloader", "mono metadata"),
+    _route("unity-assets", "Unity models, textures, audio and scenes as files",
+           ["assetripper", "unitypy"], "unity assetbundle unityfs", "model models mesh meshes texture textures asset assets sprite sprites audio extract export"),
+    _route("unreal", "Unreal Engine: pak/utoc/ucas archives and uassets",
+           ["fmodel-mcp", "repak", "retoc", "fmodel", "uassetgui", "ue4ss"],
+           "unreal ue4 ue5 utoc ucas uasset iostore", "pak"),
+    _route("dotnet", ".NET assemblies (managed code)", ["ilspycmd", "dnspyex", "rea:rea:pe-dotnet"],
+           "net dotnet csharp fsharp vbnet managed cil msil ilspy dnspy"),
+    _route("android", "Android and Java", ["jadx", "apktool", "vineflower"],
+           "android apk dex smali aab", "jar java kotlin"),
+    _route("audio", "game audio: Wwise, FMOD, Bink and raw streams to WAV", ["vgmstream", "quickbms"],
+           "wem bnk wwise fsb fmod soundbank", "audio music sound sounds voice voices bank banks song"),
+    _route("texture", "DDS textures: convert and inspect", ["directxtex:texconv"], "dds texconv", "texture textures mipmap mipmaps"),
+    _route("electron", "Electron apps: the app.asar holds the JavaScript", ["asar"], "electron asar"),
+    _route("wasm", "WebAssembly modules", ["wasm-tools", "rea:rea:wasm"], "wasm webassembly wat"),
+    _route("python", "packed or compiled Python", ["pyinstxtractor-ng", "rea:rea:python-bytecode"], "pyc pyinstaller", "python"),
+    _route("go", "Go binaries: names survive stripping", ["rea:rea:pe-go", "gore-sym"], "golang gopclntab"),
+    _route("gamemaker", "GameMaker data.win", ["utmt-cli", "undertalemodtool"], "gamemaker undertale deltarune gml"),
+    _route("godot", "Godot packs and projects", ["gdre", "godot"], "godot gdscript gdc", "pck"),
+    _route("switch", "Nintendo Switch containers and formats", ["nstool", "switch-toolbox"],
+           "nintendo nsp xci nca romfs nro nso bntx", "switch pokemon"),
+    _route("source", "Source and Source 2: VPK, BSP, MDL", ["source2viewer-cli", "bspsrc", "crowbar"],
+           "vpk bsp vmf mdl smd source2 csgo cs2 dota2 gmod vmdl", "valve"),
+    _route("redengine", "REDengine: Cyberpunk 2077 and The Witcher 3", ["wolvenkit-cli", "wolvenkit"], "cyberpunk witcher redengine wolvenkit"),
+    _route("fromsoft", "FromSoftware params, maps and loader", ["smithbox", "modengine2"],
+           "fromsoftware elden sekiro regulation souls smithbox modengine"),
+    _route("frostbite", "Frostbite games", ["frosty-editor", "frosty-modmanager"], "frostbite frosty battlefield"),
+    _route("league", "League of Legends WAD, BIN and models", ["wadtools", "ritobin-tools", "lol2gltf"], "league skn skl ritobin", "lol wad"),
+    _route("neox", "NeoX NPK/EXPK archives", ["quickbms", "neoxtractor"], "neox npk expk nxpk"),
+    _route("total-war", "Total War packs", ["rpfm"], "totalwar rpfm"),
+    _route("helldivers", "Helldivers 2 mods", ["hd2-modbuilder", "hd2-runtime-sdk", "hd2-runtime", "hd2-runtime-template"], "helldivers hd2"),
+    _route("bethesda", "Bethesda plugins, archives and scripts: the game's own forge owns these; this kit covers the native exe and DLLs",
+           [], "bethesda skyrim fallout starfield papyrus bsa ba2 esp esm"),
+    _route("package", "archives and installers: list or unpack without running them", ["7zip"], "nsis msi iso rar 7z cab", "installer setup archive zip"),
+    _route("firmware", "firmware images: carve and inventory", ["rea:rea:firmware", "7zip"], "firmware uefi bios squashfs uimage"),
+    _route("capture", "network traffic: read a saved capture, or hook the live socket calls", ["rea:rea:pcap", "frida"],
+           "pcap pcapng wireshark", "capture packet packets traffic network protocol"),
+    _route("graphics", "frames, draw calls and shaders", ["renderdoc:renderdoccmd", "safetyhook"],
+           "renderdoc d3d9 d3d11 d3d12 dx11 dx12 vulkan opengl swapchain drawcall", "shader shaders frame render"),
+    _route("live", "a running process: hooks, tracing, debugging", ["frida", "x64dbg", "systeminformer"], "frida",
+           "live running process hook hooking attach debug debugger breakpoint trace memory"),
+    _route("native-hook", "a compiled hook DLL", ["safetyhook", "minhook"], "detour trampoline minhook safetyhook"),
+    _route("web-api", "a website's HTTP API", ["reverse-api-engineer"], "", "website web http https api endpoint har rest graphql site"),
+    _route("signature", "byte signatures that survive a game update", ["aob-gen", "rea"], "signature signatures aob sigscan", "pattern"),
+    _route("packer", "compiler, packer and protector detection", ["die", "pe-recon", "upx"], "packer packed protector upx vmprotect themida", "unpack"),
+    _route("binary-format", "an undocumented file format: look, then write a parser", ["imhex", "kaitai", "quickbms"],
+           "hex kaitai", "format structure parser save savegame layout"),
+    _route("pe-facts", "PE facts and capabilities", ["pe-recon", "capa", "floss", "die"], "",
+           "imports exports header capabilities capability strings pdb malware"),
+    _route("native", "native code: REA first, Ghidra headless, Craft Anything's quick inventory",
+           ["rea", "ghidra:analyzeHeadless", "craft-anything:craft-anything-cli"], "",
+           "native x64 x86 stripped decompile decompiler disassemble disassembly function functions exe dll binary reverse analyze analyse damage health "
+           "ammo offset address xref xrefs ghidra cpp routine procedure pseudocode"),
+    _route("clean-room", "clean-room study and an agent rebuild of an app, site or game",
+           ["craft-anything:craft-anything-cli", "replica-skill"], "", "rebuild clone recreate remake cleanroom parity"),
 ]
 
 
@@ -129,10 +181,13 @@ def _tool_rows(kit: Path | None, tri) -> list[dict]:
 
 
 _STOP = frozenset("the and for with from into that this then than make want need please some any can how what "
-                  "use using get have has just like also out off one two new all are was not but you your my file".split())
+                  "use using get have has just like also out off one two new all are was not but you your my file files "
+                  "in of on to is it by as at or if an be do does so we me no up its it's what which who when where why "
+                  "game games app apps tool tools inside without extract read find open edit make create build module modules".split())
 
 
-_SPELLED = ((re.compile(r"(?<![a-z0-9])c#"), " csharp "), (re.compile(r"(?<![a-z0-9])f#"), " fsharp "),
+_SPELLED = ((re.compile(r"\btotal war\b"), " totalwar "), (re.compile(r"\bdata\.win\b"), " gamemaker "),
+            (re.compile(r"(?<![a-z0-9])c#"), " csharp "), (re.compile(r"(?<![a-z0-9])f#"), " fsharp "),
             (re.compile(r"(?<![a-z0-9])vb\.net\b"), " vbnet "))
 
 
@@ -143,14 +198,17 @@ def _words(text: str) -> set[str]:
     return {w for w in re.findall(r"[a-z0-9]+", text) if len(w) > 1 and w not in _STOP}
 
 
-def _score(request: str, text: str) -> int:
-    doc, total = _words(text), 0
+def _rank(request: str, rows: list[dict]) -> list[tuple[float, dict]]:
+    """Catalog rows by how much their rarest shared words say: a word most rows carry counts for
+    almost nothing, so "unpack a .foo archive" does not list every tool that unpacks something."""
+    docs = [_words(f"{r['id']} {r['name']} {r['job']}") for r in rows]
+    scored = [0.0] * len(rows)
     for w in _words(request):
-        if w in doc:
-            total += 2
-        elif len(w) >= 4 and any(len(d) >= 4 and d[:5] == w[:5] for d in doc):
-            total += 1
-    return total
+        hits = [(i, 1.0 if w in d else 0.5) for i, d in enumerate(docs)
+                if w in d or (len(w) >= 5 and any(len(x) >= 5 and x[:5] == w[:5] for x in d))]
+        for i, weight in hits:
+            scored[i] += weight * math.log(1 + len(rows) / len(hits))
+    return sorted(((s, r) for s, r in zip(scored, rows, strict=True) if s), key=lambda t: (-t[0], not t[1]["installed"]))
 
 
 def _intent_hits(request: str) -> list[tuple[int, int, tuple]]:
@@ -163,14 +221,24 @@ def _intent_hits(request: str) -> list[tuple[int, int, tuple]]:
             stem = w[:-1] if w.endswith("s") and w[:-1] in keys else w
             if stem in keys:
                 score += MARKER_WEIGHT if stem in markers else 1
-        if score:
+        # "sprite" or "model" alone is any engine; the asset route needs Unity named.
+        if score and not (intent[0] == "unity-assets" and not words & markers):
             hits.append((score, order, intent))
     return sorted(hits, key=lambda h: (-h[0], h[1]))
 
 
-def _next_step(kit: Path | None, row: dict, shim: str | None) -> str:
+def _next_step(kit: Path | None, row: dict, shim: str | None, tri, fmt: str = "", path: str | None = None) -> str:
+    """The exact command to run next: the tool's real arguments, the named path filled in."""
     if row["installed"] and row["shims"]:
-        return f"rethis run {shim or row['shims'][0]} --help"
+        shim = shim or row["shims"][0]
+        argv = (tri.REA_COMMANDS.get(fmt or "pe-native") if shim == "rea" else None) or USAGE.get(f"{shim}:{fmt}" if fmt else shim)
+        if argv is None:
+            argv = tri.ANALYZERS[shim][1] if shim in tri.ANALYZERS else []
+        if not argv:
+            return f"rethis run {shim} --help"
+        words = [a.replace("{target}", path or "<file>") for a in argv]
+        words = [f'"{w}"' if re.search(r"[\s<>&]", w) else w for w in words]
+        return " ".join(["rethis", *([] if tri.RUNS_AS.get(shim) == "rethis" else ["run", shim]), *words])
     if row["installed"]:
         # Loaders, SDKs and rule sets have no shim: the files are the tool.
         where = (kit / row["dir"]) if (kit and row.get("dir")) else (kit / "sandbox" / "tools" / row["id"] if kit else None)
@@ -211,39 +279,46 @@ def _bounded(doc: dict, key: str, more: str) -> dict:
 
 def cmd_plan(a, kit, tri) -> int:
     request = " ".join(a.request)
-    rows = {r["id"]: r for r in _tool_rows(kit, tri)}
-    picked: list[dict] = []
-    seen: set[str] = set()
-    intents = _intent_hits(request)
-    for _hit, _, (name, _desc, _, tools, _markers) in intents:
-        for entry in tools:
-            tool_id, _, shim = entry.partition(":")
-            row = rows.get(tool_id)
-            if not row or tool_id in seen:
-                continue
-            seen.add(tool_id)
-            picked.append({"id": tool_id, "job": row["job"], "installed": row["installed"],
-                           "shim": shim or (row["shims"] or [None])[0], "via": "route:" + name,
-                           "next": _next_step(kit, row, shim or None)})
-    ranked = sorted(((_score(request, f"{r['id']} {r['name']} {r['job']}"), i, r) for i, r in enumerate(rows.values())),
-                    key=lambda t: (-t[0], not t[2]["installed"], t[1]))
-    for score, _, row in ranked:
-        if len(picked) >= 8 or score <= 0:
-            break
-        if row["id"] in seen:
-            continue
-        seen.add(row["id"])
-        picked.append({"id": row["id"], "job": row["job"], "installed": row["installed"],
-                       "shim": (row["shims"] or [None])[0], "via": "catalog", "next": _next_step(kit, row, None)})
-    picked = picked[:8]
     # A path given as its own argument, or as one word inside the request sentence.
     words = [*a.request, *(w.strip("\"'") for w in request.split())]
-    path = next((w for w in words if len(w) > 2 and os.path.exists(w)), None)
+    path = next((w for w in words if re.search(r"[\\/.]", w) and len(w) > 2 and os.path.exists(w)), None)
+    rows = {r["id"]: r for r in _tool_rows(kit, tri)}
+    picked: list[dict] = []
+    seen: set[tuple] = set()
+
+    def pick(row: dict, shim: str, fmt: str, via: str) -> None:
+        if (row["id"], fmt) in seen or len(picked) >= PLAN_ROWS:
+            return
+        seen.add((row["id"], fmt))
+        picked.append({"id": row["id"], "job": row["job"], "installed": row["installed"], "shim": shim or (row["shims"] or [None])[0],
+                       "via": via, "next": _next_step(kit, row, shim or None, tri, fmt, path)})
+
+    intents = _intent_hits(request)
+    # A route far behind the best one matched a passing word; it would only crowd out the answer.
+    # "decompile" next to a named format is that format's job, not a native one.
+    intents = [h for h in intents if h[0] * 3 > intents[0][0] or (h[0] * 3 == intents[0][0] and h[2][0] != "native")]
+    for _hit, _, (name, _desc, _, tools, _markers) in intents:
+        for entry in tools:
+            tool_id, shim, fmt = (entry.split(":") + ["", ""])[:3]
+            if tool_id in rows:
+                pick(rows[tool_id], shim, fmt, "route:" + name)
+    # The catalog's own words answer what the routes do not cover: with a route, only a word that
+    # singles out a tool or two and that no route knows; without one, a word a handful of tools share.
+    if not intents or picked:
+        used = {w for intent in INTENTS for w in intent[2]} if picked else set()
+        rest = " ".join(w for w in _words(request) if w not in used and w.rstrip("s") not in used)
+        ranked = _rank(rest, list(rows.values()))
+        for score, row in ranked[:2 if picked else PLAN_ROWS]:
+            if score >= max(ranked[0][0] * 0.6, 3.9 if picked else 3.2) and not any(row["id"] == p["id"] for p in picked):
+                pick(row, "", "", "catalog")
     start = f'rethis triage "{path}"' if path else "rethis triage <file-or-folder>: the bytes decide the route"
     doc = {"ok": True, "request": request, "kit": str(kit) if kit else None,
            "routes": [{"route": name, "about": about} for _, _, (name, about, *_) in intents[:3]],
            "start": start, "matches": picked,
-           "note": "routes follow AGENTS.md (REA first for native code); triage reads the bytes when the format is unknown"}
+           "note": "replace <...> before running; triage reads the bytes when the format is unknown"}
+    if not picked:
+        doc["note"] = ("no kit tool names this job: triage the file, or see `rethis tools` for the whole catalog"
+                       if not intents else intents[0][2][1])
     return emit(_bounded(doc, "matches", "rethis tools <query> --full"))
 
 
@@ -253,8 +328,7 @@ def cmd_tools(a, kit, tri) -> int:
         rows = [r for r in rows if r["installed"]]
     query = " ".join(a.query)
     if query:
-        rows = [r for s, r in sorted(((_score(query, f"{r['id']} {r['name']} {r['job']}"), r) for r in rows),
-                                     key=lambda t: -t[0]) if s > 0]
+        rows = [r for _score, r in _rank(query, rows)]
     if not a.full:
         # Trim fields before rows: the whole catalog without the job text fits the ceiling.
         rows = [dict({"id": r["id"], "installed": r["installed"], "shim": (r["shims"] or [None])[0]},
@@ -292,6 +366,72 @@ def cmd_run(a, kit, tri) -> int:
     if err.strip():
         doc["stderr"] = err[-4000:]
     return emit(doc, EXIT_OK if doc["ok"] else EXIT_FAIL)
+
+
+def cmd_unity_export(a, kit, tri) -> int:
+    """AssetRipper has no command line for exports: it is a web app on 127.0.0.1. Start it
+    headless, load the target, export, end it, and report what landed on disk."""
+    source, out = Path(a.source).resolve(), Path(a.out).resolve()
+    if not source.exists():
+        return emit({"ok": False, "error": f"no such file or folder: {source}", "fix": "pass a Unity bundle, .assets file or game folder",
+                     "next": "rethis triage <game-folder>"}, EXIT_FAIL)
+    if out.exists() and (not out.is_dir() or any(out.iterdir())):
+        # AssetRipper deletes what is in the export folder before it writes.
+        return emit({"ok": False, "error": f"the output folder is not empty: {out}",
+                     "fix": "name a new folder; the exporter clears its output folder first",
+                     "next": f'rethis unity-export "{source}" "{out}-2"'}, EXIT_FAIL)
+    shim = tri.shim_path(kit, "assetripper")
+    if shim is None:
+        return emit({"ok": False, "error": "AssetRipper is not installed in the kit", "fix": "install it once",
+                     "next": _installer_command(kit, "assetripper")}, EXIT_MISSING)
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    log = Path(tempfile.mkdtemp(prefix="rethis-unity-")) / "assetripper.log"
+    base, web = f"http://127.0.0.1:{port}", urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    started = time.monotonic()
+    deadline = started + a.timeout
+
+    def call(route: str, path: Path | None = None) -> None:
+        body = urllib.parse.urlencode({"path": str(path)}).encode() if path else None
+        with web.open(base + route, body, timeout=max(1.0, deadline - time.monotonic()) if path else 2) as reply:
+            reply.read()
+
+    process = tri.start(shim, ["--headless", "--port", str(port), "--log-path", str(log)], subprocess.DEVNULL)
+    error = None
+    try:
+        while True:
+            try:
+                call("/openapi.json")
+                break
+            except OSError as exc:
+                if process.poll() is not None or time.monotonic() > min(deadline, started + 90):
+                    raise RuntimeError(f"AssetRipper did not start (exit {process.poll()})") from exc
+                time.sleep(0.2)
+        call("/LoadFolder" if source.is_dir() else "/LoadFile", source)
+        call("/Export/UnityProject" if a.project else "/Export/PrimaryContent", out)
+    except (OSError, RuntimeError) as exc:
+        error = f"{type(exc).__name__}: {exc}"
+    finally:
+        tri._kill_tree(process)
+        process.wait(30)
+    kinds: dict[str, int] = {}
+    for item in out.rglob("*") if out.is_dir() else ():
+        if item.is_file():
+            kinds[item.suffix.lower() or "(none)"] = kinds.get(item.suffix.lower() or "(none)", 0) + 1
+    lines = log.read_text(encoding="utf-8", errors="replace").splitlines() if log.is_file() else []
+    trouble = [line[:300] for line in lines if re.search(r"\[(?:Warning|Error)\]|Exception", line)]
+    if not error and not kinds:
+        error = "AssetRipper read no Unity assets from this target"
+    doc = {"ok": not error, "source": str(source), "out": str(out), "mode": "unity-project" if a.project else "files",
+           "files": sum(kinds.values()), "by_type": dict(sorted(kinds.items(), key=lambda k: -k[1])),
+           "seconds": round(time.monotonic() - started, 1), "warnings": len(trouble), "warning_lines": trouble[:6], "log": str(log)}
+    if any("Dependency '" in line for line in trouble):
+        doc["hint"] = "materials and textures this target shares live in other bundles: export a folder that holds them too"
+    if error:
+        doc.update(error=error, fix="read the log; for a large game export one bundle or raise --timeout",
+                   next=f'rethis triage "{source}"')
+    return emit(doc, EXIT_FAIL if error else EXIT_OK)
 
 
 def _powershell() -> tuple[str | None, dict]:
@@ -446,6 +586,11 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("args", nargs=argparse.REMAINDER)
     s.add_argument("--timeout", type=float, default=600, help="seconds before the tool's process tree is ended")
     s.add_argument("--max-chars", type=int, default=40000, help="keep the last N characters of text output")
+    s = sub.add_parser("unity-export", help="export a Unity bundle, .assets file or game folder to files (GLB, PNG, audio, JSON) without a GUI")
+    s.add_argument("source", help="bundle, .assets file or game folder; a whole game is loaded into memory, one bundle takes about a second")
+    s.add_argument("out", help="a new or empty folder")
+    s.add_argument("--project", action="store_true", help="write an editable Unity project (scenes, prefabs, scripts) instead")
+    s.add_argument("--timeout", type=float, default=1800, help="seconds for the whole export (default 1800)")
     s = sub.add_parser("doctor", help="kit health summary: counts, failures with cause and fix, script drift; offline, no writes")
     s.add_argument("--full", action="store_true", help="the whole Install-Modkit.ps1 -Doctor -Json document")
     s = sub.add_parser("capabilities", help="every command and its arguments (generated from this parser)")
@@ -458,6 +603,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 COMMANDS = {"plan": cmd_plan, "triage": cmd_triage, "tools": cmd_tools, "run": cmd_run,
+            "unity-export": cmd_unity_export,
             "doctor": cmd_doctor, "capabilities": cmd_capabilities}
 
 

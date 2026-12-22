@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.29.0 (2026-12-22)
+
+Unity assets without a GUI, a planner that names the right tool, and commands that run as given.
+
+- New `rethis unity-export <bundle, .assets file or game folder> <new-folder>`: meshes as GLB, textures as
+  PNG, audio, and everything else as JSON, in about a second for one bundle. `--project` writes an editable
+  Unity project instead. It runs AssetRipper headless and ends it afterwards. A folder that already holds
+  files is refused, because the exporter clears its output folder first.
+- `rethis plan` routes 20 more kinds of request (audio, textures, Electron, WebAssembly, Python, Go,
+  GameMaker, Godot, Switch, Source, REDengine, FromSoftware, Frostbite, League, NeoX, Total War, firmware,
+  network captures, graphics, signatures, packers, unknown formats). Catalog matches are now ranked by how
+  rare the shared word is, so "extract music from a wem bank" answers vgmstream instead of a list of tools
+  that extract something. When the kit has no tool for the job the list is empty.
+- `next` in a plan is the real command with its arguments and your file filled in, not `--help`.
+- Fixed commands `re-triage` handed out that the tools reject or that did nothing: AssetRipper (takes no
+  file), GoReSym (`-f` does not exist), UndertaleModCli (`load` alone dumps nothing) and WolvenKit CLI
+  (deprecated `-p`). `python scripts/verify.py --live` now checks every handed-out command against the
+  installed tool's own help.
+- Reverse API Engineer 0.18.0: generated clients keep captured credentials in a `.env`, failed runs say why,
+  `RAE_HOME` isolates a run. The guide now tells agents to pass a current model, because the tool's own
+  default is one it lists as retired.
+
 ## 1.28.2 (2026-12-18)
 
 Agent contract: the learning loop.

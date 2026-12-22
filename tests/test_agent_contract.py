@@ -195,13 +195,144 @@ class PlanRouting(unittest.TestCase):
                     self.assertIn("Install-Modkit.ps1", match["next"], (request, match))
         bepinex = [m for m in self.plan("load a bepinex mod in a unity game")["matches"] if m["id"] == "bepinex5"]
         self.assertTrue(bepinex and bepinex[0]["next"].startswith("drop-in: "), bepinex)
-        rea = self.plan("decompile a native exe")["matches"][0]
-        self.assertEqual(rea["next"], "rethis run rea --help")
 
-    def test_a_named_existing_file_starts_with_triage(self):
+    def test_a_named_existing_file_is_in_the_commands(self):
         target = Path(self.tmp.name) / "game.exe"
         target.write_bytes(b"MZ")
-        self.assertEqual(self.plan(f"find the damage function in {target}")["start"], f'rethis triage "{target}"')
+        doc = self.plan(f"find the damage function in {target}")
+        self.assertEqual(doc["start"], f'rethis triage "{target}"')
+        self.assertIn("list-procedures", doc["matches"][0]["next"])
+        self.assertIn(str(target), doc["matches"][0]["next"])
+
+    def test_everyday_requests_reach_the_right_tool(self):
+        """What agents really ask, one or two per route. Before 1.29.0 most of these listed tools
+        that shared a word like "extract" or "in" with the request."""
+        corpus = {
+            "extract music from a wem bank": "vgmstream",
+            "unpack the wwise audio banks of my unreal game": "vgmstream",
+            "convert a dds texture to png": "directxtex",
+            "read a wireshark capture of my game's traffic": "rea",
+            "decompile a compiled python pyc": "pyinstxtractor-ng",
+            "inspect an electron app": "asar",
+            "dump the code from a gamemaker data.win": "utmt-cli",
+            "extract models from a unity game": "assetripper",
+            "dump il2cpp and hook a method": "cpp2il",
+            "hook d3d11 present and capture a frame": "renderdoc",
+            "find what packer an exe uses": "die",
+            "make a frida hook on a function": "frida",
+            "unpack a pokemon switch rom romfs": "nstool",
+            "extract assets from league of legends wad": "wadtools",
+            "decompile a wasm module": "wasm-tools",
+            "mod cyberpunk archive files": "wolvenkit-cli",
+            "edit a save file binary format in hex": "imhex",
+            "generate an AOB signature for a function": "aob-gen",
+            "decompile a java jar": "jadx",
+            "list what an nsis setup contains": "7zip",
+            "recover a godot project from a pck": "gdre",
+            "decompile a csgo bsp map": "source2viewer-cli",
+            "edit elden ring params": "smithbox",
+            "open a total war pack": "rpfm",
+            "find the function that computes damage in a stripped x64 exe": "rea",
+        }
+        wrong = {}
+        for request, expected in corpus.items():
+            first = [m["id"] for m in self.plan(request)["matches"]][:1]
+            if first != [expected]:
+                wrong[request] = (first, expected)
+        self.assertEqual(wrong, {})
+        # Nothing in the kit does these: an honest empty answer, not eight look-alikes.
+        self.assertEqual(self.plan("unlock the fps cap in my single player game")["matches"], [])
+        bethesda = self.plan("unpack a bethesda bsa archive")
+        self.assertEqual(bethesda["matches"], [])
+        self.assertIn("forge", bethesda["note"])
+
+    def test_every_route_names_a_catalog_tool_and_a_real_shim(self):
+        rethis = load_rethis()
+        catalog = {t["id"]: {s["name"] for s in t.get("shims") or []}
+                   for t in json.loads((ROOT / "catalog" / "tools.json").read_text(encoding="utf-8"))["tools"]}
+        shims = set().union(*catalog.values())
+        for name, _about, _words, tools, _markers in rethis.INTENTS:
+            for entry in tools:
+                tool, _, rest = entry.partition(":")
+                self.assertIn(tool, catalog, name)
+                if rest:
+                    self.assertIn(rest.partition(":")[0], catalog[tool], entry)
+        for shim in [*rethis._triage().ANALYZERS, *(u.partition(":")[0] for u in rethis.USAGE)]:
+            self.assertIn(shim, shims)
+
+
+FAKE_ASSETRIPPER = '''
+import json, pathlib, sys, urllib.parse
+from http.server import BaseHTTPRequestHandler, HTTPServer
+args = sys.argv[1:]
+port, log = int(args[args.index("--port") + 1]), pathlib.Path(args[args.index("--log-path") + 1])
+loaded = []
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def answer(self, code=200):
+        self.send_response(code); self.send_header("Content-Length", "0"); self.end_headers()
+    def do_GET(self): self.answer()
+    def do_POST(self):
+        form = urllib.parse.parse_qs(self.rfile.read(int(self.headers["Content-Length"])).decode())
+        path = pathlib.Path(form["path"][0])
+        with log.open("a") as f: f.write(self.path + " " + str(path) + "\\n")
+        if self.path.startswith("/Load"):
+            loaded.append(path)
+        elif loaded and b"UnityFS" in loaded[0].read_bytes():
+            path.mkdir(parents=True); (path / "mesh.glb").write_bytes(b"glTF"); (path / "tex.png").write_bytes(b"png")
+        self.answer()
+HTTPServer(("127.0.0.1", port), H).serve_forever()
+'''
+
+
+class UnityExport(unittest.TestCase):
+    """rethis unity-export drives AssetRipper's local web app: load, export, end, report."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        self.kit = self.dir / "kit (stub)"
+        shims = self.kit / "sandbox" / "bin"
+        shims.mkdir(parents=True)
+        (self.kit / "sandbox" / "installed.json").write_text('{"tools": {}}', encoding="utf-8")
+        server = self.dir / "server.py"
+        server.write_text(FAKE_ASSETRIPPER, encoding="utf-8")
+        if os.name == "nt":
+            (shims / "assetripper.cmd").write_text(f'@"{sys.executable}" "{server}" %*\n', encoding="utf-8")
+        else:
+            shim = shims / "assetripper"
+            shim.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{server}" "$@"\n', encoding="utf-8")
+            shim.chmod(0o755)
+        self.bundle = self.dir / "my game.bundle"
+        self.bundle.write_bytes(b"UnityFS\0")
+
+    def tearDown(self):
+        self.tmp.cleanup()  # fails on Windows if the server outlived the command
+
+    def export(self, source, out, *extra):
+        r = cli("--kit", str(self.kit), "unity-export", str(source), str(out), "--timeout", "60", *extra)
+        return r.returncode, json.loads(r.stdout)
+
+    def test_export_loads_the_target_and_reports_what_landed(self):
+        code, doc = self.export(self.bundle, self.dir / "out")
+        self.assertEqual((code, doc["ok"], doc["files"], doc["by_type"]), (0, True, 2, {".glb": 1, ".png": 1}), doc)
+        calls = Path(doc["log"]).read_text().splitlines()
+        self.assertEqual([c.split(" ")[0] for c in calls], ["/LoadFile", "/Export/PrimaryContent"])
+        code, doc = self.export(self.bundle, self.dir / "project", "--project")
+        self.assertIn("/Export/UnityProject", Path(doc["log"]).read_text())
+
+    def test_a_filled_output_folder_is_refused_and_an_empty_result_is_a_failure(self):
+        # AssetRipper clears its output folder, so a filled one must never reach it.
+        keep = self.dir / "mine" / "notes.txt"
+        keep.parent.mkdir()
+        keep.write_text("keep", encoding="utf-8")
+        code, doc = self.export(self.bundle, keep.parent)
+        self.assertEqual((code, keep.read_text(encoding="utf-8")), (1, "keep"))
+        self.assertIn("not empty", doc["error"])
+        other = self.dir / "other.bin"
+        other.write_bytes(b"nothing")
+        code, doc = self.export(other, self.dir / "none")
+        self.assertEqual((code, doc["ok"], doc["files"]), (1, False, 0))
 
 
 class AgentDocs(unittest.TestCase):

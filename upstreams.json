@@ -30,7 +30,7 @@
       "id": "reverse-api-engineer",
       "kind": "pypi",
       "source": "reverse-api-engineer",
-      "tested": "0.17.0",
+      "tested": "0.18.0",
       "adopt": "catalog/tools.json",
       "note": "Exact pin; the vendored agent skill comes from the same tag."
     },
@@ -110,7 +110,7 @@
       "id": "reverse-api-engineer-skill",
       "kind": "github-release",
       "source": "kalil0321/reverse-api-engineer",
-      "tested": "v0.17.0",
+      "tested": "v0.18.0",
       "adopt": "skills/reverse-api-engineer/UPSTREAM.md",
       "note": "Vendored agent skill, byte-identical to the tag; diff it when the pin moves."
     }

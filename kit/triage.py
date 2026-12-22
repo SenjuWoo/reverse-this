@@ -52,13 +52,13 @@ ANALYZERS = {
     "dnspy": (".NET debug and edit (GUI)", ["{target}"], False),
     "il2cppdumper": ("IL2CPP metadata v16-v31: recover type and method names from GameAssembly + global-metadata.dat", ["<GameAssembly.dll>", "<global-metadata.dat>", "<out-dir>"], False),
     "cpp2il": ("IL2CPP metadata v23-v39 incl. Unity 6: dummy DLLs with every type, method and field name", ["--game-path", "<game-folder>", "--output-as", "dummydll", "--output-to", "<out-dir>"], False),
-    "assetripper": ("Unity: extract assets and scenes", ["{target}"], False),
+    "assetripper": ("Unity: export every asset to files (GLB, PNG, audio, JSON); --project writes an editable Unity project instead", ["unity-export", "{target}", "<new-out-dir>"], False),
     "fmodel": ("Unreal: browse and export packaged assets (GUI)", [], False),
     "repak": ("Unreal .pak: list and unpack", ["list", "{target}"], False),
     "retoc": ("Unreal IoStore (.utoc/.ucas): list and convert", ["list", "{target}"], False),
     "uassetgui": ("Unreal: view and edit one .uasset (GUI)", ["{target}"], False),
     "gdre": ("Godot: recover a project from a .pck or executable", ["--headless", "--recover={target}"], False),
-    "utmt-cli": ("GameMaker data.win: dump code, strings and assets", ["load", "{target}"], False),
+    "utmt-cli": ("GameMaker data.win: dump code, strings and assets", ["dump", "{target}", "-c", "UMT_DUMP_ALL", "-s", "-o", "<out-dir>"], False),
     "source2viewer-cli": ("Source 2 VPK: list and export", ["-i", "{target}", "-l"], False),
     "bspsrc": ("Source BSP: decompile a map", ["{target}"], False),
     "crowbar": ("Source models: decompile and compile (GUI)", [], False),
@@ -71,17 +71,20 @@ ANALYZERS = {
     "7z": ("archives and installers: list without extracting", ["l", "{target}"], True),
     "upx": ("UPX: test or unpack a packed executable", ["-t", "{target}"], False),
     "quickbms": ("custom game archives through a BMS script", ["<script.bms>", "{target}", "<out-dir>"], False),
-    "wolvenkit-cli": ("REDengine .archive: list and extract", ["unbundle", "-p", "{target}", "-o", "<out-dir>"], False),
+    "wolvenkit-cli": ("REDengine .archive: list and extract", ["unbundle", "{target}", "-o", "<out-dir>"], False),
     "rpfm": ("Total War .pack files (GUI)", [], False),
     "nstool": ("Nintendo Switch containers: NSO, NRO, NCA, XCI", ["{target}"], False),
     "vgmstream": ("game audio (Wwise .wem/.bnk, FMOD .fsb/.bank, Bink audio): stream metadata; drop -m and add -o to decode to WAV", ["-m", "{target}"], True),
     "texdiag": ("DDS: format, size and mip information", ["info", "{target}"], True),
     "imhex": ("hex editor with pattern language (GUI)", ["{target}"], False),
     "kaitai-struct-compiler": ("write a parser for an unknown binary format", [], False),
-    "gore-sym": ("Go binary: recover function and type names", ["-f", "{target}"], False),
+    "gore-sym": ("Go binary: recover function and type names", ["-t", "-p", "{target}"], False),
     "frida": ("live instrumentation of a running process you own", [], False),
     "x64dbg": ("native debugger (GUI)", ["{target}"], False),
 }
+
+# AssetRipper takes no file argument (it is a local web app): `rethis unity-export` drives it headless.
+RUNS_AS = {"assetripper": "rethis"}
 
 # Format id -> the REA subcommand that reads that format. Native code keeps the
 # deep procedure inventory; the rest are the bounded readers REA 7.1.0 added, so
@@ -649,21 +652,26 @@ def kit_version(kit: Path | None) -> str | None:
 
 # -------------------------------------------------------------------- running
 
-def launch(shim: Path, arguments: list[str], timeout: float) -> dict:
-    """Run one shim with a bounded wait. A .cmd goes through cmd.exe as one finished
-    line, delayed expansion off, so a path with spaces, '!' or parentheses arrives whole."""
-    started = time.monotonic()
+def start(shim: Path, arguments: list[str], output: int) -> subprocess.Popen:
+    """Start one shim. A .cmd goes through cmd.exe as one finished line, delayed expansion
+    off, so a path with spaces, '!' or parentheses arrives whole."""
     if os.name == "nt" and shim.suffix.lower() in (".cmd", ".bat"):
         line = subprocess.list2cmdline([str(shim)] + arguments)
         command = '%s /d /v:off /s /c "%s"' % (subprocess.list2cmdline([os.environ.get("COMSPEC", "cmd.exe")]), line)
     else:
         command = [str(shim)] + arguments
+    # A new process group/session lets a timeout end the tool cmd.exe or sh started,
+    # not just the wrapper: an orphaned tool keeps the pipes open and the wait never ends.
+    return subprocess.Popen(command, stdout=output, stderr=output, stdin=subprocess.DEVNULL,
+                            **({"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt"
+                               else {"start_new_session": True}))
+
+
+def launch(shim: Path, arguments: list[str], timeout: float) -> dict:
+    """Run one shim to its end with a bounded wait."""
+    started = time.monotonic()
     try:
-        # A new process group/session lets a timeout end the tool cmd.exe or sh started,
-        # not just the wrapper: an orphaned tool keeps the pipes open and the wait never ends.
-        process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL,
-                                   **({"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt"
-                                      else {"start_new_session": True}))
+        process = start(shim, arguments, subprocess.PIPE)
     except OSError as exc:
         return {"exit": None, "stdout": b"", "stderr": b"", "seconds": 0.0, "error": str(exc)}
     try:
@@ -770,11 +778,12 @@ def triage(target: Path, kit: Path | None, run: bool = False, out: str | None = 
                 purpose = "REA reader for this format: %s (read-only, no disassembler)" % route[0]
                 quick = quick or fmt["id"] in REA_QUICK
         shim = shim_path(kit, name)
+        runner = shim_path(kit, RUNS_AS[name]) if name in RUNS_AS else shim
         subject = str(primary if primary else target)
         arguments = [part.replace("{target}", subject) for part in template]
         entry = {"shim": name, "purpose": purpose, "available": shim is not None,
                  "path": str(shim) if shim else None,
-                 "command": ([str(shim)] if shim else [name]) + arguments,
+                 "command": [str(runner) if runner else RUNS_AS.get(name, name)] + arguments,
                  "quick": quick, "ran": False}
         runnable = quick and shim is not None and template and not any(a.startswith("<") for a in arguments)
         if run and runnable and primary is not None and Path(subject).is_file():

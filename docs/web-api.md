@@ -14,36 +14,34 @@ The upstream agent skill for the same release ships in
 its `UPSTREAM.md`). Read its `SKILL.md` for the step-by-step run: reuse an
 earlier capture, preflight, capture in the background, verify, iterate.
 
-What changed in 0.17.0 that matters here:
+Facts of the pinned 0.18.0 that change what you do:
 
-- Headed `chrome-mcp` runs can attach to a Chrome on another host or in a
-  container: set `chrome_browser_url` (or `RAE_CHROME_BROWSER_URL`) to its
-  DevTools address; unset, runs auto-connect locally as before.
-- `opentelemetry-api` floor raised to 1.45.2 (denial-of-service fix).
-- The upstream agent skill is byte-identical to 0.16.0.
-
-From 0.16.0:
-
-- New `hermes` backend for `engineer` (see [Model provider](#model-provider)).
-- New `codex` backend through the `[codex]` extra, which this catalog entry
-  does not install; it runs in its own `~/.reverse-api/codex` home.
-- Collector mode is gone (`collector` command and `collector_model`); old
-  configs and histories still load.
-- `--model` takes the configured SDK's own model id; a slow page no longer
-  ends a chrome-mcp run; re-engineered runs keep their full cost.
-
-Still true from 0.15.0:
-
+- **Set the model.** A fresh config runs `claude-sonnet-4-6`, which the tool's own
+  picker lists as retired. Pass `-m claude-opus-5-5` or `-m claude-sonnet-5-5`
+  (`agent --help` lists the accepted ids) unless the user configured one;
+  `agent --dry-run` shows the model as `would_run.model`.
 - New configs default to `agent_provider: chrome-mcp` (the user's own Chrome,
   no HAR). A headed run needs Chrome remote debugging; `agent --dry-run`
   reports `chrome-mcp:auto-connect` as an error until it is enabled. For public
   data add `--headless`; for a reusable HAR set `"agent_provider": "auto"`.
-- Claude sessions no longer load the user's Claude Code settings, `CLAUDE.md`,
+  `chrome_browser_url` (or `RAE_CHROME_BROWSER_URL`) attaches to a Chrome on
+  another host or in a container.
+- `RAE_HOME` moves the whole data directory (config, runs, history) away from
+  `~/.reverse-api`: point it at an ignored work folder for an isolated run.
+- Generated clients read captured cookies and tokens from a `.env` beside them,
+  never from the code; `rae run` starts them without this shell's API keys
+  unless `RAE_RUN_PASS_ENV` names one.
+- `status: ok` in `--json`/`--json-stream` means a client exists. A failed run
+  carries the provider's own message with `error_kind`, and `engineer` exits 1.
+- The first agent run starts its browser MCP server through `npx` while the
+  tool installs its own copy under the data directory; later runs use the copy.
+- OpenCode must be version 2; an Ollama model needs at least 65,536 tokens of
+  context (`OLLAMA_CONTEXT_LENGTH=65536`) or the run is refused.
+- Claude sessions do not load the user's Claude Code settings, `CLAUDE.md`,
   hooks, plugins or MCP servers. A normal Claude Code login still
   authenticates; set `claude_setting_sources` only when authentication lives in
   a settings file.
-- `--json` and `--json-stream` report `status: error` (`engine_failure`) when
-  no client was written, so `status: ok` now means a client exists.
+- The `codex` backend needs the `[codex]` extra, which this entry does not install.
 
 ## Install and check
 

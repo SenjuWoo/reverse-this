@@ -81,7 +81,7 @@ class VerifyTests(unittest.TestCase):
         self.assertIn("PSMODULEPATH", lint, "lint.py must drop the inherited module path for powershell.exe too")
 
     def test_json_mode_is_one_document(self):
-        done = subprocess.run([sys.executable, str(ROOT / "scripts/verify.py"), "--only", "encyclopedia", "--json"], capture_output=True, text=True)
+        done = subprocess.run([sys.executable, str(ROOT / "scripts/verify.py"), "--only", "companions", "--json"], capture_output=True, text=True)
         report = json.loads(done.stdout)
         self.assertEqual(done.returncode, 0, done.stdout)
         self.assertEqual((report["ok"], report["failures"], report["passed"]), (True, [], 1))
