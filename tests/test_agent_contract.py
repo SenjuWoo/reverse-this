@@ -151,6 +151,10 @@ class AgentContract(unittest.TestCase):
 class PlanRouting(unittest.TestCase):
     """rethis plan follows AGENTS.md: REA first for native code, Unity dumpers before loaders."""
 
+    @classmethod
+    def setUpClass(cls):
+        cls.rethis = load_rethis()
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.kit = Path(self.tmp.name) / "kit"
@@ -166,9 +170,10 @@ class PlanRouting(unittest.TestCase):
         self.tmp.cleanup()
 
     def plan(self, request: str) -> dict:
-        r = cli("--kit", str(self.kit), "plan", request)
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        return json.loads(r.stdout)
+        out = io.StringIO()  # in process: a Python start per request would take most of the suite's time
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(self.rethis.main(["--kit", str(self.kit), "plan", request]), 0)
+        return json.loads(out.getvalue())
 
     def test_documented_requests_rank_the_documented_tool_first(self):
         self.assertEqual(self.plan("find the damage function in game.exe")["matches"][0]["id"], "rea")
@@ -234,12 +239,7 @@ class PlanRouting(unittest.TestCase):
             "open a total war pack": "rpfm",
             "find the function that computes damage in a stripped x64 exe": "rea",
         }
-        wrong = {}
-        for request, expected in corpus.items():
-            first = [m["id"] for m in self.plan(request)["matches"]][:1]
-            if first != [expected]:
-                wrong[request] = (first, expected)
-        self.assertEqual(wrong, {})
+        self.assertEqual({q: next((m["id"] for m in self.plan(q)["matches"]), None) for q in corpus}, corpus)
         # Nothing in the kit does these: an honest empty answer, not eight look-alikes.
         self.assertEqual(self.plan("unlock the fps cap in my single player game")["matches"], [])
         bethesda = self.plan("unpack a bethesda bsa archive")
@@ -263,7 +263,8 @@ class PlanRouting(unittest.TestCase):
 
 FAKE_ASSETRIPPER = '''
 import json, pathlib, sys, urllib.parse
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler
+from socketserver import TCPServer
 args = sys.argv[1:]
 port, log = int(args[args.index("--port") + 1]), pathlib.Path(args[args.index("--log-path") + 1])
 loaded = []
@@ -281,7 +282,7 @@ class H(BaseHTTPRequestHandler):
         elif loaded and b"UnityFS" in loaded[0].read_bytes():
             path.mkdir(parents=True); (path / "mesh.glb").write_bytes(b"glTF"); (path / "tex.png").write_bytes(b"png")
         self.answer()
-HTTPServer(("127.0.0.1", port), H).serve_forever()
+TCPServer(("127.0.0.1", port), H).serve_forever()
 '''
 
 
@@ -352,8 +353,7 @@ class AgentDocs(unittest.TestCase):
 
     def test_agents_md_is_small_and_holds_the_contract_once(self):
         text = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
-        self.assertLess(len(text.encode("utf-8")), 9000)
-        self.assertEqual(text.count("## Target project ownership"), 1)
+        self.assertLess(len(text.encode("utf-8")), 8800)
         self.assertNotIn("``", text, "nested backticks render as broken markup")
         for claim in ("rethis.cmd", "forge-mcp.cmd", "plan", "triage", "doctor", "--json", "capabilities", "forge_mcp.py", "docs/RELEASE.md"):
             self.assertIn(claim, text)

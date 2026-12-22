@@ -392,9 +392,9 @@ def cmd_unity_export(a, kit, tri) -> int:
     started = time.monotonic()
     deadline = started + a.timeout
 
-    def call(route: str, path: Path | None = None) -> None:
-        body = urllib.parse.urlencode({"path": str(path)}).encode() if path else None
-        with web.open(base + route, body, timeout=max(1.0, deadline - time.monotonic()) if path else 2) as reply:
+    def post(route: str, path: Path) -> None:
+        body = urllib.parse.urlencode({"path": str(path)}).encode()
+        with web.open(base + route, body, timeout=max(1.0, deadline - time.monotonic())) as reply:
             reply.read()
 
     process = tri.start(shim, ["--headless", "--port", str(port), "--log-path", str(log)], subprocess.DEVNULL)
@@ -402,14 +402,15 @@ def cmd_unity_export(a, kit, tri) -> int:
     try:
         while True:
             try:
-                call("/openapi.json")
+                # Windows spends two seconds on a refused connect; a short probe finds the port as it opens.
+                socket.create_connection(("127.0.0.1", port), timeout=0.2).close()
                 break
             except OSError as exc:
                 if process.poll() is not None or time.monotonic() > min(deadline, started + 90):
                     raise RuntimeError(f"AssetRipper did not start (exit {process.poll()})") from exc
                 time.sleep(0.2)
-        call("/LoadFolder" if source.is_dir() else "/LoadFile", source)
-        call("/Export/UnityProject" if a.project else "/Export/PrimaryContent", out)
+        post("/LoadFolder" if source.is_dir() else "/LoadFile", source)
+        post("/Export/UnityProject" if a.project else "/Export/PrimaryContent", out)
     except (OSError, RuntimeError) as exc:
         error = f"{type(exc).__name__}: {exc}"
     finally:
