@@ -7,7 +7,8 @@ Unity assets without a GUI, a planner that names the right tool, and commands th
 - New `rethis unity-export <bundle, .assets file or game folder> <new-folder>`: meshes as GLB, textures as
   PNG, audio, and everything else as JSON, in about a second for one bundle. `--project` writes an editable
   Unity project instead. It runs AssetRipper headless and ends it afterwards. A folder that already holds
-  files is refused, because the exporter clears its output folder first.
+  files is refused, because the exporter clears its output folder first. The AssetRipper log is kept, and
+  named under `log`, only when the export failed or had warnings.
 - `rethis plan` routes 20 more kinds of request (audio, textures, Electron, WebAssembly, Python, Go,
   GameMaker, Godot, Switch, Source, REDengine, FromSoftware, Frostbite, League, NeoX, Total War, firmware,
   network captures, graphics, signatures, packers, unknown formats). Catalog matches are now ranked by how
