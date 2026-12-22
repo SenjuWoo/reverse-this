@@ -426,12 +426,16 @@ def cmd_unity_export(a, kit, tri) -> int:
         error = "AssetRipper read no Unity assets from this target"
     doc = {"ok": not error, "source": str(source), "out": str(out), "mode": "unity-project" if a.project else "files",
            "files": sum(kinds.values()), "by_type": dict(sorted(kinds.items(), key=lambda k: -k[1])),
-           "seconds": round(time.monotonic() - started, 1), "warnings": len(trouble), "warning_lines": trouble[:6], "log": str(log)}
+           "seconds": round(time.monotonic() - started, 1), "warnings": len(trouble), "warning_lines": trouble[:6]}
     if any("Dependency '" in line for line in trouble):
         doc["hint"] = "materials and textures this target shares live in other bundles: export a folder that holds them too"
     if error:
         doc.update(error=error, fix="read the log; for a large game export one bundle or raise --timeout",
                    next=f'rethis triage "{source}"')
+    if error or trouble:
+        doc["log"] = str(log)
+    else:
+        shutil.rmtree(log.parent, ignore_errors=True)
     return emit(doc, EXIT_FAIL if error else EXIT_OK)
 
 

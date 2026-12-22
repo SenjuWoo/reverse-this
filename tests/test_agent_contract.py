@@ -12,6 +12,7 @@ import importlib.util
 import io
 import json
 import os
+import shutil
 import re
 import subprocess
 import sys
@@ -266,7 +267,8 @@ import json, pathlib, sys, urllib.parse
 from http.server import BaseHTTPRequestHandler
 from socketserver import TCPServer
 args = sys.argv[1:]
-port, log = int(args[args.index("--port") + 1]), pathlib.Path(args[args.index("--log-path") + 1])
+port, calls = int(args[args.index("--port") + 1]), pathlib.Path(__file__).with_name("calls.txt")
+pathlib.Path(args[args.index("--log-path") + 1]).write_text("started")
 loaded = []
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -276,7 +278,7 @@ class H(BaseHTTPRequestHandler):
     def do_POST(self):
         form = urllib.parse.parse_qs(self.rfile.read(int(self.headers["Content-Length"])).decode())
         path = pathlib.Path(form["path"][0])
-        with log.open("a") as f: f.write(self.path + " " + str(path) + "\\n")
+        with calls.open("a") as f: f.write(self.path + " " + str(path) + "\\n")
         if self.path.startswith("/Load"):
             loaded.append(path)
         elif loaded and b"UnityFS" in loaded[0].read_bytes():
@@ -317,10 +319,11 @@ class UnityExport(unittest.TestCase):
     def test_export_loads_the_target_and_reports_what_landed(self):
         code, doc = self.export(self.bundle, self.dir / "out")
         self.assertEqual((code, doc["ok"], doc["files"], doc["by_type"]), (0, True, 2, {".glb": 1, ".png": 1}), doc)
-        calls = Path(doc["log"]).read_text().splitlines()
+        calls = (self.dir / "calls.txt").read_text().splitlines()
         self.assertEqual([c.split(" ")[0] for c in calls], ["/LoadFile", "/Export/PrimaryContent"])
         code, doc = self.export(self.bundle, self.dir / "project", "--project")
-        self.assertIn("/Export/UnityProject", Path(doc["log"]).read_text())
+        self.assertIn("/Export/UnityProject", (self.dir / "calls.txt").read_text())
+        self.assertNotIn("log", doc, "a clean export leaves no log folder behind")
 
     def test_a_filled_output_folder_is_refused_and_an_empty_result_is_a_failure(self):
         # AssetRipper clears its output folder, so a filled one must never reach it.
@@ -334,6 +337,8 @@ class UnityExport(unittest.TestCase):
         other.write_bytes(b"nothing")
         code, doc = self.export(other, self.dir / "none")
         self.assertEqual((code, doc["ok"], doc["files"]), (1, False, 0))
+        self.assertEqual(Path(doc["log"]).read_text(), "started")
+        shutil.rmtree(Path(doc["log"]).parent)
 
 
 class AgentDocs(unittest.TestCase):
