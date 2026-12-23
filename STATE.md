@@ -1,8 +1,8 @@
 # Reverse THIS! state (2026-12-23)
 
 - Goal: one Windows binary-analysis and modding workbench with stable `sandbox/bin` shims, one owner kit and preserved private targets.
-- Version: 1.30.0 in the working tree, release in progress. Last published: v1.29.0 (https://github.com/SenjuWoo/reverse-this/releases/tag/v1.29.0). 108 catalog tools.
-- NEXT ACTION: finish the 1.30.0 release by `docs/RELEASE.md`, then reinstall the kit's own scripts on the live kit and run `rethis doctor`.
+- Version: v1.30.0, published 2026-12-23 from 440dc48 (https://github.com/SenjuWoo/reverse-this/releases/tag/v1.30.0), SHA-256 `83ff6136a97398da93e582704c4a6d641f2c8a672c8521b579a1c647088ff38c`, equal to a local rebuild. CI, CodeQL and the release run green; live kit doctor 108 ok, no drift. 108 catalog tools.
+- NEXT ACTION: none pending; open work is in `PLAN.md`.
 - Agent entry: `sandbox/bin/rethis.cmd plan|triage|run|unity-export|doctor` (`kit/rethis.py`; `sandbox/bin/rethis` from Git Bash); JSON on stdout, exit 0/1/2/3, listings under 8 KB. Opt-in MCP bridge `sandbox/bin/forge-mcp.cmd` (`kit/forge_mcp.py`).
 - Knowledge is data: `kit/formats.json` (formats, engines, notes) plus the kit's own `sandbox/formats.local.json`, which wins and survives updates.
 - Verify: `python scripts/verify.py` (full gate), `--quick` while iterating, `--live` adds Doctor, tool smoke and the handed-out commands on the installed kit. Upstreams: `python scripts/check_upstreams.py --catalog`.
@@ -22,7 +22,7 @@
 - Ghidra refuses project paths whose elements start with `.`; pass absolute paths to `analyzeHeadless`. `diec --version` hangs when started through cmd; analysis is unaffected.
 - `unity-export` loads the whole source into memory: a full game needs several GB, one bundle about a second. Shared materials sit in other bundles, so export a folder that holds them too.
 - pycdc is a draft decompiler from Python 3.12 on and reads no 3.14 file; unluac refused a LuaJIT 2.0 file; ree-pak needs the game's path list.
-- capa and FLOSS can run past nine minutes on a 3 MB native program; `--deep` gives each analyzer 30 minutes.
+- capa and FLOSS can run past nine minutes on a 3 MB native program, and REA took 22 minutes to list a 48 MB IL2CPP library; `--deep` gives each analyzer 30 minutes.
 - Not proven here: me3 with a real game (none installed), de4dotEx on a file it recognises, a real GhidraMCP bridge, REA's pcap reader (needs TShark). Respawn VPK extraction is a note, not a command.
 - Doctor proves files, receipts, shims and bound runtimes, not that every GUI or target works.
 
