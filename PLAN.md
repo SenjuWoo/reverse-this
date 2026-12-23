@@ -1,10 +1,9 @@
 # Plan
 
-Open work only. Finished work is in `CHANGELOG.md`; the current state is in `STATE.md`. The last plan with finished rows (the 1.26.0 audit) is `git show 12e5c71:PLAN.md`.
+Open work only. Finished work is in `CHANGELOG.md`; the current state is in `STATE.md`.
 
 | ID | Task | Status | Owner | Verify | Notes |
 |---|---|---|---|---|---|
-| O1 | Prune the live kit's aged rollbacks with the 1.28.0 rule: `maintain.cmd -Apply` (dry run 2026-12-15: 43 items, 1,465 MB, six rollbacks older than 14 days whose tool verifies, 37 stale `sandbox/log/audit-*` files) | open | owner approval | cmd:maintain.cmd (dry run lists 0 aged rollbacks afterwards) | Deletes data on the owner's disk, so it waits for the owner; rollbacks of tools that do not verify and the only copy of carried portable data are kept by the rule |
 | O2 | Respawn VPK (Titanfall 2 / Apex) extraction as a kit command around the game's own LZHAM-alpha decoder | deferred | kit | cmd:python scripts/verify.py --only triage | Detected and noted by triage today; needs a real game install to prove |
 | O3 | Stage npm/pip tool updates beside the live folder and swap at the end, so a companion never sees a tool without `node_modules` during a 2-3 min rebuild | deferred | kit | cmd:python scripts/verify.py --only installer | venvs embed absolute paths; npm only is the candidate |
 | O4 | Record a real GhidraMCP bridge handshake (2025-11-25 or 2026-07-28) | deferred | kit | cmd:sandbox\bin\ghidra-mcp-up.cmd --launch | Offline fixtures only today; needs a configured bridge |

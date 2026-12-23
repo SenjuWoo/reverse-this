@@ -984,7 +984,8 @@ function Assert-OwnedToolPath {
 # foreign interpreter path, or $null when every launcher points into this venv.
 function Get-StaleVenvLauncher {
     param([string]$Dest)
-    $own = [IO.Path]::GetFullPath((Join-Path $Dest 'Scripts\python.exe'))
+    # Compare the folder: a windowed entry point (pyghidraw) names pythonw.exe, not python.exe.
+    $own = [IO.Path]::GetFullPath((Join-Path $Dest 'Scripts'))
     foreach ($exe in @(Get-ChildItem -LiteralPath (Join-Path $Dest 'Scripts') -Filter '*.exe' -File -ErrorAction SilentlyContinue)) {
         if ($exe.Name -match '^pythonw?(\d|_d)?\.exe$') { continue }
         $stream = [IO.File]::OpenRead($exe.FullName)
@@ -995,7 +996,7 @@ function Get-StaleVenvLauncher {
             [void]$stream.Read($buffer, 0, $count)
         } finally { $stream.Dispose() }
         $text = [Text.Encoding]::UTF8.GetString($buffer)
-        if ($text -match '#!"([^"]+)"' -and ([IO.Path]::GetFullPath($Matches[1]) -ne $own)) { return $Matches[1] }
+        if ($text -match '#!"([^"]+)"' -and ([IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($Matches[1])) -ne $own)) { return $Matches[1] }
     }
     return $null
 }
@@ -1212,14 +1213,16 @@ function Write-Shim {
         [string]$DotNetHome,
         [string]$NodeHome,
         [string]$PythonExe,
-        [bool]$PythonScript = $false
+        [bool]$PythonScript = $false,
+        [bool]$GhidraEnv = $false
     )
     $rel = (Resolve-Path -LiteralPath $Target).Path
-    # REA runs the kit Ghidra, so it needs the JDK selected for Ghidra (catalog
-    # needs_jdk), not the caller's possibly older JAVA_HOME.
     # rea-mcp is rea plus `mcp`: the single command every agent registers.
     $isRea = $Name -in @('rea', 'rea-mcp')
-    if ($isRea -and -not $JavaHome) {
+    # A tool that runs the kit Ghidra (catalog ghidra_env: REA, ghidriff) needs the JDK selected
+    # for Ghidra (catalog needs_jdk), not the caller's possibly older JAVA_HOME.
+    if ($isRea) { $GhidraEnv = $true }
+    if ($GhidraEnv -and -not $JavaHome) {
         $JavaHome = if ($script:JavaHome) { $script:JavaHome } else { Find-JdkHome 25 }
     }
     $from = (Resolve-Path -LiteralPath $BinDir).Path
@@ -1241,18 +1244,9 @@ function Write-Shim {
         $lines += 'set "DOTNET_ROOT_X64=%DOTNET_ROOT%"'
     }
     if ($NodeHome) { $lines += 'set "PATH=' + $NodeHome.Replace('%', '%%') + ';%PATH%"' }
-    if ($isRea) {
-        # REA finds Ghidra only through GHIDRA_INSTALL_DIR. Prefer the isolated
-        # 12.1.4 copy that REA lists as tested (7.0.0 also admits 12.2); keep the caller's own choice.
-        # Enter the parent directory, then test a relative no-space marker:
-        # paths containing `..\tools` are unreliable in some Windows shells.
-        $lines += 'if defined GHIDRA_INSTALL_DIR goto rea_ghidra_done'
-        $lines += 'pushd "%~dp0.." 2>nul || goto rea_ghidra_done'
-        $lines += 'if not exist tools\ghidra-12.1.4\Ghidra goto rea_ghidra_pop'
-        $lines += 'set "GHIDRA_INSTALL_DIR=%CD%\tools\ghidra-12.1.4"'
-        $lines += ':rea_ghidra_pop'
-        $lines += 'popd'
-        $lines += ':rea_ghidra_done'
+    if ($GhidraEnv) {
+        # These tools find Ghidra only through GHIDRA_INSTALL_DIR. The kit Ghidra is the default;
+        # a caller who set the variable keeps its own choice.
         $lines += 'if not defined GHIDRA_INSTALL_DIR set "GHIDRA_INSTALL_DIR=%~dp0..\tools\ghidra"'
     }
     if ($Name -eq 'rea-mcp') {
@@ -1273,12 +1267,19 @@ function Write-Shim {
     }
     $lines += 'exit /b %errorlevel%'
     $dest = Join-Path $BinDir ($Name + '.cmd')
-    foreach ($guard in @($BinDir, (Split-Path -Parent $BinDir), $dest)) {
+    foreach ($guard in @($BinDir, (Split-Path -Parent $BinDir), $dest, (Join-Path $BinDir $Name))) {
         if (Test-Path -LiteralPath $guard) {
             if ((Get-Item -LiteralPath $guard -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) {
                 throw "refusing to write a shim through a reparse point: $guard"
             }
         }
+    }
+    if ($PythonScript) {
+        # Git Bash hands a .cmd to cmd.exe with its quotes stripped, so a kit path with a space and one
+        # quoted argument fail there. The kit's own scripts get a twin without extension for sh.
+        $twin = Join-Path $BinDir $Name
+        $sh = "#!/bin/sh`nexec `"" + ($PythonExe -replace '\\', '/') + "`" `"`$(dirname `"`$0`")/" + ($relative.Replace('%%', '%') -replace '\\', '/') + "`" `"`$@`"`n"
+        if (-not (Test-Path -LiteralPath $twin -PathType Leaf) -or [IO.File]::ReadAllText($twin) -cne $sh) { Write-Utf8 -Path $twin -Text $sh }
     }
     $text = ($lines -join "`r`n") + "`r`n"
     # An unchanged shim is left alone: no write, and its time stays the install time.
@@ -1456,7 +1457,7 @@ function Install-Shims {
         if ($shim.require_path -and ($file.FullName -notmatch $shim.require_path)) {
             throw "$($Tool.id) shim $($shim.name) resolved to $($file.FullName)"
         }
-        $cmd = Write-Shim -Name $shim.name -Target $file.FullName -JavaHome $java -JavaJar ([bool]$shim.java_jar) -DotNetHome $dotnet -NodeHome $nodeHome -PythonExe $pythonExe -PythonScript ([bool]$shim.python_script)
+        $cmd = Write-Shim -Name $shim.name -Target $file.FullName -JavaHome $java -JavaJar ([bool]$shim.java_jar) -DotNetHome $dotnet -NodeHome $nodeHome -PythonExe $pythonExe -PythonScript ([bool]$shim.python_script) -GhidraEnv ([bool]$shim.ghidra_env)
         $made[$shim.name] = Get-RelativeKitPath $cmd
     }
     return $made
@@ -1741,6 +1742,7 @@ function Install-DotNetTool {
 function Install-PipVenv {
     param($Tool)
     $basePython = Initialize-SharedPython
+    if ($Tool.needs_jdk -and -not $script:JavaHome) { $script:JavaHome = Install-Jdk -Major ([int]$Tool.needs_jdk) }
     $dest = Get-ToolDirectory $Tool.id
     $exe = Join-Path $dest 'Scripts\python.exe'
     $relocated = (Test-Path -LiteralPath $exe) -and (Get-StaleVenvLauncher $dest)

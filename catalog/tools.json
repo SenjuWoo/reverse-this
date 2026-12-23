@@ -21,6 +21,24 @@
       ]
     },
     {
+      "id": "ghidriff",
+      "name": "ghidriff",
+      "job": "Diff two versions of a native binary over the kit Ghidra: added, removed and changed functions as Markdown and JSON.",
+      "method": "pip-venv",
+      "package": "ghidriff",
+      "requires": [
+        "ghidra"
+      ],
+      "needs_jdk": 25,
+      "shims": [
+        {
+          "name": "ghidriff",
+          "exe_glob": "ghidriff.exe",
+          "ghidra_env": true
+        }
+      ]
+    },
+    {
       "id": "imhex",
       "name": "ImHex",
       "job": "Hex editor with patterns and a CLI.",
@@ -88,6 +106,20 @@
         {
           "name": "dnspy",
           "exe_glob": "dnSpy.exe"
+        }
+      ]
+    },
+    {
+      "id": "de4dotex",
+      "name": "de4dotEx",
+      "job": "Remove .NET obfuscation (names, strings, control flow) before decompiling; writes a new file.",
+      "method": "github-release",
+      "repo": "GDATAAdvancedAnalytics/de4dotEx",
+      "asset_pattern": "^de4dotEx-[0-9.]+-net10\\.0-win-x64\\.zip$",
+      "shims": [
+        {
+          "name": "de4dot",
+          "exe_glob": "de4dot.exe"
         }
       ]
     },
@@ -221,6 +253,21 @@
         {
           "name": "repak",
           "exe_glob": "repak.exe"
+        }
+      ]
+    },
+    {
+      "id": "ree-pak",
+      "name": "ree-pak-cli",
+      "job": "RE Engine (Capcom) .pak unpack and repack. Real file names need a path list for the game.",
+      "method": "github-release",
+      "repo": "eigeen/ree-pak-rs",
+      "asset_pattern": "^ree-pak-cli\\.exe$",
+      "unpack": "raw",
+      "shims": [
+        {
+          "name": "ree-pak",
+          "exe_glob": "ree-pak-cli.exe"
         }
       ]
     },
@@ -478,6 +525,27 @@
       ]
     },
     {
+      "id": "pycdc",
+      "name": "pycdc and pycdas",
+      "job": "Python bytecode (.pyc) to source (pycdc) or disassembly (pycdas). Recent Python versions decompile only in part.",
+      "method": "github-files",
+      "repo": "extremecoders-re/decompyle-builds",
+      "files": [
+        "pycdc.exe",
+        "pycdas.exe"
+      ],
+      "shims": [
+        {
+          "name": "pycdc",
+          "exe_glob": "pycdc.exe"
+        },
+        {
+          "name": "pycdas",
+          "exe_glob": "pycdas.exe"
+        }
+      ]
+    },
+    {
       "id": "wasm-tools",
       "name": "wasm-tools",
       "job": "Inspect, validate, disassemble and assemble WebAssembly modules and components.",
@@ -488,6 +556,21 @@
         {
           "name": "wasm-tools",
           "exe_glob": "wasm-tools.exe"
+        }
+      ]
+    },
+    {
+      "id": "unluac",
+      "name": "unluac-rs",
+      "job": "Compiled Lua 5.0 to 5.5, LuaJIT 2.1 and Luau bytecode back to Lua source.",
+      "method": "github-release",
+      "repo": "x3zvawq/unluac-rs",
+      "asset_pattern": "^unluac-[0-9.]+-windows-x86_64\\.exe$",
+      "unpack": "raw",
+      "shims": [
+        {
+          "name": "unluac",
+          "exe_glob": "unluac-*-windows-x86_64.exe"
         }
       ]
     },
@@ -526,6 +609,25 @@
       ]
     },
     {
+      "id": "ffdec",
+      "name": "JPEXS FFDec",
+      "job": "Flash and Scaleform SWF/GFX: export ActionScript, images, shapes and sounds, edit and reimport.",
+      "method": "github-release",
+      "repo": "jindrapetrik/jpexs-decompiler",
+      "asset_pattern": "^ffdec_[0-9.]+\\.zip$",
+      "needs_jdk": 25,
+      "shims": [
+        {
+          "name": "ffdec-cli",
+          "exe_glob": "ffdec-cli.exe"
+        },
+        {
+          "name": "ffdec",
+          "exe_glob": "ffdec.exe"
+        }
+      ]
+    },
+    {
       "id": "uber-apk-signer",
       "name": "uber-apk-signer",
       "job": "Sign and zipalign rebuilt APKs.",
@@ -552,6 +654,20 @@
         {
           "name": "asar",
           "exe_glob": "asar.cmd"
+        }
+      ]
+    },
+    {
+      "id": "wakaru",
+      "name": "wakaru",
+      "job": "Split webpack and similar JavaScript bundles into modules and turn minified code back into readable source.",
+      "method": "npm-tool",
+      "package": "@wakaru/cli",
+      "shims": [
+        {
+          "name": "wakaru",
+          "exe_glob": "wakaru.cmd",
+          "prefer_path": "node_modules[/\\\\]\\.bin"
         }
       ]
     },
@@ -596,9 +712,23 @@
       ]
     },
     {
+      "id": "yara-x",
+      "name": "YARA-X",
+      "job": "Pattern scanner, the maintained successor of YARA, with JSON output and a rule formatter; the rules are yours.",
+      "method": "github-release",
+      "repo": "VirusTotal/yara-x",
+      "asset_pattern": "^yara-x-v[0-9.]+-x86_64-pc-windows-msvc\\.zip$",
+      "shims": [
+        {
+          "name": "yr",
+          "exe_glob": "yr.exe"
+        }
+      ]
+    },
+    {
       "id": "gore-sym",
       "name": "GoReSym",
-      "job": "Recover function names and build info from stripped Go binaries.",
+      "job": "Recover function names and build info from stripped Go binaries. Archived upstream; redress is the maintained route.",
       "method": "github-release",
       "repo": "mandiant/GoReSym",
       "asset_pattern": "^GoReSym-windows\\.zip$",
@@ -606,6 +736,20 @@
         {
           "name": "gore-sym",
           "exe_glob": "GoReSym.exe"
+        }
+      ]
+    },
+    {
+      "id": "redress",
+      "name": "redress",
+      "job": "Go binaries: compiler, build ID, modules, packages, types and source layout, stripped or not.",
+      "method": "github-release",
+      "repo": "goretk/redress",
+      "asset_pattern": "^redress-v[0-9.]+-windows\\.zip$",
+      "shims": [
+        {
+          "name": "redress",
+          "exe_glob": "redress.exe"
         }
       ]
     },
@@ -977,7 +1121,7 @@
     {
       "id": "modengine2",
       "name": "Mod Engine 2",
-      "job": "FromSoftware mod loader for Elden Ring, Armored Core VI and Dark Souls III.",
+      "job": "Older FromSoftware mod loader, archived upstream, kept for mods that ship its config; me3 is the maintained route.",
       "method": "github-release",
       "repo": "soulsmods/ModEngine2",
       "asset_pattern": "^ModEngine-.+-win64\\.zip$",
@@ -985,6 +1129,20 @@
         {
           "name": "modengine2",
           "exe_glob": "modengine2_launcher.exe"
+        }
+      ]
+    },
+    {
+      "id": "me3",
+      "name": "me3",
+      "job": "FromSoftware mod loader: Elden Ring, Nightreign, Armored Core VI, Sekiro, Dark Souls III.",
+      "method": "github-release",
+      "repo": "garyttierney/me3",
+      "asset_pattern": "^me3-windows-amd64\\.zip$",
+      "shims": [
+        {
+          "name": "me3",
+          "exe_glob": "me3.exe"
         }
       ]
     },
@@ -1126,12 +1284,14 @@
         {
           "name": "rea",
           "exe_glob": "rea.cmd",
-          "prefer_path": "node_modules/.bin"
+          "prefer_path": "node_modules/.bin",
+          "ghidra_env": true
         },
         {
           "name": "rea-mcp",
           "exe_glob": "rea.cmd",
-          "prefer_path": "node_modules/.bin"
+          "prefer_path": "node_modules/.bin",
+          "ghidra_env": true
         }
       ]
     },
@@ -1141,7 +1301,7 @@
       "job": "Optional website HTTP API reconstruction into a typed client. No browser or MCP service is started at install time.",
       "method": "pip-venv",
       "package": "reverse-api-engineer",
-      "package_version": "0.18.0",
+      "package_version": "0.19.0",
       "shims": [
         {
           "name": "reverse-api-engineer",
@@ -1167,7 +1327,7 @@
     {
       "id": "triage",
       "name": "Target triage",
-      "job": "Identify a file or game folder from its bytes, list the installed analyzers that read it and the commands to run; --run keeps quick static results.",
+      "job": "Identify a file or game folder from its bytes, list the installed analyzers that read it with ready commands; --run keeps quick static results, --deep runs every static analyzer.",
       "method": "local-script",
       "script": "kit/triage.py",
       "python": "shared",
@@ -1177,12 +1337,15 @@
           "exe_glob": "triage.py",
           "python_script": true
         }
+      ],
+      "extra_scripts": [
+        "kit/formats.json"
       ]
     },
     {
       "id": "rethis",
       "name": "Agent entry point",
-      "job": "One JSON CLI for agents: plan a request onto the catalog, triage, search tools, run a shim with a bounded wait, doctor; forge-mcp is its opt-in stdio MCP bridge.",
+      "job": "One JSON CLI for agents: plan a request onto the catalog, triage, search tools, run a shim with a bounded wait, doctor; forge-mcp is its opt-in stdio MCP server.",
       "method": "local-script",
       "script": "kit/rethis.py",
       "extra_scripts": [

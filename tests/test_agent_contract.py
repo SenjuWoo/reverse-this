@@ -218,7 +218,15 @@ class PlanRouting(unittest.TestCase):
             "unpack the wwise audio banks of my unreal game": "vgmstream",
             "convert a dds texture to png": "directxtex",
             "read a wireshark capture of my game's traffic": "rea",
-            "decompile a compiled python pyc": "pyinstxtractor-ng",
+            "decompile a compiled python pyc": "pycdc",
+            "unpack a pyinstaller exe": "pyinstxtractor-ng",
+            "decompile a compiled lua script": "unluac",
+            "export the actionscript of a scaleform swf": "ffdec",
+            "unminify a webpack javascript bundle": "wakaru",
+            "unpack an RE Engine pak": "ree-pak",
+            "what changed between two versions of an exe diff": "ghidriff",
+            "scan a folder with yara rules": "yara-x",
+            "load an elden ring mod with me3": "smithbox",
             "inspect an electron app": "asar",
             "dump the code from a gamemaker data.win": "utmt-cli",
             "extract models from a unity game": "assetripper",
@@ -241,8 +249,12 @@ class PlanRouting(unittest.TestCase):
             "find the function that computes damage in a stripped x64 exe": "rea",
         }
         self.assertEqual({q: next((m["id"] for m in self.plan(q)["matches"]), None) for q in corpus}, corpus)
-        # Nothing in the kit does these: an honest empty answer, not eight look-alikes.
-        self.assertEqual(self.plan("unlock the fps cap in my single player game")["matches"], [])
+        # No route has these words: no look-alikes, and no claim that the kit cannot do it; the whole map instead.
+        miss = self.plan("unlock the fps cap in my single player game")
+        self.assertEqual(miss["matches"], [])
+        self.assertIn("does not mean", miss["note"])
+        self.assertEqual(set(miss["all_routes"]), {intent[0] for intent in self.rethis.INTENTS})
+        self.assertLess(len(json.dumps(miss)), CEILING)
         bethesda = self.plan("unpack a bethesda bsa archive")
         self.assertEqual(bethesda["matches"], [])
         self.assertIn("forge", bethesda["note"])
@@ -339,6 +351,53 @@ class UnityExport(unittest.TestCase):
         self.assertEqual((code, doc["ok"], doc["files"]), (1, False, 0))
         self.assertEqual(Path(doc["log"]).read_text(), "started")
         shutil.rmtree(Path(doc["log"]).parent)
+
+
+class RunOutput(unittest.TestCase):
+    """rethis run never loses output: what does not fit the reply is in a file it names."""
+
+    def setUp(self):
+        self.rethis = load_rethis()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.kit = Path(self.tmp.name) / "kit"
+        (self.kit / "sandbox" / "bin").mkdir(parents=True)
+        (self.kit / "stub.py").write_text(
+            "import json, os, sys\n"
+            "if sys.argv[1] == 'json': print(json.dumps({'rows': list(range(5000)), 'name': 'x'}))\n"
+            "elif sys.argv[1] == 'cwd': print(os.getcwd())\n"
+            "else: print('first ' + 'y' * 5000 + ' last'); sys.stderr.write('e' * 5000)\n", encoding="utf-8")
+        shim = self.kit / "sandbox" / "bin" / ("probe.cmd" if os.name == "nt" else "probe")
+        if os.name == "nt":
+            shim.write_bytes(f'@"{sys.executable}" "%~dp0..\\..\\stub.py" %*\r\n'.encode())
+        else:
+            shim.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{self.kit / "stub.py"}" "$@"\n', encoding="utf-8")
+            shim.chmod(0o755)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_shim(self, *args):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.rethis.main(["--kit", str(self.kit), "run", *args])
+        return json.loads(out.getvalue())
+
+    def test_long_text_keeps_its_end_in_the_reply_and_all_of_it_on_disk(self):
+        doc = self.run_shim("--max-chars", "100", "probe", "text")
+        self.assertTrue(doc["stdout"].rstrip().endswith("last"))
+        self.assertLessEqual(len(doc["stdout"]), 100)
+        self.assertTrue(Path(doc["stdout_file"]).read_text(encoding="utf-8").startswith("first "))
+        self.assertEqual(len(Path(doc["stderr_file"]).read_text(encoding="utf-8")), 5000)
+
+    def test_long_json_answers_with_its_shape_and_a_file(self):
+        doc = self.run_shim("--max-chars", "100", "probe", "json")
+        self.assertEqual(doc["data_shape"], {"rows": "list", "name": "str"})
+        self.assertEqual(len(json.loads(Path(doc["stdout_file"]).read_text(encoding="utf-8"))["rows"]), 5000)
+        self.assertEqual(len(self.run_shim("--max-chars", "0", "probe", "json")["data"]["rows"]), 5000)
+
+    def test_a_tool_can_be_run_in_a_chosen_folder(self):
+        self.assertEqual(Path(self.run_shim("--cwd", self.tmp.name, "probe", "cwd")["stdout"].strip()).resolve(), Path(self.tmp.name).resolve())
+        self.assertFalse(self.run_shim("--cwd", str(self.kit / "nope"), "probe", "cwd")["ok"])
 
 
 class AgentDocs(unittest.TestCase):

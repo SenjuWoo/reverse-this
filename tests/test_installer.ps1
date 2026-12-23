@@ -1000,14 +1000,25 @@ public static class AtomicJsonLockFixture {
     try {
         $env:GHIDRA_INSTALL_DIR = $null
         Assert-True ((& cmd /d /c "`"$reaShim`"" | Out-String).Trim() -eq ((Join-Path $BinDir '..\tools\ghidra') -replace '\\\\','\')) 'REA shim did not default to the kit Ghidra'
-        $isolated = Join-Path $ToolsDir 'ghidra-12.1.4\Ghidra'
-        New-Item -ItemType Directory -Path $isolated -Force | Out-Null
-        $isolatedShim = Write-Shim -Name 'rea' -Target $reaTarget
+        # An older Ghidra beside the kit's must not win: REA refuses versions it does not support.
+        $older = Join-Path $ToolsDir 'ghidra-12.1.4\Ghidra'
+        New-Item -ItemType Directory -Path $older -Force | Out-Null
         try {
-            $env:GHIDRA_INSTALL_DIR = $null
-            $expectedIsolated = [IO.Path]::GetFullPath((Join-Path $BinDir '..\tools\ghidra-12.1.4'))
-            Assert-True ((& cmd /d /c "`"$isolatedShim`"" | Out-String).Trim() -eq $expectedIsolated) 'REA shim did not prefer the isolated Ghidra 12.1.x copy'
+            Assert-True ((& cmd /d /c "`"$reaShim`"" | Out-String).Trim() -eq ((Join-Path $BinDir '..\tools\ghidra') -replace '\\\\','\')) 'REA shim preferred a leftover older Ghidra'
         } finally { Remove-Item -LiteralPath (Join-Path $ToolsDir 'ghidra-12.1.4') -Recurse -Force -ErrorAction SilentlyContinue }
+        # The kit's own scripts also get an sh twin: Git Bash breaks a .cmd under a path with spaces.
+        $pyProbe = Join-Path $TmpDir 'sh probe.py'
+        Write-Utf8 -Path $pyProbe -Text "import sys; print('|'.join(sys.argv[1:]))"
+        Write-Shim -Name 'sh-probe' -Target $pyProbe -PythonExe 'C:\Program Files\py\python.exe' -PythonScript $true | Out-Null
+        $twin = Join-Path $BinDir 'sh-probe'
+        $twinText = [IO.File]::ReadAllText($twin)
+        Remove-Item -LiteralPath $twin, ($twin + '.cmd'), $pyProbe -Force
+        Assert-True ($twinText.StartsWith("#!/bin/sh`n") -and -not $twinText.Contains("`r")) 'the sh twin is not a POSIX script'
+        Assert-True ($twinText.Contains('exec "C:/Program Files/py/python.exe" "$(dirname "$0")/') -and $twinText.Contains('sh probe.py" "$@"')) "the sh twin runs: $twinText"
+        # ghidriff finds Ghidra the same way, through the catalog's ghidra_env.
+        $diffShim = Write-Shim -Name 'ghidriff' -Target $reaTarget -GhidraEnv $true
+        try { Assert-True ((& cmd /d /c "`"$diffShim`"" | Out-String).Trim() -eq ((Join-Path $BinDir '..\tools\ghidra') -replace '\\\\','\')) 'a ghidra_env shim did not get the kit Ghidra' }
+        finally { Remove-Item -LiteralPath $diffShim -Force -ErrorAction SilentlyContinue }
         $env:GHIDRA_INSTALL_DIR = 'C:\caller-ghidra'
         Assert-True ((& cmd /d /c "`"$reaShim`"" | Out-String).Trim() -eq 'C:\caller-ghidra') 'REA shim replaced the caller GHIDRA_INSTALL_DIR'
     } finally { $env:GHIDRA_INSTALL_DIR = $oldGhidra; Remove-Item -LiteralPath $reaShim -Force -ErrorAction SilentlyContinue }
@@ -1087,6 +1098,8 @@ public static class AtomicJsonLockFixture {
     $ownPy = [IO.Path]::GetFullPath((Join-Path $venv 'Scripts\python.exe'))
     [IO.File]::WriteAllBytes($launcher, [Text.Encoding]::UTF8.GetBytes("MZ" + ('x' * 64) + "#!`"$ownPy`"`r`nPK"))
     Assert-True ($null -eq (Get-StaleVenvLauncher $venv)) 'a launcher naming its own venv was reported stale'
+    [IO.File]::WriteAllBytes($launcher, [Text.Encoding]::UTF8.GetBytes("MZ" + ('x' * 64) + "#!`"$($ownPy -replace 'python\.exe$','pythonw.exe')`"`r`nPK"))
+    Assert-True ($null -eq (Get-StaleVenvLauncher $venv)) 'a windowed launcher (pythonw.exe) of its own venv was reported stale'
     # Retention after a run: the newest rollback of each tool however old, a failed tool keeps
     # every copy, source rollbacks of any version are one group, one manifest snapshot.
     $rollbacks = Join-Path $Sandbox 'backups'

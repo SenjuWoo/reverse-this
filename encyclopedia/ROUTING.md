@@ -1,6 +1,6 @@
 # 6-Tier Modding Route Escalation Ladder
 
-Pick the lowest tier that can produce the required behavior. A higher tier is not more impressive; it is more expensive, more fragile and harder to verify. Record the tier in the target's field note.
+Start at the lowest tier that can produce the required behavior: higher ones usually cost more, break sooner and are harder to verify. The costs are what earlier work took, not a forecast for you; skip a tier when you can see it will not do the job. Record the tier in the target's field note.
 
 | Tier | Route | Use when | Cost | Minimum proof |
 |---|---|---|---|---|
@@ -13,7 +13,7 @@ Pick the lowest tier that can produce the required behavior. A higher tier is no
 
 ## Stop rules
 
-1. Do not climb a tier because it is familiar. Climb only when the lower tier does not express the behavior (yet).
+1. Choose a tier for what it can express, not because it is familiar, and say why when you skip the cheaper ones.
 2. Tier 3 and below may be tested in a live single-player session with saves backed up.
 3. Tier 4-6 require the offline harness first: `blueprints/fake_host_d3d11.cpp` for depth/pixel math and `blueprints/ipc_link_test.cpp` for shared memory.
 4. Anti-cheat is a risk tier, not a blanket ban: check the current policy, keep online changes cosmetic and reversible, and do not ship a competitive-advantage change. Tier 4-6 hooks in a live anti-cheat session are high risk; validate offline first. See [anticheat-risk.md](anticheat-risk.md).

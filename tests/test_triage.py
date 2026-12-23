@@ -219,7 +219,7 @@ class Folders(Fixture):
         for name in files:
             path = root / name
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(pe_bytes() if name.lower().endswith((".exe", ".dll")) else b"\x00" * 8)
+            path.write_bytes(pe_bytes() if name.lower().endswith((".exe", ".dll")) else b"GDPC" if name.endswith(".pck") else b"\x00" * 8)
         return triage.identify_folder(root)
 
     def test_unity_il2cpp_points_at_the_two_files_the_dumper_needs(self):

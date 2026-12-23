@@ -2,9 +2,9 @@
 """rethis: one agent-facing entry point for the Reverse THIS! kit.
 
     rethis plan "<what you want to reverse>"   route a request to the analyzers that fit (REA first)
-    rethis triage <file-or-folder> [--run]      identify a target (same as re-triage)
+    rethis triage <file-or-folder> [--run|--deep]  identify a target (same as re-triage); --deep runs every analyzer
     rethis tools [query] [--installed]          search the catalog, with installed state and shim
-    rethis run <shim> [args...]                 run one sandbox/bin shim with a bounded wait
+    rethis run <shim> [args...]                 run one sandbox/bin shim with a bounded wait; long output is kept in a file
     rethis unity-export <source> <new-folder>   Unity bundle or game to GLB/PNG/audio/JSON, headless
     rethis doctor [--full]                      kit health summary (Install-Modkit.ps1 -Doctor -Json)
     rethis capabilities [command] [--full]      every command, generated from this parser
@@ -50,6 +50,7 @@ USAGE = {
     "reverse-api-engineer": ["agent", "-p", "<what data you need>", "-u", "<https://site>", "--headless", "--dry-run"],
     "rea:firmware": ["extract-firmware", "{target}", "<new-out-dir>", "--json"],
     "fmodel-mcp": ["--config", "<config.json>"],
+    "me3": ["launch", "--auto-detect", "--profile", "<mod.me3>"],
 }
 
 # The routes in AGENTS.md "Which tool", in priority order. A request is scored against each
@@ -74,17 +75,21 @@ INTENTS = [
     _route("unreal", "Unreal Engine: pak/utoc/ucas archives and uassets",
            ["fmodel-mcp", "repak", "retoc", "fmodel", "uassetgui", "ue4ss"],
            "unreal ue4 ue5 utoc ucas uasset iostore", "pak"),
-    _route("dotnet", ".NET assemblies (managed code)", ["ilspycmd", "dnspyex", "rea:rea:pe-dotnet"],
-           "net dotnet csharp fsharp vbnet managed cil msil ilspy dnspy"),
+    _route("dotnet", ".NET assemblies (managed code)", ["ilspycmd", "dnspyex", "de4dotex", "rea:rea:pe-dotnet"],
+           "net dotnet csharp fsharp vbnet managed cil msil ilspy dnspy de4dot confuserex", "obfuscated deobfuscate obfuscation"),
     _route("android", "Android and Java", ["jadx", "apktool", "vineflower"],
            "android apk dex smali aab", "jar java kotlin"),
     _route("audio", "game audio: Wwise, FMOD, Bink and raw streams to WAV", ["vgmstream", "quickbms"],
            "wem bnk wwise fsb fmod soundbank", "audio music sound sounds voice voices bank banks song"),
     _route("texture", "DDS textures: convert and inspect", ["directxtex:texconv"], "dds texconv", "texture textures mipmap mipmaps"),
-    _route("electron", "Electron apps: the app.asar holds the JavaScript", ["asar"], "electron asar"),
+    _route("electron", "Electron apps: the app.asar holds the JavaScript", ["asar", "wakaru"], "electron asar"),
+    _route("javascript", "bundled or minified JavaScript back to modules", ["wakaru"], "javascript webpack minified unminify esbuild rollup", "bundle js deobfuscate"),
+    _route("lua", "compiled Lua, LuaJIT 2.1 and Luau", ["unluac"], "lua luac luajit luau"),
+    _route("flash", "Flash SWF and Scaleform game UI", ["ffdec:ffdec-cli"], "flash swf scaleform actionscript gfx"),
     _route("wasm", "WebAssembly modules", ["wasm-tools", "rea:rea:wasm"], "wasm webassembly wat"),
-    _route("python", "packed or compiled Python", ["pyinstxtractor-ng", "rea:rea:python-bytecode"], "pyc pyinstaller", "python"),
-    _route("go", "Go binaries: names survive stripping", ["rea:rea:pe-go", "gore-sym"], "golang gopclntab"),
+    _route("pyinstaller", "PyInstaller executables: unpack first, then read the .pyc files", ["pyinstxtractor-ng", "pycdc"], "pyinstaller"),
+    _route("python", "compiled Python", ["pycdc", "rea:rea:python-bytecode", "pyinstxtractor-ng"], "pyc", "python"),
+    _route("go", "Go binaries: names survive stripping", ["rea:rea:pe-go", "redress"], "golang gopclntab"),
     _route("gamemaker", "GameMaker data.win", ["utmt-cli", "undertalemodtool"], "gamemaker undertale deltarune gml"),
     _route("godot", "Godot packs and projects", ["gdre", "godot"], "godot gdscript gdc", "pck"),
     _route("switch", "Nintendo Switch containers and formats", ["nstool", "switch-toolbox"],
@@ -92,8 +97,9 @@ INTENTS = [
     _route("source", "Source and Source 2: VPK, BSP, MDL", ["source2viewer-cli", "bspsrc", "crowbar"],
            "vpk bsp vmf mdl smd source2 csgo cs2 dota2 gmod vmdl", "valve"),
     _route("redengine", "REDengine: Cyberpunk 2077 and The Witcher 3", ["wolvenkit-cli", "wolvenkit"], "cyberpunk witcher redengine wolvenkit"),
-    _route("fromsoft", "FromSoftware params, maps and loader", ["smithbox", "modengine2"],
-           "fromsoftware elden sekiro regulation souls smithbox modengine"),
+    _route("fromsoft", "FromSoftware params, maps and loader", ["smithbox", "me3"],
+           "fromsoftware elden nightreign sekiro regulation souls smithbox modengine me3"),
+    _route("re-engine", "RE Engine (Capcom) paks", ["ree-pak"], "reengine kpka", "capcom monster hunter resident evil dogma pak"),
     _route("frostbite", "Frostbite games", ["frosty-editor", "frosty-modmanager"], "frostbite frosty battlefield"),
     _route("league", "League of Legends WAD, BIN and models", ["wadtools", "ritobin-tools", "lol2gltf"], "league skn skl ritobin", "lol wad"),
     _route("neox", "NeoX NPK/EXPK archives", ["quickbms", "neoxtractor"], "neox npk expk nxpk"),
@@ -111,6 +117,8 @@ INTENTS = [
            "live running process hook hooking attach debug debugger breakpoint trace memory"),
     _route("native-hook", "a compiled hook DLL", ["safetyhook", "minhook"], "detour trampoline minhook safetyhook"),
     _route("web-api", "a website's HTTP API", ["reverse-api-engineer"], "", "website web http https api endpoint har rest graphql site"),
+    _route("diff", "what changed between two builds of a binary", ["ghidriff", "aob-gen"], "ghidriff bindiff", "diff compare changed patch update versions"),
+    _route("rules", "scan files with your own byte rules", ["yara-x"], "yara", "rules scan"),
     _route("signature", "byte signatures that survive a game update", ["aob-gen", "rea"], "signature signatures aob sigscan", "pattern"),
     _route("packer", "compiler, packer and protector detection", ["die", "pe-recon", "upx"], "packer packed protector upx vmprotect themida", "unpack"),
     _route("binary-format", "an undocumented file format: look, then write a parser", ["imhex", "kaitai", "quickbms"],
@@ -186,7 +194,8 @@ _STOP = frozenset("the and for with from into that this then than make want need
                   "game games app apps tool tools inside without extract read find open edit make create build module modules".split())
 
 
-_SPELLED = ((re.compile(r"\btotal war\b"), " totalwar "), (re.compile(r"\bdata\.win\b"), " gamemaker "),
+_SPELLED = ((re.compile(r"\bre engine\b"), " reengine "), (re.compile(r"\bnode\.?js\b"), " javascript "),
+            (re.compile(r"\btotal war\b"), " totalwar "), (re.compile(r"\bdata\.win\b"), " gamemaker "),
             (re.compile(r"(?<![a-z0-9])c#"), " csharp "), (re.compile(r"(?<![a-z0-9])f#"), " fsharp "),
             (re.compile(r"(?<![a-z0-9])vb\.net\b"), " vbnet "))
 
@@ -236,7 +245,7 @@ def _next_step(kit: Path | None, row: dict, shim: str | None, tri, fmt: str = ""
             argv = tri.ANALYZERS[shim][1] if shim in tri.ANALYZERS else []
         if not argv:
             return f"rethis run {shim} --help"
-        words = [a.replace("{target}", path or "<file>") for a in argv]
+        words = [a.replace("{target}", path or "<file>").replace("{root}", path or "<game-folder>") for a in argv]
         words = [f'"{w}"' if re.search(r"[\s<>&]", w) else w for w in words]
         return " ".join(["rethis", *([] if tri.RUNS_AS.get(shim) == "rethis" else ["run", shim]), *words])
     if row["installed"]:
@@ -315,10 +324,15 @@ def cmd_plan(a, kit, tri) -> int:
     doc = {"ok": True, "request": request, "kit": str(kit) if kit else None,
            "routes": [{"route": name, "about": about} for _, _, (name, about, *_) in intents[:3]],
            "start": start, "matches": picked,
-           "note": "replace <...> before running; triage reads the bytes when the format is unknown"}
-    if not picked:
-        doc["note"] = ("no kit tool names this job: triage the file, or see `rethis tools` for the whole catalog"
-                       if not intents else intents[0][2][1])
+           "note": "replace <...> before running; triage reads the bytes when the format is unknown. Routes are a starting point: "
+                   "any other method that fits the target is fine"}
+    if not picked and intents:
+        doc["note"] = intents[0][2][1]
+    elif not picked:
+        # A keyword miss says nothing about the job. Hand over the whole map and let the reader judge.
+        doc["note"] = ("no route matched these words, which does not mean the kit cannot do it: pick a route below by meaning, "
+                       "ask again in its words, or triage the target")
+        doc["all_routes"] = {name: about for name, about, *_ in INTENTS}
     return emit(_bounded(doc, "matches", "rethis tools <query> --full"))
 
 
@@ -340,9 +354,19 @@ def cmd_tools(a, kit, tri) -> int:
 
 
 def cmd_triage(a, kit, tri) -> int:
-    argv = [a.target, *(["--run"] if a.run else []), *(["--out", a.out] if a.out else []),
-            "--timeout", str(a.timeout), *(["--kit", str(kit)] if kit else [])]
+    argv = [a.target, *(["--run"] if a.run else []), *(["--deep"] if a.deep else []), *(["--out", a.out] if a.out else []),
+            *(["--timeout", str(a.timeout)] if a.timeout else []), *(["--kit", str(kit)] if kit else [])]
     return int(tri.main(argv) or 0)
+
+
+def _keep(kit: Path, shim: str, text: str, suffix: str) -> Path:
+    """The whole output of one run, where the reply only has room for its end."""
+    folder = kit / "sandbox" / "work" / "_runs"
+    folder.mkdir(parents=True, exist_ok=True)
+    handle, path = tempfile.mkstemp(prefix=f"{time.strftime('%Y%m%d-%H%M%S')}-{shim}-", suffix="." + suffix, dir=folder)
+    with os.fdopen(handle, "w", encoding="utf-8", newline="\n") as out:
+        out.write(text)
+    return Path(path)
 
 
 def cmd_run(a, kit, tri) -> int:
@@ -353,18 +377,30 @@ def cmd_run(a, kit, tri) -> int:
         return emit({"ok": False, "error": f"no shim named {a.shim!r} in the kit", "did_you_mean": close,
                      "fix": "pick an installed shim, or install the tool that provides it",
                      "next": "rethis tools --installed"}, EXIT_MISSING)
-    r = tri.launch(shim, list(a.args), a.timeout)
+    if a.cwd and not Path(a.cwd).is_dir():
+        return emit({"ok": False, "error": f"--cwd is not a folder: {a.cwd}", "fix": "create it first", "next": "rethis capabilities run"}, EXIT_USAGE)
+    r = tri.launch(shim, list(a.args), a.timeout, a.cwd)
     out = r["stdout"].decode("utf-8", "replace")
     err = r["stderr"].decode("utf-8", "replace")
     doc = {"ok": r["exit"] == 0, "shim": str(shim), "exit": r["exit"], "seconds": r["seconds"], "error": r["error"]}
+    long = 0 < a.max_chars < len(out)
     try:
-        doc["data"] = json.loads(out) if out.strip() else None
+        data = json.loads(out) if out.strip() else None
+        if long:
+            doc["data_shape"] = {k: type(v).__name__ for k, v in list(data.items())[:40]} if isinstance(data, dict) else f"{type(data).__name__} of {len(data)}"
+            doc["stdout_file"] = str(_keep(kit, a.shim, out, "json"))
+        else:
+            doc["data"] = data
     except ValueError:
-        doc["stdout"] = out[-a.max_chars:]
-        if len(out) > a.max_chars:
-            doc["stdout_truncated"] = len(out)
+        doc["stdout"] = out[-a.max_chars:] if long else out
+        if long:
+            doc["stdout_file"] = str(_keep(kit, a.shim, out, "txt"))
+    if long:
+        doc["stdout_truncated"] = len(out)
     if err.strip():
         doc["stderr"] = err[-4000:]
+        if len(err) > 4000:
+            doc["stderr_file"] = str(_keep(kit, a.shim, err, "stderr.txt"))
     return emit(doc, EXIT_OK if doc["ok"] else EXIT_FAIL)
 
 
@@ -553,7 +589,7 @@ def cmd_capabilities(a, kit, tri) -> int:
     doc = {"ok": True, "version": _version(),
            "commands": cmds if a.full else {c["command"]: c["help"] for c in cmds},
            "exit_codes": {"0": "ok", "1": "failed", "2": "usage", "3": "kit or tool not found"},
-           "mcp": "sandbox/bin/forge-mcp.cmd, or python kit/forge_mcp.py in a checkout (opt-in stdio server: plan, capabilities, doctor, run)",
+           "mcp": "sandbox/bin/forge-mcp.cmd, or python kit/forge_mcp.py in a checkout (opt-in stdio server: plan, triage, tools, run, capabilities, doctor)",
            "next": "rethis plan \"<request>\" or rethis triage <file-or-folder>"}
     if not a.full:
         doc["more"] = "rethis capabilities <command> for its arguments; --full for all"
@@ -580,8 +616,9 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("triage", help="identify a file or folder from its bytes and list what to run (re-triage)")
     s.add_argument("target")
     s.add_argument("--run", action="store_true", help="also run the quick read-only analyzers")
-    s.add_argument("--out", help="output folder for --run")
-    s.add_argument("--timeout", type=float, default=120, help="seconds per analyzer (default 120)")
+    s.add_argument("--deep", action="store_true", help="run every static analyzer that fits and keep all output (minutes)")
+    s.add_argument("--out", help="folder for kept output")
+    s.add_argument("--timeout", type=float, help="seconds per analyzer (default 120, deep ones 1800)")
     s = sub.add_parser("tools", help="search the catalog: id, installed, shim (job with a query)")
     s.add_argument("query", nargs="*")
     s.add_argument("--installed", action="store_true", help="only installed tools")
@@ -590,7 +627,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("shim")
     s.add_argument("args", nargs=argparse.REMAINDER)
     s.add_argument("--timeout", type=float, default=600, help="seconds before the tool's process tree is ended")
-    s.add_argument("--max-chars", type=int, default=40000, help="keep the last N characters of text output")
+    s.add_argument("--max-chars", type=int, default=40000, help="longer output goes to a file and the reply keeps its end (0 = never)")
+    s.add_argument("--cwd", help="folder to run the tool in, for tools that write beside themselves")
     s = sub.add_parser("unity-export", help="export a Unity bundle, .assets file or game folder to files (GLB, PNG, audio, JSON) without a GUI")
     s.add_argument("source", help="bundle, .assets file or game folder; a whole game is loaded into memory, one bundle takes about a second")
     s.add_argument("out", help="a new or empty folder")

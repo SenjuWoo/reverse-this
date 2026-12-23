@@ -5,7 +5,7 @@
 [![CI](https://github.com/SenjuWoo/reverse-this/actions/workflows/ci.yml/badge.svg)](https://github.com/SenjuWoo/reverse-this/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/SenjuWoo/reverse-this?label=release&color=33566E&labelColor=0d1117)](https://github.com/SenjuWoo/reverse-this/releases/latest)
 [![Windows](https://img.shields.io/badge/Windows-PowerShell%205.1%2B-33566E?labelColor=0d1117)](Install-Modkit.ps1)
-[![Catalog](https://img.shields.io/badge/catalog-98%20tools-33566E?labelColor=0d1117)](catalog/tools.json)
+[![Catalog](https://img.shields.io/badge/catalog-108%20tools-33566E?labelColor=0d1117)](catalog/tools.json)
 [![License: MIT](https://img.shields.io/badge/license-MIT-33566E?labelColor=0d1117)](LICENSE)
 
 **[Install](#install)** · **[Triage](#start-with-triage)** · **[What it covers](#what-it-covers)** · **[Maintenance](#self-maintaining-by-default)** · **[How it works](#how-it-works)** · **[Changelog](https://github.com/SenjuWoo/reverse-this/blob/main/CHANGELOG.md)**
@@ -19,7 +19,7 @@ It is the **binary analysis add-on** for the [Ultimate AI Starter Bundle](https:
 ## What you get
 
 - **One click, one stable path.** `install.cmd` fetches the catalog into `sandbox/tools` and writes a versionless shim for every CLI into `sandbox/bin`, so an agent calls `sandbox/bin/ghidra.cmd` today and after the next update.
-- **A first look that never runs the target.** `re-triage` identifies a file or game folder from its bytes, lists the installed analyzers that read it, and with `--run` executes only the quick read-only ones and keeps their output.
+- **A first look that never runs the target.** `re-triage` identifies a file or game folder from its bytes, lists the installed analyzers that read it, and runs the quick read-only ones with `--run` or every static one with `--deep`, keeping all output.
 - **Installs you can check.** Release downloads are checked against the publisher's SHA-256 when the release carries one, each install writes a SHA-256 receipt, and `-Doctor` re-hashes them offline. Replaced payloads stay under `sandbox/backups` for rollback.
 - **No parallel runtimes.** It reuses a configured shared Python (including `UABS_PYTHON`), Node, Java and .NET instead of installing second copies, and provisions only what is missing.
 - **Routes, not just binaries.** Engine fingerprints, a route ladder, Ghidra/Frida/AOB recipes and game field notes live in [encyclopedia/](encyclopedia/) and [docs/](docs/), readable offline.
@@ -64,13 +64,16 @@ For a target you have not looked at yet, run `sandbox\bin\re-triage.cmd <file-or
 ```text
 sandbox\bin\re-triage.cmd <file-or-folder>              # identify and route
 sandbox\bin\re-triage.cmd <file> --run                  # also run the quick static analyzers
+sandbox\bin\re-triage.cmd <file> --deep                 # every static analyzer that fits, side by side (minutes)
 sandbox\bin\re-triage.cmd <file> --run --out <dir>      # keep their output somewhere else
-sandbox\bin\re-triage.cmd <file> --run --timeout 60     # seconds per analyzer (default 120)
+sandbox\bin\re-triage.cmd <file> --run --timeout 60     # seconds per analyzer (default 120, deep ones 1800)
 ```
 
-`--run` keeps results under `sandbox/work/<name>-<hash>/triage` unless you pass `--out`. `--timeout` ends the whole process tree a shim started. A tool listed as not installed is a fact to report or fix with `Install-Modkit.ps1 -Only <id>`, not a reason to stop.
+Folders work too: triage names the engine and its version, the main executable, mod loaders and protections, and fills their real paths into the commands. What it knows is data in `kit/formats.json`; put your own rows in `sandbox/formats.local.json` and they survive updates.
 
-Agents use one entry command, `sandbox\bin\rethis.cmd` (`kit/rethis.py`): `plan "<what you want to reverse>"` ranks the analyzers that fit with the exact next command, `unity-export` turns a Unity bundle or game into GLB, PNG, audio and JSON files without a GUI, `triage` is `re-triage`, and `doctor` is a bounded health summary (`--full` for the whole Doctor document). Every command accepts `--json`; listings stay under 8 KB. The contract is in [AGENTS.md](AGENTS.md#start-here).
+`--run` and `--deep` keep results under `sandbox/work/<name>-<hash>/triage` unless you pass `--out`. `--timeout` ends the whole process tree a shim started. A tool listed as not installed is a fact to report or fix with `Install-Modkit.ps1 -Only <id>`, not a reason to stop.
+
+Agents use one entry command, `sandbox\bin\rethis.cmd` (`kit/rethis.py`): `plan "<what you want to reverse>"` ranks the analyzers that fit with the exact next command, `unity-export` turns a Unity bundle or game into GLB, PNG, audio and JSON files without a GUI, `triage` is `re-triage`, `run` calls any shim and saves output too long for the reply to a file, and `doctor` is a bounded health summary (`--full` for the whole Doctor document). Every command accepts `--json`; listings stay under 8 KB. The contract is in [AGENTS.md](AGENTS.md#start-here).
 
 ![Terminal: re-triage notepad.exe --run --out triage runs pe-recon, diec and rz-bin, each with exit 0 and its time in seconds; capa, floss, analyzeHeadless, rea, x64dbg and yara are listed with ran false; the summary shows ran pe-recon, diec, rz-bin, failed empty and executed_target false](assets/presentation/screenshot-run.png)
 
@@ -78,14 +81,14 @@ Agents use one entry command, `sandbox\bin\rethis.cmd` (`kit/rethis.py`): `plan 
 
 | Task | Examples |
 |---|---|
-| Native and .NET analysis | Ghidra, x64dbg, PE-bear, DIE, ImHex, ILSpy, dnSpy, Rizin |
-| Instrumentation and tracing | Frida, RenderDoc, capa, FLOSS, YARA, MinHook, SafetyHook |
+| Native and .NET analysis | Ghidra, REA, ghidriff, x64dbg, PE-bear, DIE, ImHex, ILSpy, dnSpyEx, de4dotEx, Rizin, redress |
+| Instrumentation and tracing | Frida, RenderDoc, capa, FLOSS, YARA-X, MinHook, SafetyHook |
 | Unity and Unreal | AssetRipper, UABEA, UnityPy, FModel and FModel MCP, repak, retoc, UE4SS |
 | Web APIs | Reverse API Engineer (`reverse-api-engineer`, optional) |
 | Clean-room app study and rebuild | Craft Anything (`craft-anything`, optional GUI + CLI + MCP) |
 | Archives and formats | 7-Zip, QuickBMS, Kaitai, wasm-tools, NeoXtractor, `nstool`, RPFM |
-| Game routes | League WADs/LTK, Naruto CPK/XFBIN, NeoX NPK, Risk of Rain 2 source-to-Unity, Pokémon Switch extraction |
-| Java, Android and Python | JADX, Apktool, Vineflower, uber-apk-signer, PyInstaller extractors |
+| Game routes | RE Engine paks, FromSoftware (me3, Smithbox), League WADs/LTK, Naruto CPK/XFBIN, NeoX NPK, Risk of Rain 2 source-to-Unity, Pokémon Switch extraction |
+| Java, Android, Python, Lua, JavaScript and Flash | JADX, Apktool, Vineflower, pyinstxtractor-ng, pycdc, unluac, wakaru, FFDec |
 
 The full catalog is [catalog/tools.json](catalog/tools.json), with scope and limits in [docs/coverage.md](docs/coverage.md) and dated version boundaries in [docs/compatibility.md](docs/compatibility.md). Game-specific routes are in [docs/](docs/); engine fingerprints and reusable patterns are in [encyclopedia/](encyclopedia/). The full job-to-shim table is [docs/tools.md](docs/tools.md); the short list of routes an agent tries first is in [AGENTS.md](AGENTS.md#which-tool).
 
@@ -148,7 +151,7 @@ The first command prints the configuration without launching or writing files. T
 
 ```mermaid
 flowchart TD
-  CAT[("catalog/tools.json<br/>98 tools, pins and asset patterns")] --> INST["Install-Modkit.ps1"]
+  CAT[("catalog/tools.json<br/>108 tools, pins and asset patterns")] --> INST["Install-Modkit.ps1"]
   RT["shared Python · Node · Java · .NET"] --> INST
   INST --> TOOLS["sandbox/tools/tool-id<br/>+ SHA-256 receipts"]
   INST --> BIN["sandbox/bin/*.cmd<br/>stable shims"]

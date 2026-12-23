@@ -24,3 +24,7 @@ jobs:
           python scripts/check_companions.py
       - name: critical upstream currency report
         run: python scripts/check_upstreams.py --json
+      - name: every catalog tool, newer or archived upstream
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/check_upstreams.py --catalog

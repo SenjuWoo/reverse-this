@@ -1,5 +1,49 @@
 # Changelog
 
+## 1.30.0 (2026-12-23)
+
+Deeper triage, ten more tools, and fewer built-in limits on what an agent may do.
+
+**Triage**
+- `re-triage --deep` runs every static analyzer that fits the target side by side and keeps all output: full
+  REA records, decompiled folders, capa, FLOSS. It never starts a GUI, attaches to a process or runs the target.
+- Game folders: many more engines are recognised, with the engine version where the files hold it (Unity,
+  Unreal), the main executable, mod loaders, protections and the largest file types. Commands come with the
+  real paths filled in instead of placeholders.
+- What triage knows is now data. `kit/formats.json` holds formats, engines and notes, and
+  `sandbox/formats.local.json` in a kit adds or overrides rows and survives updates.
+- New formats: LuaJIT, Unreal 3 packages, .NET single-file and NativeAOT programs, Python bytecode by its
+  magic number with the Python version. A `.pck` file is only called Godot when it is one.
+- A failed analyzer is reported with its own last error line.
+
+**Tools (98 to 108)**
+- Added ghidriff (what changed between two builds), YARA-X, redress (Go), de4dotEx (.NET deobfuscation),
+  pycdc and pycdas (Python bytecode), unluac (Lua, LuaJIT 2.1, Luau), wakaru (JavaScript bundles), FFDec
+  (Flash and Scaleform), ree-pak (RE Engine paks) and me3 (FromSoftware mods).
+- GoReSym and Mod Engine 2 are archived upstream; they stay installed but no route picks them first.
+- Reverse API Engineer 0.19.0, with its matching guide: isolated runs on a local model, and an optional CLI
+  and MCP server for each generated client.
+
+**Agent entry**
+- `rethis run` no longer cuts long output: the reply keeps the end and names a file with all of it. `--cwd`
+  sets the working folder.
+- `rethis plan` no longer answers a wording it does not know as if the kit had no tool. It returns every
+  route so the caller can choose by meaning. New routes: Lua, Flash, JavaScript, RE Engine, comparing builds,
+  rule scans.
+- The opt-in MCP bridge speaks MCP 2026-07-28 as well as the older handshake, offers `triage` and `tools` as
+  their own tools, runs calls in parallel, honours cancellation and reports progress.
+- `sandbox/bin/rethis`, `re-triage` and the kit's other scripts also exist without `.cmd` for Git Bash,
+  which breaks a `.cmd` when the kit path has a space and an argument is quoted.
+- `AGENTS.md` and the routing guide say plainly that routes are a starting point, not a limit.
+
+**Maintenance**
+- `python scripts/check_upstreams.py --catalog` checks every tool for newer releases, archived, moved or
+  deleted repositories and pins that fell behind; the weekly workflow runs it.
+- Fixed: REA and ghidriff always get the kit's current Ghidra. A leftover older Ghidra folder used to win.
+- Fixed: an install failed with "the kit folder moved" for Python packages with a windowed launcher.
+- Removed dated audits, a review of an early draft and repeated version claims from the docs. Versions that
+  matter are in `docs/compatibility.md` only.
+
 ## 1.29.0 (2026-12-22)
 
 Unity assets without a GUI, a planner that names the right tool, and commands that run as given.

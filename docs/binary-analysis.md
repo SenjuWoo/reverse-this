@@ -32,7 +32,7 @@ The folder named sandbox is **not** process isolation.
 
 ## REA CLI
 
-The optional `rea` catalog component pins `rea-agents@7.2.0` and npm integrity;
+The optional `rea` catalog component pins an exact `rea-agents` version and its npm integrity;
 Node ^22.23.4, ^24.22.1 or >=26.12.1 is required. If needed for the current authorized task,
 install it through this standalone workbench; reuse an existing compatible shared Node runtime:
 
@@ -76,7 +76,7 @@ readers as safe for `--run` (they finish in about a second):
 | ISO image, SWF, Android sparse/super, tar and `ar` archives | `inspect-artifact` |
 | Packet capture | `inspect-pcap-capture` (needs TShark) |
 
-Everything else REA 7.2.0 reads stays reachable through `rea --help`: firmware regions,
+Everything else REA reads stays reachable through `rea --help`: firmware regions,
 vector tables and MMIO, UEFI volumes and NVRAM, PE imports/resources/certificates/load config,
 ELF notes and unwind ranges, DWARF, kernel modules, OCI layouts, Debian packages, pcap, and the
 runtime observers (`sample-windows-process`, `observe-native-ui`, `capture-native-ui-scenario`).
@@ -85,27 +85,24 @@ Do not run `rea setup`, `rea update`, or an upstream skill installer over
 bundle-managed provider trees. No extra REA skill collection is needed.
 Windows native Ghidra support is experimental with specific Ghidra/JDK/format
 requirements; discover the existing kit and check REA's provider doctor before
-using that route. REA 7.2.0 passed `rea doctor --provider ghidra`, a read-only `notepad.exe` analysis (`list-procedures`, 853 procedures) and `rea mcp doctor` (288 tools, 6 prompts, protocol 2025-11-25) with the kit default Ghidra 12.2 on JDK 25 (2026-12-17).
-
-REA 7.2.0 admits **Ghidra 12.x >= 12.2 only** — its bridge calls the four-argument
-`PrototypeModel.getStorageLocations` added in 12.2, and a 12.1 tree is refused, so the older
-"drop an official 12.1.4 into `sandbox/tools/ghidra-12.1.4`" route no longer applies; the kit's
-12.2 is the supported build. On Windows REA refuses to launch Ghidra when its install path or the
+using that route. Which Ghidra and JDK the pinned REA accepts, and what was run to prove it, is in
+[compatibility.md](compatibility.md). On Windows REA refuses to launch Ghidra when its install path or the
 Ghidra path contains cmd metacharacters (`!`, `(`, `)`, `&`, `%`); install the kit under a plain path.
 
-Two provider defects are attached to every admitted 12.2 build and belong in a report:
+REA attaches two provider defects to the Ghidra 12.2 line; they belong in a report:
 `ghidra-9996` (Clang `-O0` x86-64 switches whose case labels start above zero can lose jump-table
 flow references) and `ghidra-10154` (an AArch64 byte-offset switch bounded only by `and #0xff`
 loses its jump table). Neither is a reason to skip Ghidra; say which one applies when a function
 looks truncated.
 
-REA is the kit's default for native depth; `re-triage --run` gives the fast first look first
-(see `AGENTS.md`, "REA first, Craft Anything for speed and rebuilds").
+REA is the kit's starting point for native depth, and `re-triage --run` gives the fast first look.
+Neither is a rule: Ghidra scripts, Rizin, a debugger or your own code are equally good when they answer
+the question faster.
 
 CLI-first avoids attaching a large MCP inventory to ordinary chats. A needed MCP
 must be scoped and filtered using the current host's supported features. Measure
 the installed version's actual schemas; old inventory sizes are not current
-tool counts or billing measurements. REA 7.2.0 measured 2026-12-17: every family
+tool counts or billing measurements. For scale, REA 7.2.0 on 2026-12-17: every family
 advertises 288 tools; `REA_MCP_TOOL_FAMILIES=direct,native,session`
 advertises 119 (168 KB of `tools/list`), `native,session` 76 (124 KB). Craft Anything's MCP list follows its
 settings: 31 tools (32 KB) in clean room, 40 (44 KB) with deep mode on, measured 2026-12-14. Register REA through the kit's `rea-mcp` launcher (1.21.0+), never the
@@ -143,10 +140,4 @@ own script; that is expected.
 A warm session on `curl.exe`: `open_binary` 2.5 s, first analysis ~45 s, then
 `procedure_pseudo_code` ~0.2 s per function (738- and 796-line functions).
 
-The official [REA 7.2.0 npm record](https://registry.npmjs.org/rea-agents/7.2.0)
-was verified against the catalog integrity; the matching upstream tag is
-[`rea-agents-7.2.0`](https://github.com/morluto/rea/releases/tag/rea-agents-7.2.0).
-
-Sources: [REA upstream](https://github.com/morluto/rea),
-[published 7.2.0 package](https://www.npmjs.com/package/rea-agents/v/7.2.0),
-[Reverse THIS!](https://github.com/SenjuWoo/reverse-this).
+Sources: [REA upstream](https://github.com/morluto/rea), [npm package](https://www.npmjs.com/package/rea-agents).

@@ -59,6 +59,10 @@ def doc_integrity_errors():
         for match in re.finditer(r"`((?:docs|encyclopedia|kit|scripts|tests|skills)/[\w./-]+\.(?:md|py|ps1|json))`", text):
             if not (ROOT / match.group(1)).exists():
                 errors.append("{0} names missing file {1}".format(rel, match.group(1)))
+        # Model ids age faster than any other line here: name the way to list them, not the id.
+        model = re.search(r"\b(?:claude-(?:opus|sonnet|haiku|fable)-\d|gpt-\d|gemini-\d|grok-\d)[\w.-]*", text)
+        if model and path.name not in {"QUALITY.md", "STATE.md"} and "skills" not in path.relative_to(ROOT).parts:
+            errors.append("{0} names the model id {1}".format(rel, model.group(0)))
         if "%LOCALAPPDATA%\\\\ReverseThis" in text:
             errors.append("{0} doubles the backslashes in the owner pointer path".format(rel))
     # docs/tools.md is the job-to-command table AGENTS.md points at: every shim the catalog

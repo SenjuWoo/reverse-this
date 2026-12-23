@@ -1,6 +1,6 @@
 # AI Game Modding & Reverse THIS! Encyclopedia
 
-This directory is the local knowledge base for the Reverse THIS! workbench; read it from disk. `context7.json` makes it indexable by Context7 once the repository is submitted there (not yet indexed as of 2026-11-03). It is written for an agent that has to make a decision and run a command, not for a reader who wants an overview.
+This directory is the local knowledge base for the Reverse THIS! workbench; read it from disk. `context7.json` makes it indexable by Context7 once the repository is submitted there. It is written for an agent that has to make a decision and run a command, not for a reader who wants an overview.
 
 ## Start here
 
@@ -12,11 +12,12 @@ This directory is the local knowledge base for the Reverse THIS! workbench; read
 | Operate Ghidra MCP, Frida or AOB signatures | [re-recipes/](re-recipes/) |
 | Record a target's pinned build | [games/TEMPLATE.md](games/TEMPLATE.md) |
 | Map an error signature to a cause | [ERROR-REGISTRY.json](ERROR-REGISTRY.json) |
-| See where the Gemini draft was wrong | [VALIDATION.md](VALIDATION.md) |
 | Scope a limit to a tool, version and escape hatch | [CLAIMS.md](CLAIMS.md) |
 | Decide whether an online mod is tolerated | [anticheat-risk.md](anticheat-risk.md) |
 
-## Non-negotiables
+## What keeps a result honest
+
+These are about evidence, not about which method you may use. A route here is where others got through first; a better one is welcome, and worth writing down.
 
 - A successful install is not a successful hook. Prove it with a downstream sink.
 - A decompiled function is a hypothesis until it runs under a debugger or tracer.

@@ -15,11 +15,11 @@ import rethis
 
 # Tools whose help lives behind the subcommand the template names.
 SUBCOMMAND_HELP = {"wolvenkit-cli", "utmt-cli", "repak", "retoc", "wadtools", "ritobin-tools", "lol2gltf",
-                   "wasm-tools", "rea", "reverse-api-engineer"}
+                   "wasm-tools", "rea", "reverse-api-engineer", "ree-pak", "yr", "me3", "redress"}
 HELP = {"rz-bin": ["-h"], "rz-asm": ["-h"], "gore-sym": ["-h"], "vgmstream": ["-h"], "gdre": ["--headless", "--help"]}
 # GUI programs, diec (its help hangs under cmd; triage --run exercises it), tools that print no
 # option list, and rethis itself (covered by the agent contract).
-SKIP = {"diec", "imhex", "x64dbg", "dnspy", "uassetgui", "craft-anything-cli", "yara", "quickbms", "analyzeHeadless", "assetripper"}
+SKIP = {"diec", "imhex", "x64dbg", "dnspy", "uassetgui", "craft-anything-cli", "quickbms", "analyzeHeadless", "assetripper"}
 
 
 def main() -> int:

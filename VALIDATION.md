@@ -6,13 +6,13 @@ One command runs every check and ends with a `failures` list (check, file, one-l
 |---|---|
 | Everything CI requires (the Python suites, `-SelfTest`, `-Plan`, 7 PowerShell suites, ruff and PSScriptAnalyzer lint) | `python scripts/verify.py` |
 | Lint alone (exit 77, reported as skipped, when the analyzer is missing; `RT_LINT_REQUIRED=1` makes that a failure, as CI's Windows jobs do) | `python scripts/lint.py python`, `python scripts/lint.py powershell` |
-| Fast offline subset while iterating (about 5 s) | `python scripts/verify.py --quick` |
+| Fast offline subset while iterating | `python scripts/verify.py --quick` |
 | Full gate plus the installed kit (Doctor, tool smoke, and every command `triage` and `plan` hand out checked against the installed tool's own help) | `python scripts/verify.py --live` |
 | Named checks, or the table itself | `python scripts/verify.py --only triage,catalog`, `--list` |
 | Machine-readable result | `python scripts/verify.py --json` |
 | Under PowerShell 7 | `python scripts/verify.py --pshost pwsh` (CI runs both hosts) |
 | Companion live contract | `python scripts/check_companions.py` (scheduled/manual) |
-| Critical upstream currency | `python scripts/check_upstreams.py` (read-only report) |
+| Upstream currency | `python scripts/check_upstreams.py` (critical components), `--catalog` (every tool); read-only reports |
 | Live kit, machine-readable | `Install-Modkit.ps1 -Doctor -Json` |
 
 `scripts/verify.py` holds the only suite list; CI and the weekly maintenance workflow call it, and `tests/test_verify.py` fails when a `tests/test_*` file is missing from it. `test_delivery.py` needs a committed VERSION; the AOB fixtures need the pinned Capstone test dependency (`requirements-test.txt`).
@@ -38,8 +38,5 @@ Single runs on a busy machine, copies of `notepad.exe` (360 KB) and `curl.exe` (
 | REA MCP session (`direct,native,session`) on curl | - | `open_binary` 2.5 s; first `procedure_pseudo_code` 47.6 s (738 lines); next 0.2 s (796 lines) |
 
 - Same 4 KB curl function (`0x14000f334`): Craft-via-Ghidra 724 lines, REA 738 lines, same Ghidra output modulo REA's analysis options. REA's dossier lists 311 referenced names to Craft's built-in study's 11; Craft's study is register-level and untyped.
-- MCP `tools/list`: REA all families 274 tools / 412,684 B; `direct,native,session` 111 / 138,590 B; `native,session` 69 / 98,567 B. Craft default 39 / 40,382 B.
-- Concurrency: REA `function` and Craft `native-function-pseudocode` on the same target at the same time, both exit 0 (160 s and 10 s). No clash at runtime; the clash was routing: Craft Anything registered in 8 clients with its skill, REA in none.
-- `re-triage --run curl.exe` with the new route: pe-recon 0.12 s, diec 11.4 s, rz-bin 1.6 s, craft-anything-cli 0.21 s (1,772 functions); first next step `rea list-procedures`.
-- Release: v1.20.0 from 2f20cf8 after all 8 checks on that SHA passed; asset 202,986 bytes, sha256 `0205da959178525439a95076d6330b5d5c19f50a1d8515a1ced5e9c2048577c5` matches SHA256SUMS on re-download; attestation verified; alerts 0/0/0. Live kit: `-Only triage,pe-recon,aob-gen,ghidra-mcp-up` ok=4, `re-triage --run notepad.exe` ran pe-recon, diec, rz-bin, craft-anything-cli with no failures and suggested `rea list-procedures` first; Doctor 96 OK.
-- Craft Anything without `--project` wrote no file under `CraftAnythingData` or `sandbox/work` (checked with a timestamp marker).
+- Both on the same target at the same time finished cleanly.
+- Craft Anything without `--project` wrote no file under `CraftAnythingData` or `sandbox/work`.

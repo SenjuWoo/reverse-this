@@ -668,5 +668,86 @@
       "Cpp2IL.Plugin.Pdb.dll"
     ],
     "expect": "Cpp2IL-2022.1.0-pre-release.21-Windows.exe"
+  },
+  "ree-pak": {
+    "assets": [
+      "ree-pak-cli.exe"
+    ],
+    "expect": "ree-pak-cli.exe"
+  },
+  "unluac": {
+    "assets": [
+      "unluac-2.0.0-linux-x86_64",
+      "unluac-2.0.0-macos-aarch64",
+      "unluac-2.0.0-macos-x86_64",
+      "unluac-2.0.0-windows-x86_64.exe",
+      "unluac_wasm_bg.wasm"
+    ],
+    "expect": "unluac-2.0.0-windows-x86_64.exe"
+  },
+  "pycdc": {
+    "assets": [
+      "pycdas.aarch64",
+      "pycdas.exe",
+      "pycdas.x86_64",
+      "pycdc.aarch64",
+      "pycdc.exe",
+      "pycdc.x86_64"
+    ]
+  },
+  "ffdec": {
+    "assets": [
+      "ffdec_26.6.0.AppImage",
+      "ffdec_26.6.0.deb",
+      "ffdec_26.6.0.msi",
+      "ffdec_26.6.0.pkg",
+      "ffdec_26.6.0.zip",
+      "ffdec_26.6.0_macosx.zip",
+      "ffdec_lib_26.6.0.zip",
+      "ffdec_lib_javadoc_26.6.0.zip"
+    ],
+    "expect": "ffdec_26.6.0.zip"
+  },
+  "de4dotex": {
+    "assets": [
+      "de4dotEx-3.12.0-net10.0-linux-x64.zip",
+      "de4dotEx-3.12.0-net10.0-win-x64.zip",
+      "de4dotEx-3.12.0-net48.zip",
+      "de4dotEx-3.12.0-x64.deb"
+    ],
+    "expect": "de4dotEx-3.12.0-net10.0-win-x64.zip"
+  },
+  "yara-x": {
+    "assets": [
+      "yara-x-capi-v1.25.0-aarch64-pc-windows-msvc.zip",
+      "yara-x-capi-v1.25.0-x86_64-pc-windows-msvc.zip",
+      "yara-x-v1.25.0-aarch64-apple-darwin.tar.gz",
+      "yara-x-v1.25.0-aarch64-pc-windows-msvc.zip",
+      "yara-x-v1.25.0-aarch64-unknown-linux-gnu.tar.gz",
+      "yara-x-v1.25.0-x86_64-apple-darwin.tar.gz",
+      "yara-x-v1.25.0-x86_64-pc-windows-msvc.zip",
+      "yara-x-v1.25.0-x86_64-unknown-linux-gnu.tar.gz"
+    ],
+    "expect": "yara-x-v1.25.0-x86_64-pc-windows-msvc.zip"
+  },
+  "redress": {
+    "assets": [
+      "redress-v1.2.109-linux-amd64.tar.gz",
+      "redress-v1.2.109-macos.tar.gz",
+      "redress-v1.2.109-windows.zip"
+    ],
+    "expect": "redress-v1.2.109-windows.zip"
+  },
+  "me3": {
+    "assets": [
+      "attestations.intoto.jsonl",
+      "installer.sh",
+      "me3-debug-info.zip",
+      "me3-linux-amd64.tar.gz",
+      "me3-windows-amd64.zip",
+      "me3_installer.exe",
+      "vendor.tar.zstd"
+    ],
+    "expect": "me3-windows-amd64.zip"
   }
 }

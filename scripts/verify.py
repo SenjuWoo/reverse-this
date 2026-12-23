@@ -35,6 +35,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SUITES = [
     ("catalog", "py", "tests/test_catalog.py", [], {"quick", "full"}),
     ("triage", "py", "tests/test_triage.py", [], {"quick", "full"}),
+    ("triage-engines", "py", "tests/test_triage_engines.py", [], {"quick", "full"}),
+    ("mcp-bridge", "py", "tests/test_mcp_bridge.py", [], {"quick", "full"}),
     ("pe-recon", "py", "tests/test_pe_recon.py", [], {"quick", "full"}),
     ("aob-gen", "py", "tests/test_aob_gen.py", [], {"quick", "full"}),
     ("ghidra-mcp-up", "py", "tests/test_ghidra_mcp_up.py", [], {"quick", "full"}),

@@ -14,12 +14,20 @@ The upstream agent skill for the same release ships in
 its `UPSTREAM.md`). Read its `SKILL.md` for the step-by-step run: reuse an
 earlier capture, preflight, capture in the background, verify, iterate.
 
-Facts of the pinned 0.18.0 that change what you do:
+Facts of the pinned release that change what you do:
 
-- **Set the model.** A fresh config runs `claude-sonnet-4-6`, which the tool's own
-  picker lists as retired. Pass `-m claude-opus-5-5` or `-m claude-sonnet-5-5`
-  (`agent --help` lists the accepted ids) unless the user configured one;
-  `agent --dry-run` shows the model as `would_run.model`.
+- **Set the model.** A fresh config can start on a model its vendor has retired.
+  Unless the user configured one, pass `-m` with the newest id that
+  `agent --help` lists; `agent --dry-run` shows the choice as `would_run.model`.
+- **Sensitive captures** can stay on this machine: `engineer --isolated` reduces the
+  capture to its structure, replaces every credential and personal value, and
+  lets a local Ollama model write the client. `agent` is refused in that mode.
+- `generate_cli` and `generate_mcp` in the config also write a CLI and an MCP
+  server over the generated client; the server is read-only unless writes are
+  switched on. `rae run` then needs `--file` to pick one.
+- A `config.json` that exists but cannot be parsed stops every run.
+- `--json` runs fail with `error_kind: secret_in_output` when a generated file
+  holds a credential outside its `.env`. Fix the file; do not silence the check.
 - New configs default to `agent_provider: chrome-mcp` (the user's own Chrome,
   no HAR). A headed run needs Chrome remote debugging; `agent --dry-run`
   reports `chrome-mcp:auto-connect` as an error until it is enabled. For public
@@ -46,7 +54,8 @@ Facts of the pinned 0.18.0 that change what you do:
 ## Install and check
 
 Call the shim from PowerShell. Git Bash hands a `.cmd` to `cmd /c`, which
-strips the outer quotes when the kit path has spaces and an argument is quoted.
+strips the outer quotes when the kit path has spaces and an argument is quoted;
+from there use `sandbox/bin/rethis run reverse-api-engineer <args>`.
 
 ```powershell
 .\Install-Modkit.ps1 -Only reverse-api-engineer
@@ -70,7 +79,8 @@ The default SDK is Claude Code. It needs an authenticated `claude` session or
 `ANTHROPIC_API_KEY`. `agent --dry-run` only checks that the environment variable
 exists; it does not prove that the provider is signed in or can run.
 
-The pinned release also supports OpenCode as its SDK. To use an existing
+The pinned release also supports OpenCode as its SDK, and Google's `agy` CLI on its own
+sign-in (`sdk: "agy"`). To use an existing
 OpenCode/OpenRouter setup, configure RAE's interactive settings with
 `sdk: "opencode"` and a connected provider/model pair, for example OpenRouter
 with a DeepSeek model. OpenCode owns that authentication; select a pair from the

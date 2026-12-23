@@ -10,11 +10,14 @@ The catalog is an install plan; `sandbox/installed.json` records what a run inst
 |---|---|---|
 | Native PE, ELF and other supported executable formats | Ghidra, Detect It Easy, ImHex, PE-bear, capa | Analyzed C is an approximation; symbols, types and build details may be absent. Confirm capability-rule matches. |
 | Windows debugging and instrumentation | x64dbg, Frida, MinHook, SafetyHook | Architecture and target version matter; hooks require target-specific evidence. |
-| .NET and Unity Mono | ILSpy, ilspycmd, dnSpyEx, BepInEx 5 | Current [ilspycmd](https://www.nuget.org/packages/ilspycmd) targets .NET 10; the installer provisions its SDK when absent, including on UABS setups with only older .NET versions. Obfuscation, runtime changes and missing dependencies can prevent a rebuild. |
+| .NET and Unity Mono | ILSpy, ilspycmd, dnSpyEx, de4dotEx, BepInEx 5 | ilspycmd needs a .NET 10 SDK, which the installer provisions when absent. de4dotEx undoes the obfuscators it knows; other obfuscation, runtime changes and missing dependencies can prevent a rebuild. |
 | Unity IL2CPP and assets | Il2CppDumper (metadata v16-v31), Cpp2IL preview (v23-v39, Unity 6), AssetRipper, UABEA, MelonLoader, UnityExplorer variants | Metadata does not recover native method bodies. Choose plugins for the actual loader/runtime. |
 | Android DEX/APK, Java bytecode | JADX CLI and GUI; Apktool | Source reconstruction is incomplete in some cases. Apktool decodes/rebuilds resources and smali; signing and device tooling are separate. |
-| PyInstaller-packaged Python | pyinstxtractor-ng | Extracts files and bytecode. It does not guarantee Python source decompilation or support arbitrary Nuitka/native extensions. |
-| Electron archives | Electron ASAR (`asar`) | Lists, extracts and repacks archives. Minification, absent source maps, native modules and app integrity/signatures need separate work. |
+| Python: PyInstaller packages and `.pyc` files | pyinstxtractor-ng, pycdc and pycdas, REA | pyinstxtractor-ng unpacks; pycdc writes source. Observed 2026-12 on the shipped build: functions can come out incomplete from Python 3.12, and 3.14 files are refused. REA's reader and `dis` from the same Python cover those. Nuitka output is native code. |
+| Electron archives and bundled JavaScript | Electron ASAR (`asar`), wakaru | `asar` lists, extracts and repacks; wakaru splits a webpack or esbuild bundle into modules and undoes minifier syntax. Original names are gone unless a source map exists. |
+| Compiled Lua | unluac | Lua 5.0-5.5, LuaJIT 2.1 and Luau. LuaJIT 2.0 files were refused in testing (2026-12); games with custom opcodes need a mapping. |
+| Flash and Scaleform UI | FFDec (`ffdec-cli`, `ffdec`) | Exports scripts, shapes and images from SWF and GFX, and writes changed scripts back. |
+| RE Engine (Capcom) paks | ree-pak | Lists, extracts and repacks. Needs the game's path list to give files their names. |
 | WebAssembly | wasm-tools | Inspect, validate, assemble and disassemble modules/components; this does not recreate original source or build tooling. |
 | Programmable PE/ELF/Mach-O parsing and patching | LIEF Python library | Use the isolated `sandbox/tools/lief/Scripts/python.exe`; this library has no CLI shim. Verify modified files before running them. |
 | Undocumented binary formats | ImHex, Kaitai Struct compiler | Write and validate a format specification; generated parsers need a language runtime. Kaitai is not an automatic format detector. |
@@ -26,15 +29,15 @@ The catalog is an install plan; `sandbox/installed.json` records what a run inst
 | NeoX engine NPK/NXPK archives | neoxtractor, QuickBMS | NeoXtractor is the GUI route; QuickBMS is the scriptable route with a game-specific BMS script. Some titles still need an XOR key/config. |
 | Unreal, Godot, Frostbite | FModel, FModel MCP (headless, for agents), repak, retoc, UAssetGUI, UE4SS; GDRE and Godot; Frosty tools | Check engine/game versions. A source archive or loader is not a supported executable for every game. |
 | Graphics and textures | RenderDoc, DirectXTex | API/driver support and capture compatibility vary; this is not every vendor's profiling suite. |
-| Binary comparison | Ghidra Version Tracking, ImHex, `rz-diff` | Compare the same architecture and record target hashes; generated names are not stable identifiers. |
+| Binary comparison | ghidriff, Ghidra Version Tracking, ImHex, `rz-diff` | ghidriff compares two builds function by function over the kit Ghidra and writes Markdown and JSON; expect minutes for a few MB. Compare the same architecture and record hashes. |
 | Packed executables | UPX | Only UPX-packed files unpack cleanly; other packers need their own unpacker. |
-| Stripped Go binaries | GoReSym | Symbol and build-info recovery depends on the Go version and build flags. |
-| Rule-based scanning | YARA (`yara`, `yarac`) | Rules are yours to write; a match is a lead, not proof of behavior. |
+| Stripped Go binaries | REA `inspect-go-binary`, redress, GoReSym | GoReSym is archived and fails on binaries from current Go toolchains. |
+| Rule-based scanning | YARA-X (`yr`); YARA (`yara`, `yarac`) for older rules | Rules are yours to write; a match is a lead, not proof of behavior. |
 | Import and dependency view | Dependencies (CLI and GUI) | Resolution can differ from what the loader does at runtime. |
 | Live process, handle and module inspection | System Informer | Needs the same privilege as the target; kernel protections can block it. |
 | Obfuscated or runtime strings | FLOSS | Recovered strings can be decoys; emulation may not reach every code path. |
 | Scripted native analysis | Rizin (`rizin`, `rz-bin`, `rz-diff`, `rz-asm`) | Command syntax differs from radare2; check the installed version's help. |
-| First look at an unknown file or game folder | `re-triage` | Identifies from signatures and engine markers; an unrecognised format is reported as unknown, not guessed. Since 1.26.0 it also names NSIS installers and executables with an embedded Godot pack, OLE, ISO, xz/bzip2/zstd, Total War packs, Ren'Py RPA, Wwise/FMOD/Bink audio and Respawn (Titanfall / Apex) game folders. Since 1.27.0 it also names Windows event logs, shell links, SQLite, model weights (GGUF, safetensors, PyTorch), NuGet and VSIX packages and pcap, and for those it prints REA's own reader. For a Respawn VPK 2.3 (LZHAM alpha) the route found on 2026-12-08 is the game's own decoder in `filesystem_stdio.dll`: Source 2 Viewer and QuickBMS (LZHAM 1.0) return nothing; the triage note says how to locate it. |
+| First look at an unknown file or game folder | `re-triage` | Identifies from signatures, engine markers and folder contents; an unrecognised target is reported as unknown with what was found, not guessed. `--run` adds the quick readers, `--deep` every static analyzer that fits. Formats and engines live in `kit/formats.json`; rows in `sandbox/formats.local.json` add or override them without a release. |
 | A format with no dedicated tool (event log, shortcut, SQLite, model weights, NuGet/VSIX, pcap, Go or .NET assembly, IL2CPP metadata, WebAssembly, compiled Python) | REA's bounded readers | `inspect-evtx-archive`, `inspect-windows-shortcut`, `inspect-sqlite-database`, `inspect-model-artifact`, `inspect-nuget-nupkg`, `inspect-vsix-package`, `inspect-pcap-capture`, `inspect-go-binary`, `inventory-managed-features`, `inspect-il2cpp-metadata`, `inspect-wasm-artifact`, `inspect-python-pyc`. Each is a single read-only pass with `--json`; a result over the 32 KB agent budget is returned as a retained summary, and `--detail complete` or `--evidence_output <file>` keeps the whole record. |
 | PE fingerprint and proxy planning | `pe-recon` | JSON only; confirm the runtime import set before choosing a proxy DLL. Reports delay-loaded imports, exports, the PDB path and symbol-server key, TLS callbacks and mitigation flags; graphics DLL names found only as strings are listed apart from real imports. Protection markers count only as their own word, so they are leads, not proof. |
 | AOB signature generation | `aob-gen` | Validate uniqueness in two builds; a signature is not a patch. |
@@ -45,7 +48,7 @@ The catalog is an install plan; `sandbox/installed.json` records what a run inst
 | Source models and maps | Crowbar, BSPSource | Format and game support vary; materials and mounts are separate. |
 | Source 2 assets | Source 2 Viewer (GUI and CLI) | Supports current VPK/resource versions; not every resource type exports. |
 | REDengine archives and assets | WolvenKit (GUI and CLI) | Game-version support and archive format changes matter. |
-| FromSoftware mods | Mod Engine 2, Smithbox | Per-game offsets and regulation versions; online/anti-cheat use needs the current policy check in `encyclopedia/anticheat-risk.md`. |
+| FromSoftware mods | me3, Smithbox, Mod Engine 2 (archived upstream) | Per-game offsets and regulation versions; online/anti-cheat use needs the current policy check in `encyclopedia/anticheat-risk.md`. |
 | GameMaker games | UndertaleModTool (GUI and CLI) | `data.win` version support varies; not every runner build is covered. |
 | Total War packs | RPFM | Schemas are per game; verify the pack version before writing. |
 | App behavior recon and clean-room rebuild | replica-skill (`replica-recon`, `-diff`, `-test`, others) | MIT Claude skills with stdlib Python helpers. They work from public pages, screenshots and your own account; they do not analyze binaries. The installer resolves the current default branch to a full immutable commit, records that archive identity and its SHA-256, and reuses the recorded version with `-NoUpdate`; review the selected source before use. Rebuilding features is not a licence to copy code, assets or branding. |
@@ -54,48 +57,17 @@ The catalog is an install plan; `sandbox/installed.json` records what a run inst
 
 The game-specific SDKs, fighting-game tools and art editors remain in the catalog. They do not extend generic app binary analysis. Bethesda and Skyrim tooling is owned by [Skyrim Forge](https://github.com/SenjuWoo/SkyrimForge); this kit does not duplicate xEdit, LOOT or the Creation Kit.
 
-## Added tool sources and runtimes
+## Runtimes, records and logs
 
-| Tool | Primary upstream | Runtime and license |
-|---|---|---|
-| JADX | [skylot/jadx](https://github.com/skylot/jadx) | Apache-2.0; Java 11+ upstream, JDK 25 shared by this kit. |
-| capa | [mandiant/capa](https://github.com/mandiant/capa), [installation guide](https://github.com/mandiant/capa/blob/master/doc/installation.md), [released rules](https://github.com/mandiant/capa-rules) | Apache-2.0 code and rules; `flare-capa` in a venv requires Python 3.10+. Released rules install as `capa-rules` and the signature-bearing release source archive as `capa-source`, including with `-Only capa`. The shim supplies both paths; the separate malware testfiles submodule is not downloaded. |
-| Kaitai compiler | [kaitai-io/kaitai_struct_compiler](https://github.com/kaitai-io/kaitai_struct_compiler), [runtime licenses](https://kaitai.io/#licensing) | GPL-3.0-or-later compiler; Java 8+ upstream, JDK 25 shared here. Generated parsers need the selected language runtime under its own license. |
-| pyinstxtractor-ng | [pyinstxtractor/pyinstxtractor-ng](https://github.com/pyinstxtractor/pyinstxtractor-ng) | GPL-3.0; standalone executable, no matching target Python version needed for extraction. |
-| wasm-tools | [bytecodealliance/wasm-tools](https://github.com/bytecodealliance/wasm-tools) | Triple licensed under Apache-2.0, Apache-2.0 with LLVM exception, and MIT; standalone Windows x64 zip. |
-| Apktool | [iBotPeaches/Apktool](https://github.com/iBotPeaches/Apktool), [installation guide](https://apktool.org/docs/install/), [decode/build options](https://apktool.org/docs/cli-parameters/) | Apache-2.0; Java 8+ confirmed for v3.0.3, JDK 25 shared here. Supply Android framework files if the target needs them. Case-distinct APK paths need a case-sensitive work directory; the installer does not change that Windows setting. |
-| Electron ASAR | [electron/asar](https://github.com/electron/asar) | MIT; `@electron/asar` requires Node 22.12+ and npm. Local prefix with package lifecycle scripts disabled. |
-| LIEF | [lief-project/LIEF](https://github.com/lief-project/LIEF), [Python package metadata](https://pypi.org/project/lief/) | Apache-2.0; Python 3.9+ in a separate venv. Use the installed version's API. |
-| UPX | [upx/upx](https://github.com/upx/upx) | GPL-2.0-or-later with the UPX special exception; standalone Windows x64 zip. |
-| YARA | [VirusTotal/yara](https://github.com/VirusTotal/yara) | BSD-3-Clause; standalone Windows x64 zip with `yara64` and `yarac64`. |
-| GoReSym | [mandiant/GoReSym](https://github.com/mandiant/GoReSym) | MIT; standalone Windows executable. |
-| Dependencies | [lucasg/Dependencies](https://github.com/lucasg/Dependencies) | MIT; x64 release zip with CLI and GUI. |
-| Rizin | [rizinorg/rizin](https://github.com/rizinorg/rizin) | LGPL-3.0; static Windows x64 zip. |
-| System Informer | [winsiderss/systeminformer](https://github.com/winsiderss/systeminformer) | MIT; portable bin zip, amd64 tree. |
-| FLOSS | [mandiant/flare-floss](https://github.com/mandiant/flare-floss) | Apache-2.0; `flare-floss` in a venv, Python 3.10+. |
-| UnityPy | [K0lb3/UnityPy](https://github.com/K0lb3/UnityPy) | MIT; `UnityPy` in a venv, Python 3.8+. |
-| Vineflower | [Vineflower/vineflower](https://github.com/Vineflower/vineflower) | Apache-2.0; JAR, Java 17+, JDK 25 shared here. |
-| uber-apk-signer | [patrickfav/uber-apk-signer](https://github.com/patrickfav/uber-apk-signer) | Apache-2.0; JAR, Java 8+, JDK 25 shared here. |
-| WolvenKit | [WolvenKit/WolvenKit](https://github.com/WolvenKit/WolvenKit) | GPL-3.0; self-contained Windows zip for GUI and CLI. |
-| Mod Engine 2 | [soulsmods/ModEngine2](https://github.com/soulsmods/ModEngine2) | MIT; Windows x64 zip. |
-| Smithbox | [vawser/Smithbox](https://github.com/vawser/Smithbox) | MIT; self-contained Windows zip. |
-| Crowbar | [ZeqMacaw/Crowbar](https://github.com/ZeqMacaw/Crowbar) | CC BY-SA 3.0; 7-Zip archive containing `Crowbar.exe`. |
-| BSPSource | [ata4/bspsrc](https://github.com/ata4/bspsrc) | Public domain; JAR-only zip, Java 24+, JDK 25 shared here. |
-| Source 2 Viewer | [ValveResourceFormat/ValveResourceFormat](https://github.com/ValveResourceFormat/ValveResourceFormat) | MIT; single-file GUI exe and Windows x64 CLI zip. |
-| UndertaleModTool | [UnderminersTeam/UndertaleModTool](https://github.com/UnderminersTeam/UndertaleModTool) | GPL-3.0; self-contained Windows GUI and CLI zips. |
-| RPFM | [Frodo45127/rpfm](https://github.com/Frodo45127/rpfm) | MIT; Windows x64 zip with `rpfm_ui.exe`. |
-| Capstone | [capstone-engine/capstone](https://github.com/capstone-engine/capstone) | BSD-3-Clause; Python package in a venv; used by `aob-gen`. |
-| Local kit helpers | `kit/` in this repository | MIT; Python standard library, plus Capstone for `aob-gen`. |
+Runtime requirements are in [tools.md](tools.md#runtime-requirements), and why one build was chosen over another is in [currency.md](currency.md). Each tool keeps its own licence, found in its repository (`repo` in `catalog/tools.json`) and usually in its unpacked folder.
 
-Selecting `capa`, `capa-rules` or `capa-source` for installation updates the entire matched capa group in one transaction. Plan and Doctor still list/check the individual catalog entries.
-
-`Install-Modkit.ps1 -Doctor` checks records and required files. It does not import every library or prove target compatibility. For LIEF, run `.\sandbox\tools\lief\Scripts\python.exe -c "import lief; print(lief.__version__)"` and then a small parse on a copied target. Java, Python, .NET and Node prerequisites on the host do not automatically become available in a Windows Sandbox guest.
+`Install-Modkit.ps1 -Doctor` checks records and required files. It does not import every library or prove target compatibility. Host runtimes do not become available in a Windows Sandbox guest by themselves.
 
 Installer diagnostics are in `sandbox/log/modkit.log`; `-DebugLog` enables detailed package/archive output. Updates keep the newest previous payload of each tool in `sandbox/backups` and the newest pre-update manifest; older copies are pruned at the end of each run. The log rolls over to `modkit.log.1` past 2 MB.
 
 ## Optional routes, not installed by this kit
 
-These are primary upstream entry points checked on 2026-10-11. Resolve current versions and prerequisites before use. Put portable files under `sandbox/manual/<name>` or use a project-local environment. Do not assume a shim exists.
+These are primary upstream entry points. Resolve current versions and prerequisites before use. Put portable files under `sandbox/manual/<name>` or use a project-local environment. Do not assume a shim exists.
 
 | Gap | Upstream route | Setup and scope |
 |---|---|---|
@@ -120,7 +92,6 @@ These are primary upstream entry points checked on 2026-10-11. Resolve current v
 | File, registry and process activity | [Microsoft Process Monitor](https://learn.microsoft.com/en-us/sysinternals/downloads/procmon) | Separate Sysinternals license and first-run acceptance; monitoring can require elevation and a driver. Current 4.11 requires Windows 11; it is not part of this kit's Windows 10 baseline. |
 | Windows dumps and system debugging | [WinDbg](https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/) | Microsoft-managed installation and symbol setup; not a portable payload here. Preserve private dumps and symbol caches outside source. |
 | HTTP(S)/WebSocket behavior | [mitmproxy](https://github.com/mitmproxy/mitmproxy), [Wireshark](https://www.wireshark.org/download.html) | Separate installation/runtime requirements. HTTPS interception needs an explicit target-specific certificate setup; packet capture may need Npcap. Do not silently install certificates, drivers or modify system proxy settings. |
-| Game-specific archives not handled by 7-Zip | [QuickBMS](https://aluigi.altervista.org/quickbms.htm) and the game's format documentation | Not automatically downloaded; check the downloaded archive's terms. Scripts are executable instructions and format/version specific; inspect them and test with copies. |
 | Older Unreal and target-specific UE4 resource extraction | [UE Viewer / UModel](https://www.gildor.org/en/projects/umodel) | Supports older Unreal engines and many UE4 games; check its compatibility table for the target. The official page says its license is not determined, so it is a manual route rather than a redistributed kit payload. |
 | Actual isolation | [Windows Sandbox](https://learn.microsoft.com/en-us/windows/security/application-security/application-isolation/windows-sandbox/), a separate VM | `Start-IsolatedLab.ps1 -Plan` previews this kit's configuration. Launch requires the Windows feature on a supported Pro/Enterprise/Education edition; Windows Home needs a separate VM. Tools and optional input are read-only, only `sandbox/work/isolated` is shared writable, and networking/clipboard are disabled. No target starts at logon. Host runtimes are not copied; use a prepared VM when the route needs them. |
 

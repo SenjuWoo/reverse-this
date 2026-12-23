@@ -162,6 +162,34 @@ class CurrencyTests(unittest.TestCase):
         self.assertEqual(values["dotnet"], "10.0.100")
         self.assertEqual(evidence["dotnet"]["sdk_versions"], ["10.0.100", "8.0.100"])
 
+    def test_the_catalog_report_lists_only_what_needs_a_look(self):
+        self.catalog.parent.mkdir(parents=True, exist_ok=True)
+        gh = {"method": "github-release"}
+        self.catalog.write_text(json.dumps({"tools": [
+            {"id": "same", "repo": "a/same", **gh}, {"id": "newer", "repo": "a/newer", **gh}, {"id": "old", "repo": "a/old", **gh},
+            {"id": "gone", "repo": "a/gone", **gh}, {"id": "moved", "repo": "a/moved", **gh},
+            {"id": "held", "method": "pip-venv", "package": "held", "package_version": "1.0"},
+            {"id": "broken", "method": "npm-tool", "package": "broken"}]}), encoding="utf-8")
+        self.write_state({"same": {"version": "v1"}, "newer": {"version": "v1"}, "old": {"version": "v1"}})
+
+        def repo(name, tag="v1", archived=False):
+            return {"nameWithOwner": name, "isArchived": archived, "latestRelease": {"tagName": tag}, "releases": {"nodes": [{"tagName": tag}]}}
+
+        def package(tool):
+            if tool["id"] == "broken":
+                raise OSError("no route")
+            return "1.1"
+        found = check_upstreams.catalog_report(lambda _repos: {
+            "a/same": repo("a/same"), "a/newer": repo("a/newer", "v2"), "a/old": repo("a/old", archived=True),
+            "a/gone": None, "a/moved": repo("b/moved")}, package)
+        self.assertEqual({r["id"]: r["status"] for r in found["attention"]},
+                         {"newer": "outdated", "old": "archived-upstream", "gone": "repository-gone", "moved": "repository-moved", "held": "pin-behind"})
+        self.assertEqual((found["checked"], len(found["unverified"])), (6, 1))
+
+        def offline(_repos):
+            raise RuntimeError("no GitHub token")
+        self.assertIn("no GitHub token", check_upstreams.catalog_report(offline, package)["unverified"][0])
+
     def test_offline_has_its_own_state(self):
         rows = check_upstreams.report(offline=True)
         self.assertTrue(all(row["update"] == "offline" for row in rows))

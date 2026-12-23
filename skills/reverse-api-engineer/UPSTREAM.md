@@ -1,9 +1,9 @@
 # Upstream agent skill (vendored, unmodified)
 
 - Source: https://github.com/kalil0321/reverse-api-engineer, `skills/reverse-api-engineer`
-- Tag `v0.18.0`, commit `01ad830c44f516a4d520d0ac2f31b022d7b59deb` (byte-identical to the v0.16.0 skill)
+- Tag `v0.19.0`, commit `9aad47acc654b502f13d5b7aae16ad2d39e45bdd`
 - Licence: MIT, copied as `LICENSE` in this folder
-- Matches the CLI pin in `catalog/tools.json` (`reverse-api-engineer` 0.18.0)
+- Matches the CLI pin in `catalog/tools.json` (`reverse-api-engineer` 0.19.0)
 
 `SKILL.md` and `references/` are byte-for-byte upstream so a later pin can be
 diffed directly. Kit-specific differences:

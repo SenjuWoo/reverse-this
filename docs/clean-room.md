@@ -14,7 +14,7 @@ Depth goes to REA, the kit's default for binary questions (`docs/binary-analysis
 `notepad.exe` and `curl.exe` it found
 474 / 1,781 function bodies against Craft Anything's 423 / 1,744, and its warm MCP session decompiled a
 function in about 0.2 s where `native-function-pseudocode` took 10-99 s per call (both use the kit
-Ghidra 12.2, so the pseudo-C itself matches). Craft Anything fills the gaps REA does not cover: the
+Ghidra, so the pseudo-C itself matches). Craft Anything fills the gaps REA does not cover: the
 behavior recon, the evidence journal and the agent rebuild.
 
 ## Install
@@ -58,9 +58,8 @@ shims stay the canonical path for binary work, so point the app at a task that n
 duplicating the kit's analyzers.
 
 AI backends: a fresh install has none. `ai detect` lists the agent CLIs and local servers it can see,
-and `ai add "<name>" --kind agent_cli --model <id>` adds one. This kit's copy has Claude Code, GitHub
-Copilot, Grok Build and Hermes Agent configured, and `doctor` reports each of them answering. Craft
-Anything calls the backend to do the rebuilding; it does not ship a model.
+and `ai add "<name>" --kind agent_cli --model <id>` adds one. `doctor` reports whether each
+configured backend answers. Craft Anything calls the backend to do the rebuilding; it does not ship a model.
 
 ## Modes
 

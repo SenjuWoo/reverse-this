@@ -5,6 +5,11 @@ It queries official release endpoints, reports only observed installation
 evidence in ``installed``, and keeps catalog/test pins, update status and
 compatibility status in separate fields. It exits 0 even when upstream has
 moved; this is intelligence, not a release gate.
+
+``--catalog`` checks every tool the catalog installs instead: a newer release or
+package, a repository that was archived, moved or deleted, and pins that hold a
+tool back. GitHub needs a token for that many lookups: GH_TOKEN, GITHUB_TOKEN or
+a signed-in gh.
 """
 from __future__ import annotations
 
@@ -16,6 +21,7 @@ import re
 import shutil
 import subprocess
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -381,6 +387,101 @@ def fetch_latest(component: str, timeout: float = 8.0) -> str | None:
     return None
 
 
+def _github_token() -> str | None:
+    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+    if token or not shutil.which("gh"):
+        return token
+    found = subprocess.run(["gh", "auth", "token"], capture_output=True, text=True, timeout=20)
+    return found.stdout.strip() or None
+
+
+def fetch_repositories(repos: list[str], timeout: float = 30.0) -> dict[str, dict | None]:
+    """Archived state, current name and releases of many repositories in one GraphQL request each 40."""
+    token = _github_token()
+    if not token:
+        raise RuntimeError("no GitHub token (GH_TOKEN, GITHUB_TOKEN or gh auth login)")
+    found: dict[str, dict | None] = {}
+    for at in range(0, len(repos), 40):
+        batch = repos[at:at + 40]
+        fields = "nameWithOwner isArchived latestRelease{tagName} releases(first:5,orderBy:{field:CREATED_AT,direction:DESC}){nodes{tagName}}"
+        query = "{" + " ".join(
+            "r%d:repository(owner:%s,name:%s){%s}" % (i, *(json.dumps(p) for p in repo.split("/", 1)), fields)
+            for i, repo in enumerate(batch)) + "}"
+        request = urllib.request.Request("https://api.github.com/graphql", json.dumps({"query": query}).encode("utf-8"),
+                                         {"Authorization": "bearer " + token, "User-Agent": "reverse-this-currency"})
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            data = json.loads(response.read().decode("utf-8")).get("data") or {}
+        found.update({repo: data.get("r%d" % i) for i, repo in enumerate(batch)})
+    return found
+
+
+def fetch_package(tool: dict, timeout: float = 20.0) -> str | None:
+    name, method = tool["package"], tool["method"]
+    url = {"pip-venv": f"https://pypi.org/pypi/{name}/json", "npm-tool": f"https://registry.npmjs.org/{name}/latest",
+           "dotnet-tool": f"https://api.nuget.org/v3-flatcontainer/{name.lower()}/index.json"}[method]
+    request = urllib.request.Request(url, headers={"User-Agent": "reverse-this-currency"})
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        doc = json.loads(response.read().decode("utf-8"))
+    if method == "dotnet-tool":
+        return next((v for v in reversed(doc["versions"]) if "-" not in v), None)
+    return doc["info"]["version"] if method == "pip-venv" else doc["version"]
+
+
+def catalog_report(repositories=fetch_repositories, package=fetch_package) -> dict:
+    """What moved upstream under every catalog entry; only rows that need a look are listed."""
+    tools = json.loads(CATALOG.read_text(encoding="utf-8-sig")).get("tools", [])
+    try:
+        installed = json.loads(STATE.read_text(encoding="utf-8-sig")).get("tools") or {}
+    except (OSError, ValueError):
+        installed = {}
+    rows, unverified = [], []
+
+    def add(tool, status, **more):
+        rows.append({"id": tool["id"], "status": status, **more})
+
+    try:
+        repos = repositories(sorted({t["repo"] for t in tools if t.get("repo")}))
+    except Exception as exc:  # noqa: BLE001 - network failure is a reported state
+        repos, unverified = {}, [f"github: {type(exc).__name__}: {exc}"]
+    packages = [t for t in tools if t["method"] in ("pip-venv", "npm-tool", "dotnet-tool")]
+    with ThreadPoolExecutor(8) as pool:
+        futures = {t["id"]: pool.submit(package, t) for t in packages}
+    checked = 0
+    for tool in tools:
+        have = (installed.get(tool["id"]) or {}).get("version") if isinstance(installed.get(tool["id"]), dict) else None
+        if tool["id"] in futures:
+            try:
+                latest = futures[tool["id"]].result()
+            except Exception as exc:  # noqa: BLE001
+                unverified.append(f"{tool['id']}: {type(exc).__name__}: {exc}")
+                continue
+            checked += 1
+            pin = tool.get("package_version")
+            if pin and update_status(pin, latest) == "outdated":
+                add(tool, "pin-behind", pin=pin, latest=latest, installed=have)
+            elif have and update_status(have, latest) == "outdated":
+                add(tool, "outdated", installed=have, latest=latest)
+        elif tool.get("repo") and tool["repo"] in repos:
+            checked += 1
+            repo = repos[tool["repo"]]
+            if repo is None:
+                add(tool, "repository-gone", repo=tool["repo"])
+                continue
+            if repo["nameWithOwner"].lower() != tool["repo"].lower():
+                add(tool, "repository-moved", repo=tool["repo"], now=repo["nameWithOwner"])
+            if repo["isArchived"]:
+                add(tool, "archived-upstream", repo=tool["repo"])
+            latest = (repo.get("latestRelease") or {}).get("tagName")
+            newest = [n["tagName"] for n in (repo.get("releases") or {}).get("nodes") or []]
+            pin = tool.get("release")
+            if pin and newest and pin not in newest:
+                add(tool, "pin-behind", pin=pin, latest=newest[0], installed=have)
+            elif not pin and have and latest and tool["method"] != "github-archive" and have.lstrip("v") != latest.lstrip("v"):
+                add(tool, "outdated", installed=have, latest=latest)
+    return {"checked": checked, "of": len(tools), "attention": rows, "unverified": unverified,
+            "checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+
+
 def report(timeout: float = 8.0, fetcher=fetch_latest, offline: bool = False):
     current, evidence = probe_installed()
     pins = _catalog_pins()
@@ -433,8 +534,20 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--offline", action="store_true")
+    parser.add_argument("--catalog", action="store_true", help="check every tool in the catalog for newer, archived or moved upstreams")
     parser.add_argument("--timeout", type=float, default=8.0)
     args = parser.parse_args(argv)
+    if args.catalog:
+        doc = catalog_report()
+        if args.json:
+            print(json.dumps(doc, indent=2))
+        else:
+            print(f"checked {doc['checked']} of {doc['of']} catalog tools; {len(doc['attention'])} need a look")
+            for row in doc["attention"]:
+                print("  " + "  ".join(f"{k}={v}" if k not in ("id", "status") else str(v) for k, v in row.items() if v is not None))
+            for line in doc["unverified"]:
+                print("  not checked: " + line)
+        return 0
     rows = report(args.timeout, offline=args.offline)
     if args.json:
         print(json.dumps(rows, indent=2))

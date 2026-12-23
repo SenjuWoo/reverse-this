@@ -1,6 +1,6 @@
 # Compatibility inventory
 
-Last checked: 2026-12-22. This is a dated report, not a promise that a newer
+Last checked: 2026-12-23. This is a dated report, not a promise that a newer
 upstream release works. The catalog remains dynamic; only the compatibility
 boundaries below are reviewed.
 
@@ -14,7 +14,8 @@ boundaries below are reviewed.
 | Java/JDK | 25 observed via `JAVA_HOME` | selected JDK, not PATH by default | Ghidra 12.2 declares min 25 | `within-ghidra-bounds`; REA 7.2.0 + Ghidra 12.2 + JDK 25 verified; `check_upstreams.py` reads the JDK recorded in `installed.json` (what the shims use) before `JAVA_HOME` | `scripts/check_upstreams.py`, `rea doctor` |
 | Capstone | 5.0.9 test baseline | test-only pin in `requirements-test.txt` | 5.0.9 | AOB fixtures pass | `tests/test_aob_gen.py` |
 | GhidraMCP plugin/bridge | `/health` + MCP initialize | optional local bridge | 2.0 (2026-10-10, built for Ghidra 12.1.4) | 2.0 source keeps `GET /health` on 8080 and the streamable-HTTP `/mcp` on 8081 that `ghidra-mcp-up` probes; protocol probes mocked only; real bridge not handshaken on Windows | `tests/test_ghidra_mcp_up.py` |
-| Reverse API Engineer | 0.18.0 pinned PyPI release (agent skill vendored from the same tag) | stable only; review main separately | 0.18.0 | CLI `--version`, `list --json` and `agent --dry-run --headless` pass; live capture/model call and the OpenCode, `hermes` and `codex` backends not run | `catalog/tools.json`, `docs/web-api.md`, `tests/test_catalog.py` |
+| Reverse API Engineer | 0.19.0 pinned PyPI release (agent skill vendored from the same tag) | stable only; review main separately | 0.19.0 | installed through the kit; `--version` and `agent --help` pass; no live capture or model call run | `catalog/tools.json`, `docs/web-api.md`, `tests/test_catalog.py` |
+| ghidriff | 1.1.0 on the kit Ghidra and JDK | current PyPI package | 1.1.0 | two related 2-3 MB executables compared end to end in six minutes with Ghidra 12.2 on JDK 25 (2026-12-23); its shim always gets the kit Ghidra | `catalog/tools.json`, `tests/test_installer.ps1` |
 | FModel MCP | 1.2.0 (CUE4Parse 1.2.2) | current GitHub release, digest-checked | 1.2.0 | installed through the kit; `initialize` (2025-11-25), `tools/list` (34 tools) and `fmodel_capabilities` pass through the shim; no real game archive opened | `tests/test_catalog.py`, `docs/unreal-mcp.md` |
 
 ## Policy
@@ -34,7 +35,8 @@ boundaries below are reviewed.
    `ilspycmd`, .NET and Capstone. It reports observed installed versions,
    catalog/report baselines, latest releases, update status and compatibility
    separately; it never labels an unobserved version as installed, and it never
-   blocks CI merely because an upstream release appeared. `--offline` reports
+   blocks CI merely because an upstream release appeared. `--catalog` checks every
+   other catalog row for newer, archived or moved upstreams. `--offline` reports
    `offline`, not a network failure. Installed evidence is a validated state
    receipt whose `kit_root`, tool directory and receipt hashes still match; a
    moved, stale, malformed or hashed-mismatched row is never promoted to
