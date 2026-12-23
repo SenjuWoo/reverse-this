@@ -233,6 +233,18 @@ def _magic_bytes(text: str) -> bytes:
     return bytes.fromhex(text[4:]) if text.startswith("hex:") else text.encode("latin-1")
 
 
+def _text(value) -> str:
+    if not isinstance(value, str):
+        raise TypeError("%r is not text" % (value,))
+    return value
+
+
+def _texts(row: dict, key: str) -> list[str]:
+    """A list of strings; one string counts as a list of one."""
+    value = row.get(key) or []
+    return [_text(v) for v in ([value] if isinstance(value, str) else value)]
+
+
 def load_knowledge(path: Path, first: bool = False) -> list[str]:
     """Merge one knowledge file. Returns what was wrong with it, one line per bad row."""
     try:
@@ -242,29 +254,35 @@ def load_knowledge(path: Path, first: bool = False) -> list[str]:
     except (OSError, ValueError) as exc:
         return ["%s could not be read: %s" % (path.name, exc)]
     problems, magics, engines = [], [], []
-    doc = doc if isinstance(doc, dict) else {}
+    if not isinstance(doc, dict):
+        return ["%s was ignored: it must be an object with formats and engines lists" % path.name]
+    problems += ["%s: %s was ignored: it must be a list" % (path.name, key) for key in ("formats", "engines")
+                 if doc.get(key) is not None and not isinstance(doc[key], list)]
     for kind, rows in (("format", doc.get("formats")), ("engine", doc.get("engines"))):
         for row in rows if isinstance(rows, list) else []:
             try:
-                name, title, tools = row["id"], row["title"], list(row.get("tools") or [])
+                name, title, tools = _text(row["id"]), _text(row["title"]), _texts(row, "tools")
+                family, note, ext = _text(row.get("family") or "unknown"), _text(row.get("note") or ""), _texts(row, "ext")
                 unknown = [t for t in tools if t not in ANALYZERS]
                 if unknown:
                     problems.append("%s: %s %s names unknown analyzers: %s" % (path.name, kind, name, ", ".join(unknown)))
                     tools = [t for t in tools if t in ANALYZERS]
                 if kind == "format":
                     magic = _magic_bytes(row["magic"]) if row.get("magic") else b""
-                    ext = tuple(e.lower() for e in row.get("ext") or ())
-                    if not magic and not ext:
-                        raise ValueError("needs magic or ext")
-                    magics.append({"id": name, "magic": magic, "offset": int(row.get("offset", 0)), "ext": ext, "local": first})
-                    FORMATS[name] = (row.get("family", "unknown"), title, tools)
+                    offset = int(row.get("offset", 0))
+                    if offset < 0 or not (magic or ext):
+                        raise ValueError("needs magic or ext, and an offset of 0 or more")
+                    magics.append({"id": name, "magic": magic, "offset": offset, "ext": tuple(e.lower() for e in ext), "local": first})
+                    FORMATS[name] = (family, title, tools)
                 else:
-                    if not row.get("any"):
-                        raise ValueError("needs an any-condition")
-                    engines.append({**row, "local": first})
+                    conditions = [row["any"]] if isinstance(row["any"], dict) else row["any"]
+                    if not isinstance(conditions, list) or not conditions or not all(
+                            isinstance(c, dict) and c and all(isinstance(v, str) for v in c.values()) for c in conditions):
+                        raise ValueError('any must be a list of conditions like {"file": "*.pak"}')
+                    engines.append({"id": name, "any": conditions, "targets": _texts(row, "targets"), "local": first})
                     ENGINES[name] = (title, tools)
-                if row.get("note"):
-                    NOTES[name] = str(row["note"])
+                if note:
+                    NOTES[name] = note
             except (KeyError, TypeError, ValueError, AttributeError) as exc:
                 problems.append("%s: a %s row was skipped (%s: %s)" % (path.name, kind, type(exc).__name__, exc))
     if first:
@@ -579,7 +597,7 @@ def identify_file(path: Path) -> dict:
     # NSP is a PFS0 partition; an XCI card image has a 0x100-byte signature before HEAD.
     if head[:4] in (b"NSO0", b"NRO0", b"PFS0") or head[0x10:0x14] == b"NRO0" or head[0x100:0x104] == b"HEAD":
         return answer("switch", ["Nintendo Switch container magic"])
-    if head[:4] == b"\x1bLua":
+    if head[:4] == b"\x1bLua" and len(head) > 4:
         details = {"lua_version": "%d.%d" % (head[4] >> 4, head[4] & 15)}
         return answer("lua-bytecode", ["Lua bytecode header"])
     if head[:3] == b"\x1bLJ" and len(head) > 3:
@@ -831,7 +849,10 @@ def inventory_of(tree: Tree, limit: int = 14) -> list[dict]:
             group[2], group[3] = path, size
     rows = []
     for ext, (count, total, sample, _size) in sorted(groups.items(), key=lambda g: -g[1][1])[:limit]:
-        kind = identify_file(tree.root / sample)
+        try:
+            kind = identify_file(tree.root / sample)
+        except (OSError, ValueError, LookupError, struct.error) as exc:   # one odd file never costs the folder its report
+            kind = {"id": "unreadable", "details": {}, "evidence": [str(exc)]}
         text = kind["id"] == "unknown" and (kind.get("details") or {}).get("text_like")
         row = {"ext": ext, "files": count, "bytes": total, "largest": sample, "format": "text" if text else kind["id"]}
         if row["format"] == "unknown":
@@ -1018,9 +1039,9 @@ def identify_folder(root: Path) -> dict:
 
 def find_kit(explicit: str | None = None, here: Path | None = None) -> Path | None:
     """The kit root: an explicit one, the kit this script is in, then the owner pointer."""
+    if explicit:   # a kit asked for by name is that kit or none
+        return Path(explicit).resolve() if (Path(explicit) / "sandbox" / "bin").is_dir() else None
     candidates = []
-    if explicit:
-        candidates.append(Path(explicit))
     # An installed copy (<kit>/sandbox/tools/triage/triage.py) or a source checkout with its own
     # sandbox serves its own kit; the shared pointer only covers a checkout that has no sandbox.
     here = (here or Path(__file__)).resolve()
@@ -1063,17 +1084,30 @@ def kit_version(kit: Path | None) -> str | None:
 
 # -------------------------------------------------------------------- running
 
+def _cmd_word(word: str) -> str:
+    """One argument cmd.exe cannot read as syntax: quoted unless plainly safe, an inner quote doubled so
+    cmd's idea of "inside quotes" never flips, backslashes before a quote doubled for the program."""
+    if re.fullmatch(r"[\w.\\/:+@-]+", word):
+        return word
+    return '"%s"' % re.sub(r"(\\*)$", r"\1\1", re.sub(r'(\\*)"', r'\1\1""', word))
+
+
 def start(shim: Path, arguments: list[str], output: int, cwd: str | None = None) -> subprocess.Popen:
-    """Start one shim. A .cmd goes through cmd.exe as one finished line, delayed expansion
-    off, so a path with spaces, '!' or parentheses arrives whole."""
+    """Start one shim with its arguments exactly as given. File names are untrusted input: a .cmd goes
+    through cmd.exe, where a bare & or | in a name would start another command and %NAME% would expand."""
+    env = None
     if os.name == "nt" and shim.suffix.lower() in (".cmd", ".bat"):
-        line = subprocess.list2cmdline([str(shim)] + arguments)
-        command = '%s /d /v:off /s /c "%s"' % (subprocess.list2cmdline([os.environ.get("COMSPEC", "cmd.exe")]), line)
+        words = [str(shim)] + arguments
+        if any(c in w for w in words for c in "\r\n\0"):
+            raise OSError("an argument holds a line break, which cmd.exe cannot pass on")
+        # The line travels in a variable: cmd expands %RETHIS_LINE% once and does not expand what it held.
+        env = {**os.environ, "RETHIS_LINE": " ".join('"%s"' % w if i == 0 else _cmd_word(w) for i, w in enumerate(words))}
+        command = '"%s" /d /v:off /s /c "%%RETHIS_LINE%%"' % os.environ.get("COMSPEC", "cmd.exe")
     else:
         command = [str(shim)] + arguments
     # A new process group/session lets a timeout end the tool cmd.exe or sh started,
     # not just the wrapper: an orphaned tool keeps the pipes open and the wait never ends.
-    return subprocess.Popen(command, stdout=output, stderr=output, stdin=subprocess.DEVNULL, cwd=cwd,
+    return subprocess.Popen(command, stdout=output, stderr=output, stdin=subprocess.DEVNULL, cwd=cwd, env=env,
                             **({"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt"
                                else {"start_new_session": True}))
 
@@ -1356,6 +1390,14 @@ def _print_json(doc: dict) -> None:
     print(json.dumps(doc, indent=2 if tty else None, separators=None if tty else (",", ":"), ensure_ascii=False))
 
 
+def seconds(text: str) -> float:
+    """A wait an argument parser accepts: a real, positive number."""
+    value = float(text)
+    if not 0 < value < 1e7:
+        raise ValueError(text)
+    return value
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = _Parser(prog="re-triage", description=__doc__.split("\n\n")[0])
     parser.add_argument("target", help="file or folder to identify")
@@ -1364,7 +1406,7 @@ def main(argv: list[str] | None = None) -> int:
                         help="run every static analyzer that fits and keep all output (minutes; decompilers included, no GUI, nothing executes the target)")
     parser.add_argument("--out", help="folder for kept output (default: <kit>/sandbox/work/<name>-<hash>/triage)")
     parser.add_argument("--kit", help="kit root (default: the kit this script is installed in, then the owner pointer)")
-    parser.add_argument("--timeout", type=float, help="seconds allowed per analyzer (default 120 for quick ones, 1800 for deep ones)")
+    parser.add_argument("--timeout", type=seconds, help="seconds allowed per analyzer (default 120 for quick ones, 1800 for deep ones)")
     parser.add_argument("--json", action="store_true", help="accepted for the agent contract; output is always JSON")
     parser.add_argument("--version", action="version", version="re-triage schema %s" % VERSION)
     try:
@@ -1379,7 +1421,17 @@ def main(argv: list[str] | None = None) -> int:
         _print_json({"schema": 1, "ok": False, "error": "no such file or folder", "target": str(target),
                      "fix": "pass an existing file or game folder", "next": "re-triage <file-or-folder>"})
         return 3
-    report = triage(target, find_kit(args.kit), run=args.run, out=args.out, timeout=args.timeout, deep=args.deep)
+    kit = find_kit(args.kit)
+    if args.kit and kit is None:
+        _print_json({"schema": 1, "ok": False, "error": "no kit at %s" % args.kit, "fix": "pass a folder that holds sandbox/bin, or leave --kit out",
+                     "next": "re-triage --help"})
+        return 3
+    try:
+        report = triage(target, kit, run=args.run, out=args.out, timeout=args.timeout, deep=args.deep)
+    except Exception as exc:  # noqa: BLE001 - one JSON object, whatever a strange file does
+        _print_json({"schema": 1, "ok": False, "error": "%s: %s" % (type(exc).__name__, exc), "target": str(target),
+                     "fix": "identify it with another reader, for example rethis run diec -j <file>", "next": "re-triage --help"})
+        return 1
     _print_json(report)
     return 0
 

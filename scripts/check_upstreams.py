@@ -474,7 +474,8 @@ def catalog_report(repositories=fetch_repositories, package=fetch_package) -> di
             latest = (repo.get("latestRelease") or {}).get("tagName")
             newest = [n["tagName"] for n in (repo.get("releases") or {}).get("nodes") or []]
             pin = tool.get("release")
-            if pin and newest and pin not in newest:
+            # A tag without a version in it (experimental-latest) moves by itself and is never behind.
+            if pin and newest and pin != newest[0] and re.search(r"\d", pin):
                 add(tool, "pin-behind", pin=pin, latest=newest[0], installed=have)
             elif not pin and have and latest and tool["method"] != "github-archive" and have.lstrip("v") != latest.lstrip("v"):
                 add(tool, "outdated", installed=have, latest=latest)

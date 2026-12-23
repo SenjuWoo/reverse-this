@@ -114,7 +114,7 @@ INTENTS = [
     _route("graphics", "frames, draw calls and shaders", ["renderdoc:renderdoccmd", "safetyhook"],
            "renderdoc d3d9 d3d11 d3d12 dx11 dx12 vulkan opengl swapchain drawcall", "shader shaders frame render"),
     _route("live", "a running process: hooks, tracing, debugging", ["frida", "x64dbg", "systeminformer"], "frida",
-           "live running process hook hooking attach debug debugger breakpoint trace memory"),
+           "live running process hook hooking attach debug debugger breakpoint trace memory crash crashes crashing step"),
     _route("native-hook", "a compiled hook DLL", ["safetyhook", "minhook"], "detour trampoline minhook safetyhook"),
     _route("web-api", "a website's HTTP API", ["reverse-api-engineer"], "", "website web http https api endpoint har rest graphql site"),
     _route("diff", "what changed between two builds of a binary", ["ghidriff", "aob-gen"], "ghidriff bindiff", "diff compare changed patch update versions"),
@@ -236,6 +236,18 @@ def _intent_hits(request: str) -> list[tuple[int, int, tuple]]:
     return sorted(hits, key=lambda h: (-h[0], h[1]))
 
 
+def _opens_window(shim: Path) -> bool:
+    """Whether the program behind a .cmd shim is a GUI one (PE subsystem 2): it has no --help to print."""
+    try:
+        target = re.search(r'^"([^"]+\.exe)"', shim.read_text(encoding="utf-8", errors="replace"), re.M | re.I)
+        with open(target.group(1).replace("%~dp0", str(shim.parent) + os.sep), "rb") as exe:
+            head = exe.read(4096)
+        at = int.from_bytes(head[60:64], "little")
+        return head[at:at + 4] == b"PE\0\0" and int.from_bytes(head[at + 92:at + 94], "little") == 2
+    except (OSError, AttributeError):
+        return False
+
+
 def _next_step(kit: Path | None, row: dict, shim: str | None, tri, fmt: str = "", path: str | None = None) -> str:
     """The exact command to run next: the tool's real arguments, the named path filled in."""
     if row["installed"] and row["shims"]:
@@ -244,9 +256,10 @@ def _next_step(kit: Path | None, row: dict, shim: str | None, tri, fmt: str = ""
         if argv is None:
             argv = tri.ANALYZERS[shim][1] if shim in tri.ANALYZERS else []
         if not argv:
-            return f"rethis run {shim} --help"
+            opened = tri.shim_path(kit, shim)
+            return f'"{opened}" (opens a window)' if opened and _opens_window(opened) else f"rethis run {shim} --help"
         words = [a.replace("{target}", path or "<file>").replace("{root}", path or "<game-folder>") for a in argv]
-        words = [f'"{w}"' if re.search(r"[\s<>&]", w) else w for w in words]
+        words = [w if re.fullmatch(r"[\w.\\/:+@=,-]+", w) else f'"{w}"' for w in words]
         return " ".join(["rethis", *([] if tri.RUNS_AS.get(shim) == "rethis" else ["run", shim]), *words])
     if row["installed"]:
         # Loaders, SDKs and rule sets have no shim: the files are the tool.
@@ -328,10 +341,12 @@ def cmd_plan(a, kit, tri) -> int:
                    "any other method that fits the target is fine"}
     if not picked and intents:
         doc["note"] = intents[0][2][1]
-    elif not picked:
+    elif not intents:
         # A keyword miss says nothing about the job. Hand over the whole map and let the reader judge.
-        doc["note"] = ("no route matched these words, which does not mean the kit cannot do it: pick a route below by meaning, "
+        doc["note"] = ("no route matched these words, which does not mean the kit cannot do it: pick a route from all_routes by meaning, "
                        "ask again in its words, or triage the target")
+        if picked:
+            doc["note"] += ". The matches only share a word with the request and may be unrelated"
         doc["all_routes"] = {name: about for name, about, *_ in INTENTS}
     return emit(_bounded(doc, "matches", "rethis tools <query> --full"))
 
@@ -605,6 +620,13 @@ class _Usage(Exception):
     pass
 
 
+def _seconds(text: str) -> float:
+    value = float(text)
+    if not 0 < value < 1e7:
+        raise ValueError(text)
+    return value
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = _Parser(prog="rethis", description="Reverse THIS! agent entry point (JSON on stdout)")
     p.add_argument("--version", action="store_true", help="print the kit version")
@@ -618,7 +640,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--run", action="store_true", help="also run the quick read-only analyzers")
     s.add_argument("--deep", action="store_true", help="run every static analyzer that fits and keep all output (minutes)")
     s.add_argument("--out", help="folder for kept output")
-    s.add_argument("--timeout", type=float, help="seconds per analyzer (default 120, deep ones 1800)")
+    s.add_argument("--timeout", type=_seconds, help="seconds per analyzer (default 120, deep ones 1800)")
     s = sub.add_parser("tools", help="search the catalog: id, installed, shim (job with a query)")
     s.add_argument("query", nargs="*")
     s.add_argument("--installed", action="store_true", help="only installed tools")
@@ -626,14 +648,14 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("run", help="run one sandbox/bin shim with a bounded wait; output parsed as JSON when it is")
     s.add_argument("shim")
     s.add_argument("args", nargs=argparse.REMAINDER)
-    s.add_argument("--timeout", type=float, default=600, help="seconds before the tool's process tree is ended")
+    s.add_argument("--timeout", type=_seconds, default=600, help="seconds before the tool's process tree is ended")
     s.add_argument("--max-chars", type=int, default=40000, help="longer output goes to a file and the reply keeps its end (0 = never)")
     s.add_argument("--cwd", help="folder to run the tool in, for tools that write beside themselves")
     s = sub.add_parser("unity-export", help="export a Unity bundle, .assets file or game folder to files (GLB, PNG, audio, JSON) without a GUI")
     s.add_argument("source", help="bundle, .assets file or game folder; a whole game is loaded into memory, one bundle takes about a second")
     s.add_argument("out", help="a new or empty folder")
     s.add_argument("--project", action="store_true", help="write an editable Unity project (scenes, prefabs, scripts) instead")
-    s.add_argument("--timeout", type=float, default=1800, help="seconds for the whole export (default 1800)")
+    s.add_argument("--timeout", type=_seconds, default=1800, help="seconds for the whole export (default 1800)")
     s = sub.add_parser("doctor", help="kit health summary: counts, failures with cause and fix, script drift; offline, no writes")
     s.add_argument("--full", action="store_true", help="the whole Install-Modkit.ps1 -Doctor -Json document")
     s = sub.add_parser("capabilities", help="every command and its arguments (generated from this parser)")
@@ -681,6 +703,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         tri = _triage()
         kit = tri.find_kit(a.kit, HERE)
+        if a.kit and kit is None:
+            return emit({"ok": False, "error": f"no kit at {a.kit}", "fix": "pass a folder that holds sandbox/bin, or leave --kit out",
+                         "next": "rethis doctor"}, EXIT_MISSING)
         return COMMANDS[a.cmd](a, kit, tri)
     except Exception as e:  # noqa: BLE001 - one JSON object, whatever went wrong
         return emit({"ok": False, "error": f"{type(e).__name__}: {e}", "command": a.cmd,

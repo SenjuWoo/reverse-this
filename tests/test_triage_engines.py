@@ -2,7 +2,10 @@
 
 The layouts copy what real installs look like; every file is built here.
 """
+import contextlib
+import io
 import json
+import os
 import struct
 import sys
 import unittest
@@ -228,6 +231,51 @@ class Deep(Case):
                          "exit 1: error: unsupported version 1")
         self.assertEqual(self.run_one("rea", ["x"], {"stdout": b'{"error": "Analysis failed", "message": "Ghidra did not finish"}'})[0]["failed"],
                          "Ghidra did not finish")
+
+    @unittest.skipUnless(os.name == "nt", "cmd.exe is the shell in question")
+    def test_a_file_name_is_data_and_never_a_command(self):
+        folder = self.dir / "kit bin & (1)"
+        folder.mkdir()
+        (folder / "echo.py").write_text("import json, sys; print(json.dumps(sys.argv[1:]))", encoding="utf-8")
+        shim = folder / "echo.cmd"
+        shim.write_bytes(('@echo off\r\nsetlocal DisableDelayedExpansion\r\n"%s" "%%~dp0echo.py" %%*\r\nexit /b %%errorlevel%%\r\n' % sys.executable).encode())
+        hostile = ["y&mkdir,PWNED&.exe", "a|b", "Tom&Jerry(1)!.exe", "%PATH%", "%%PATH%%", "^x^&y", "a>b<c", "C:\\dir with space\\", "C:\\nospace&\\",
+                   '{"a & b": "c|d"}', 'say "hi" & echo "x', 'back\\\\"slash', "", "plain", "--x=1;2,3", "\u65e5\u672c & \u8a9e", "*.txt?"]
+        done = triage.launch(shim, hostile, 60, str(self.dir))
+        self.assertEqual(json.loads(done["stdout"]), hostile, done["stderr"])
+        self.assertEqual([p.name for p in self.dir.iterdir()], [folder.name], "an argument ran as a command")
+        self.assertIn("line break", triage.launch(shim, ["a\r\ndir"], 60)["error"])
+
+    def test_broken_local_rows_are_reported_and_never_fatal(self):
+        rows = {"formats": [{"id": ["a"], "title": "z", "magic": "ZZTOP"}, {"id": "neg", "title": "z", "magic": "Z", "offset": -1},
+                            {"id": "one-ext", "title": "One", "ext": ".zzq", "magic": "QQ"}],
+                "engines": [{"id": "e", "title": "E", "any": "x"}, {"id": "e", "title": "E", "any": ["x"]},
+                            {"id": "e", "title": "E", "any": [{"file": 5}]}, {"id": "e", "title": "E", "any": [{"file": "*"}], "targets": [5]}]}
+        kit = self.kit()
+        (kit / "sandbox" / "formats.local.json").write_text(json.dumps(rows), encoding="utf-8")
+        problems = triage.load_local_knowledge(kit)
+        self.assertEqual(len(problems), 6, problems)
+        triage.identify_folder(self.tree({"a.exe": pe_bytes()}))
+        self.assertEqual(triage.identify_file(self.write("a.zzq", b"QQ" + bytes(9)))["id"], "one-ext", "one string counts as a list of one")
+        for text in ("[]", '"x"', '{"formats": {}}'):
+            other = self.dir / "other.json"
+            other.write_text(text, encoding="utf-8")
+            self.assertEqual(len(triage.load_knowledge(other)), 1, text)
+
+    def test_a_truncated_file_never_costs_the_folder_its_report(self):
+        self.assertTrue(triage.identify_file(self.write("a.luac", b"\x1bLua"))["id"])
+        root = self.tree({"a.luac": b"\x1bLua", "game.exe": pe_bytes()})
+        with mock.patch.object(triage, "identify_file", side_effect=IndexError("index out of range")):
+            self.assertEqual({r["format"] for r in triage.inventory_of(triage.Tree(root))}, {"unreadable"})
+        self.assertTrue(triage.identify_folder(root)["evidence"])
+
+    def test_bad_flags_answer_in_json(self):
+        target = str(self.write("a.bin", bytes(9)))
+        for argv, code in (([target, "--timeout", "nan"], 2), ([target, "--timeout", "0"], 2), ([target, "--kit", str(self.dir / "nope")], 3)):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(triage.main(argv), code)
+            self.assertFalse(json.loads(out.getvalue())["ok"])
 
 
 if __name__ == "__main__":

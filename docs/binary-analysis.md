@@ -33,7 +33,7 @@ The folder named sandbox is **not** process isolation.
 ## REA CLI
 
 The optional `rea` catalog component pins an exact `rea-agents` version and its npm integrity;
-Node ^22.23.4, ^24.22.1 or >=26.12.1 is required. If needed for the current authorized task,
+its npm package states the Node range it needs. If needed for the current authorized task,
 install it through this standalone workbench; reuse an existing compatible shared Node runtime:
 
 ```powershell

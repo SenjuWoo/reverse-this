@@ -297,10 +297,18 @@ def handle(msg: dict, call: Call | None = None) -> dict | None:
     mid, method, params = msg.get("id"), msg.get("method"), msg.get("params") or {}
     if mid is None or method is None:
         return None  # notification, or a reply to nothing this server asked
-    wanted = (params.get("_meta") or {}).get(META + "protocolVersion")
+    if not isinstance(mid, (str, int, float)) or not isinstance(method, str):
+        return _error(None, -32600, "id must be a string or number, method a string")
+    if not isinstance(params, dict) or not isinstance(params.get("_meta") or {}, dict):
+        return _error(mid, -32602, "params and params._meta must be objects")
+    meta = params.get("_meta") or {}
+    wanted = meta.get(META + "protocolVersion")
     modern = wanted is not None or method == "server/discover"
     if wanted is not None and wanted not in MODERN:
         return _error(mid, -32022, "Unsupported protocol version", {"supported": list(MODERN), "requested": wanted})
+    absent = [k for k in ("protocolVersion", "clientCapabilities") if meta.get(META + k) is None]
+    if modern and absent:   # required on every request since 2026-07-28
+        return _error(mid, -32602, "missing _meta field: " + ", ".join(META + k for k in absent))
     cached = {"ttlMs": 3_600_000, "cacheScope": "public"} if modern else {}
     if method == "server/discover":
         result = {"supportedVersions": list(MODERN), "capabilities": {"tools": {}}, "instructions": INSTRUCTIONS, **cached}
@@ -348,12 +356,19 @@ def serve() -> int:
             stdout.write(json.dumps(doc, ensure_ascii=False).encode("utf-8") + b"\n")
             stdout.flush()
 
+    def part(value, key):
+        """One member of what should be an object: a client's mistake is answered, never fatal."""
+        return value.get(key) if isinstance(value, dict) else None
+
+    def key_of(mid) -> str:
+        return json.dumps(mid)
+
     def work(msg: dict, call: Call) -> None:
         try:
             reply = handle(msg, call)
         except Exception as exc:  # noqa: BLE001 - a broken request gets an error, the server stays up
             reply = _error(msg.get("id"), -32603, f"{type(exc).__name__}: {exc}")
-        calls.pop(msg.get("id"), None)
+        calls.pop(key_of(msg.get("id")), None)
         if reply and not call.cancelled.is_set():   # a cancelled request gets no further messages
             send(reply)
 
@@ -362,11 +377,18 @@ def serve() -> int:
             continue
         try:
             msg = json.loads(raw)
-        except ValueError:
+        except (ValueError, RecursionError):
             send(_error(None, -32700, "parse error"))
             continue
         if isinstance(msg, list):     # batches exist only in the older protocol; answered as one
-            replies = [r for r in (handle(m) for m in msg if isinstance(m, dict)) if r]
+            replies = []
+            for item in msg:
+                try:
+                    reply = handle(item) if isinstance(item, dict) else _error(None, -32600, "invalid request")
+                except Exception as exc:  # noqa: BLE001
+                    reply = _error(item.get("id"), -32603, f"{type(exc).__name__}: {exc}")
+                if reply:
+                    replies.append(reply)
             if replies:
                 send(replies)
             continue
@@ -374,7 +396,7 @@ def serve() -> int:
             send(_error(None, -32600, "invalid request"))
             continue
         if msg.get("method") == "notifications/cancelled":
-            running = calls.get((msg.get("params") or {}).get("requestId"))
+            running = calls.get(key_of(part(msg.get("params"), "requestId")))
             if running:
                 running.cancel()
             continue
@@ -382,14 +404,14 @@ def serve() -> int:
         if msg.get("method") != "tools/call" or msg.get("id") is None:
             work(msg, call)
             continue
-        token = ((msg.get("params") or {}).get("_meta") or {}).get("progressToken")
+        token = part(part(msg.get("params"), "_meta"), "progressToken")
         if token is not None:
             def notify(seconds, token=token, call=call):
                 if not call.cancelled.is_set():
                     send({"jsonrpc": "2.0", "method": "notifications/progress",
                           "params": {"progressToken": token, "progress": seconds, "message": f"running, {seconds}s"}})
             call.notify = notify
-        calls[msg["id"]] = call
+        calls[key_of(msg["id"])] = call
         threads = [t for t in threads if t.is_alive()]
         threads.append(threading.Thread(target=work, args=(msg, call), daemon=True))
         threads[-1].start()

@@ -101,6 +101,22 @@ class Bridge(unittest.TestCase):
         self.host.call("rethis_run", {"args": ["x"]}, meta=NOW)
         self.assertEqual(self.host.get()["result"]["resultType"], "complete")
 
+    def test_malformed_requests_get_an_error_and_the_server_stays(self):
+        lines = ['{"jsonrpc":"2.0","id":1,"method":"tools/call","params":"x"}', '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"_meta":"x"}}',
+                 '{"jsonrpc":"2.0","id":[1],"method":"tools/call","params":{}}', '[{"jsonrpc":"2.0","id":1,"method":"tools/list","params":"x"}]',
+                 "[" * 100000, '{"jsonrpc":"2.0","id":1,"method":5}']
+        silent = ['{"jsonrpc":"2.0","method":"notifications/cancelled","params":"x"}',
+                  '{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":[1]}}']
+        for line in silent + lines:
+            self.host.process.stdin.write(line.encode() + b"\n")
+            self.host.process.stdin.flush()
+        for _ in lines:
+            reply = self.host.get()
+            self.assertIn("error", reply[0] if isinstance(reply, list) else reply)
+        self.assertIn("tools", self.host.ask("tools/list")["result"])
+        bare = self.host.ask("tools/list", {"_meta": {META + "protocolVersion": "2026-07-28"}})["error"]
+        self.assertEqual((bare["code"], "clientCapabilities" in bare["message"]), (-32602, True))
+
     def test_an_unknown_version_is_told_which_ones_work(self):
         error = self.host.ask("tools/list", {"_meta": {META + "protocolVersion": "1900-01-01"}})["error"]
         self.assertEqual((error["code"], error["data"]), (-32022, {"supported": ["2026-07-28"], "requested": "1900-01-01"}))

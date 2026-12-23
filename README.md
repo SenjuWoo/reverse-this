@@ -25,7 +25,7 @@ It is the **binary analysis add-on** for the [Ultimate AI Starter Bundle](https:
 - **Routes, not just binaries.** Engine fingerprints, a route ladder, Ghidra/Frida/AOB recipes and game field notes live in [encyclopedia/](encyclopedia/) and [docs/](docs/), readable offline.
 - **Housekeeping that stays in its lane.** `maintain.cmd` is dry-run by default and only ever touches paths the kit owns.
 
-![Terminal: re-triage notepad.exe reports format pe-native, Windows PE native code from a PE32+ header with high confidence and routes it to pe-recon, diec, rz-bin, capa, floss, analyzeHeadless, rea, x64dbg and yara; re-triage System.Xml.dll reports pe-dotnet from a PE32 header with a CLR runtime header and routes it to diec, ilspycmd and dnspy first](assets/presentation/screenshot-triage.png)
+![Terminal: re-triage notepad.exe reports format pe-native, Windows PE native code from a PE32+ header with high confidence, and lists pe-recon, diec, rz-bin, rea, craft-anything-cli, capa, floss, analyzeHeadless, x64dbg, yr and ghidriff as available; re-triage System.Xml.dll reports pe-dotnet and lists diec, rea, ilspycmd, de4dot, dnspy, pe-recon and rz-bin](assets/presentation/screenshot-triage.png)
 
 ## Install
 
@@ -75,7 +75,7 @@ Folders work too: triage names the engine and its version, the main executable, 
 
 Agents use one entry command, `sandbox\bin\rethis.cmd` (`kit/rethis.py`): `plan "<what you want to reverse>"` ranks the analyzers that fit with the exact next command, `unity-export` turns a Unity bundle or game into GLB, PNG, audio and JSON files without a GUI, `triage` is `re-triage`, `run` calls any shim and saves output too long for the reply to a file, and `doctor` is a bounded health summary (`--full` for the whole Doctor document). Every command accepts `--json`; listings stay under 8 KB. The contract is in [AGENTS.md](AGENTS.md#start-here).
 
-![Terminal: re-triage notepad.exe --run --out triage runs pe-recon, diec and rz-bin, each with exit 0 and its time in seconds; capa, floss, analyzeHeadless, rea, x64dbg and yara are listed with ran false; the summary shows ran pe-recon, diec, rz-bin, failed empty and executed_target false](assets/presentation/screenshot-run.png)
+![Terminal: re-triage notepad.exe --run --out triage runs pe-recon, diec, rz-bin and craft-anything-cli, each with exit 0 in under a second; the slower analyzers are listed with ran false; failed is empty and executed_target is false](assets/presentation/screenshot-run.png)
 
 ## What it covers
 
@@ -117,7 +117,7 @@ maintain.cmd -Test        # packaged catalog/version checks; source catalog/ency
 maintain.cmd -All         # cleanup + update + tests
 ```
 
-![Terminal: Install-Modkit.ps1 -Plan prints the first catalog entries (ghidra, imhex, die, x64dbg, pe-bear, dnspyex) with their GitHub release asset patterns; Install-Modkit.ps1 -Doctor reports OK with the verified file count for ghidra 12.2, x64dbg, ilspycmd, assetripper, fmodel-mcp, frida, jadx, capa, wolvenkit-cli 9.1.1, rea 6.9.0 and triage 1.18.1, then explains that it re-hashes receipt-bound files](assets/presentation/screenshot-doctor.png)
+![Terminal: Install-Modkit.ps1 -Plan prints the first catalog entries with their source and asset pattern; Install-Modkit.ps1 -Doctor reports OK with the verified file count for tools such as ghidra, ilspycmd, assetripper, ghidriff, yara-x and rea](assets/presentation/screenshot-doctor.png)
 
 A ZIP install updates its own source with `powershell -NoProfile -ExecutionPolicy Bypass -File .\Update-ReverseThis.ps1`; from 1.17.1 or older, run the latest release's copy once with `-Destination <your kit folder>` ([details](docs/standalone.md)).
 

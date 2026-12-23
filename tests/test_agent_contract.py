@@ -255,6 +255,12 @@ class PlanRouting(unittest.TestCase):
         self.assertIn("does not mean", miss["note"])
         self.assertEqual(set(miss["all_routes"]), {intent[0] for intent in self.rethis.INTENTS})
         self.assertLess(len(json.dumps(miss)), CEILING)
+        # A lone catalog word is a guess: it comes labelled, with the map beside it.
+        guess = self.plan("bypass the license check")
+        self.assertIn("all_routes", guess)
+        if guess["matches"]:
+            self.assertIn("may be unrelated", guess["note"])
+        self.assertEqual(self.plan("why does this program crash, I want to step through it")["routes"][0]["route"], "live")
         bethesda = self.plan("unpack a bethesda bsa archive")
         self.assertEqual(bethesda["matches"], [])
         self.assertIn("forge", bethesda["note"])

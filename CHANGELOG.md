@@ -16,6 +16,11 @@ Deeper triage, ten more tools, and fewer built-in limits on what an agent may do
   magic number with the Python version. A `.pck` file is only called Godot when it is one.
 - A failed analyzer is reported with its own last error line.
 
+**Security**
+- A target whose file name held `&` or `|` and no space could run commands when `re-triage --run` or
+  `rethis run` passed it to a tool. Every argument now reaches the tool exactly as written, `%NAME%`
+  included. This affected every earlier version: update before you triage files from strangers.
+
 **Tools (98 to 108)**
 - Added ghidriff (what changed between two builds), YARA-X, redress (Go), de4dotEx (.NET deobfuscation),
   pycdc and pycdas (Python bytecode), unluac (Lua, LuaJIT 2.1, Luau), wakaru (JavaScript bundles), FFDec
@@ -41,8 +46,8 @@ Deeper triage, ten more tools, and fewer built-in limits on what an agent may do
   deleted repositories and pins that fell behind; the weekly workflow runs it.
 - Fixed: REA and ghidriff always get the kit's current Ghidra. A leftover older Ghidra folder used to win.
 - Fixed: an install failed with "the kit folder moved" for Python packages with a windowed launcher.
-- Removed dated audits, a review of an early draft and repeated version claims from the docs. Versions that
-  matter are in `docs/compatibility.md` only.
+- Removed dated audits, a review of an early draft and repeated version claims from the docs. Which Ghidra
+  and JDK the pinned REA accepts is stated once, in `docs/compatibility.md`.
 
 ## 1.29.0 (2026-12-22)
 

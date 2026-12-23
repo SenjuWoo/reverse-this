@@ -4,21 +4,21 @@ How good the current version really is, scored from evidence. "Done" means the
 tasks are finished; this file says whether the result is good. Re-assess after
 every release or any change that touches what is scored here.
 
-Version: 1.29.0
-Commit: 5b574c6388d7
-Date: 2026-12-22
+Version: 1.30.0
+Commit: b08dd720079f
+Date: 2026-12-23
 Assessor: claude-opus-5-6
 Verdict: usable-with-gaps
-Bar: Mature single-purpose analysis CLIs (REA's own doctor and evidence envelopes, Detect It Easy / pefile for PE facts, ruff/gh for JSON CLIs and lint discipline); no comparable all-in-one Windows analysis workbench was benchmarked
+Bar: Mature single-purpose analysis CLIs (REA's own doctor and evidence envelopes, Detect It Easy for file identification, ruff/gh for JSON CLIs); no comparable all-in-one Windows analysis workbench was benchmarked
 
 | Dimension | Score | Evidence |
 |---|---|---|
-| Works as asked (every requested feature, end to end) | 4 | run (1.29.0): `rethis unity-export` on a copied 2.6 MB game bundle: 239 files (11 GLB, 4 PNG) in 1.4 s, `--project` 176 files, a non-bundle and a filled output folder both refused with exit 1; live `rethis doctor` 98 ok, 0 failed. Gap: Respawn VPK is still a note, not an extraction command |
-| Output quality (look, feel, sound, craft against the bar) | 4 | compare (1.29.0): 30 everyday requests before and after: before, "extract music from a wem bank" listed pyinstxtractor first and "unlock the fps cap" eight unrelated tools; now 25 of them are pinned to the right first tool by a test and two to an empty list; `next` carries the real arguments. Gap: routes are keywords, so an unusual phrasing still falls back to catalog words |
-| Robustness (errors, edge cases, bad input, other mods/apps) | 4 | cmd: `python tests/test_live_templates.py` 40 handed-out commands match the installed tools' own help (it found GoReSym `-f`, and a manual check found the AssetRipper, UndertaleModCli and WolvenKit commands wrong). Gap: diec, GUI tools and quickbms are not covered by that check |
-| Code and data health (structure, no dead or copied leftovers) | 4 | cmd: ruff and PSScriptAnalyzer 0 findings in the gate; four prose-pinning suites removed, their real checks live in `tests/test_catalog.py`. Gap: `Install-Modkit.ps1` is about 2,530 lines in one script |
-| Install, docs and packaging (a stranger can use it) | 4 | run (1.28.x): documented install under Windows PowerShell 5.1, published asset equal to a local rebuild; run (1.29.0): the delivery suite extracts the archive and runs its self-test. Gap: 1.29.0 is not yet installed on a live kit; a cold-disk reinstall re-hashes 1.5 GB |
-| Evidence (what was really run or seen, not assumed) | 4 | run (1.29.0): full gate on the final tree, the live template check, real exports, Reverse API Engineer 0.18.0 in an isolated venv (`--version`, `list --json`, `agent --dry-run --headless` all checks ok). Not run: a paid capture with it, a real GhidraMCP bridge, TShark-backed pcap |
+| Works as asked (every requested feature, end to end) | 4 | run (1.30.0): ten tools installed on the live kit and nine of them run on a real file; `re-triage --deep` run on a native exe, a .NET game, a Go program, Python 3.12 bytecode, a JavaScript bundle, an Electron game and an IL2CPP game. Gap: me3 only started (no FromSoftware game here); de4dotEx was not tried on a file it recognises |
+| Output quality (look, feel, sound, craft against the bar) | 4 | compare (1.30.0): triage over 68 installed game and app folders, before under half recognised, now all but 11, several of which are not games; every Unity game names its version. Gap: a few one-off engines (Noita, Darkest Dungeon, Castle Crashers) stay unknown |
+| Robustness (errors, edge cases, bad input, other mods/apps) | 4 | run (1.30.0): the handed-out commands match the installed tools' own help (47 checked); deep runs exposed and fixed three faults (Il2CppDumper writing into its own folder, REA's Ghidra deadline, failures without a reason); an independent check before release found ten more, one of them serious (a file name could run commands through cmd.exe, in every earlier version), and each now has a fix and, where it is code, a regression test. Gap: capa and FLOSS can hit the time limit on programs of a few MB |
+| Code and data health (structure, no dead or copied leftovers) | 4 | cmd: ruff and PSScriptAnalyzer 0 findings in the gate; formats and engines moved out of code into `kit/formats.json`; version facts kept in one page. Gap: `Install-Modkit.ps1` is about 2,500 lines in one script and `kit/triage.py` has passed 1,300 |
+| Install, docs and packaging (a stranger can use it) | 4 | run (1.30.0): the delivery suite extracts the archive and runs its self-test; the documented install ran on the live kit. Gap: no install on a clean second machine |
+| Evidence (what was really run or seen, not assumed) | 4 | run (1.30.0): full gate, live template check, real-target runs above. Not run: a paid web-API capture, a real GhidraMCP bridge, the pcap reader (needs TShark) |
 
 Scores: 1 broken, 2 works in part, 3 works with clear gaps, 4 good with small
 gaps, 5 matches the bar. A 4 or 5 needs evidence from running, seeing or
@@ -26,15 +26,14 @@ comparing the result, not from reading the code. The verdict can be no better
 than the lowest score allows.
 
 ## Weakest points
+- Several of the new decompilers have hard limits upstream: pycdc from Python 3.12 on, unluac on LuaJIT 2.0, ree-pak without a path list.
 - Respawn VPKs (Titanfall 2 / Apex) are detected but not extractable with a kit tool.
 - `unity-export` of a whole large game was not measured; it loads everything into memory.
-- The pcap route needs TShark, which is not installed here, so the reader was never run.
-- `Restore-PortableData` has not yet run through a real version bump.
 
 ## Not checked
-- Live tool smoke for the catalog tools this release did not touch.
-- A real GhidraMCP bridge (2025-11-25 or 2026-07-28); offline fixtures only.
-- REA's runtime observers (`sample-windows-process`, `observe-native-ui`) and its firmware/UEFI readers on a real image.
+- me3 launching a real game, de4dotEx cleaning a protected assembly.
+- A real GhidraMCP bridge; offline fixtures only.
+- REA's runtime observers and its firmware/UEFI readers on a real image.
 
 ## Next to raise the score
-- A kit command around the game's own LZHAM-alpha decoder for Respawn VPKs; an install-bump rehearsal through `Restore-PortableData`; a TShark-backed pcap fixture.
+- A FromSoftware game and a protected .NET sample for the two unproven tools; a kit command for Respawn VPKs; a TShark-backed pcap fixture.

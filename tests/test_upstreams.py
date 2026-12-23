@@ -168,6 +168,7 @@ class CurrencyTests(unittest.TestCase):
         self.catalog.write_text(json.dumps({"tools": [
             {"id": "same", "repo": "a/same", **gh}, {"id": "newer", "repo": "a/newer", **gh}, {"id": "old", "repo": "a/old", **gh},
             {"id": "gone", "repo": "a/gone", **gh}, {"id": "moved", "repo": "a/moved", **gh},
+            {"id": "pinned", "repo": "a/pinned", "release": "v1", **gh}, {"id": "rolling", "repo": "a/rolling", "release": "nightly", **gh},
             {"id": "held", "method": "pip-venv", "package": "held", "package_version": "1.0"},
             {"id": "broken", "method": "npm-tool", "package": "broken"}]}), encoding="utf-8")
         self.write_state({"same": {"version": "v1"}, "newer": {"version": "v1"}, "old": {"version": "v1"}})
@@ -181,10 +182,12 @@ class CurrencyTests(unittest.TestCase):
             return "1.1"
         found = check_upstreams.catalog_report(lambda _repos: {
             "a/same": repo("a/same"), "a/newer": repo("a/newer", "v2"), "a/old": repo("a/old", archived=True),
-            "a/gone": None, "a/moved": repo("b/moved")}, package)
+            "a/gone": None, "a/moved": repo("b/moved"), "a/rolling": repo("a/rolling", "v9"),
+            "a/pinned": {**repo("a/pinned"), "releases": {"nodes": [{"tagName": "v2"}, {"tagName": "v1"}]}}}, package)
         self.assertEqual({r["id"]: r["status"] for r in found["attention"]},
-                         {"newer": "outdated", "old": "archived-upstream", "gone": "repository-gone", "moved": "repository-moved", "held": "pin-behind"})
-        self.assertEqual((found["checked"], len(found["unverified"])), (6, 1))
+                         {"newer": "outdated", "old": "archived-upstream", "gone": "repository-gone", "moved": "repository-moved", "held": "pin-behind",
+                          "pinned": "pin-behind"})
+        self.assertEqual((found["checked"], len(found["unverified"])), (8, 1))
 
         def offline(_repos):
             raise RuntimeError("no GitHub token")
