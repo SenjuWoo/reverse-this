@@ -188,6 +188,14 @@ def main():
     if "Tag `v{0}`".format(pin) not in (ROOT / "skills/reverse-api-engineer/UPSTREAM.md").read_text(encoding="utf-8"):
         errors.append("skills/reverse-api-engineer/UPSTREAM.md is not at the pinned v{0}".format(pin))
 
+    # The update watch reads `tested` in upstreams.json, so an exact pin and its row move in one commit.
+    pins = {tool["package"]: tool["package_version"] for tool in catalog["tools"] if tool.get("package_version")}
+    pins["kalil0321/reverse-api-engineer"] = "v" + pin
+    tested = {row["source"]: row["tested"] for row in load("upstreams.json")["upstreams"]}
+    for source, version_pin in sorted(pins.items()):
+        if tested.get(source) != version_pin:
+            errors.append("upstreams.json has {0} tested at {1}; the pin is {2}".format(source, tested.get(source), version_pin))
+
     # The offline knowledge base: Context7 and the error registry must parse and point at real files.
     context7 = load("context7.json")
     if context7.get("folders") != ["encyclopedia"] or not context7.get("rules"):
