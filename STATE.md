@@ -1,7 +1,7 @@
-# Reverse THIS! state (2026-12-23)
+# Reverse THIS! state (2026-12-25)
 
 - Goal: one Windows binary-analysis and modding workbench with stable `sandbox/bin` shims, one owner kit and preserved private targets.
-- Version: v1.30.0, published 2026-12-23 from 440dc48 (https://github.com/SenjuWoo/reverse-this/releases/tag/v1.30.0), SHA-256 `83ff6136a97398da93e582704c4a6d641f2c8a672c8521b579a1c647088ff38c`, equal to a local rebuild. CI, CodeQL and the release run green; live kit doctor 108 ok, no drift. 108 catalog tools.
+- Version: v1.30.1, published 2026-12-25 from a944567 (https://github.com/SenjuWoo/reverse-this/releases/tag/v1.30.1), SHA-256 `038ace27ad2d47684699e36a4462493d074cfc06cbd8394009e45acc6bfd9b6e`, equal to a local rebuild. CI, CodeQL and the release run green; live kit doctor 108 ok, no drift. 108 catalog tools.
 - NEXT ACTION: none pending; open work is in `PLAN.md`.
 - Agent entry: `sandbox/bin/rethis.cmd plan|triage|run|unity-export|doctor` (`kit/rethis.py`; `sandbox/bin/rethis` from Git Bash); JSON on stdout, exit 0/1/2/3, listings under 8 KB. Opt-in MCP bridge `sandbox/bin/forge-mcp.cmd` (`kit/forge_mcp.py`).
 - Knowledge is data: `kit/formats.json` (formats, engines, notes) plus the kit's own `sandbox/formats.local.json`, which wins and survives updates.
