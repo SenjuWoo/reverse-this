@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.30.1 (2026-12-25)
+
+- `rethis unity-export --project` reported success for a game it could not read: AssetRipper copies the game's
+  own DLLs even then. It is a failure now, and the answer names UnityPy as the next thing to try.
+- `docs/compatibility.md` lists what GDRE, AssetRipper, UnityPy, repak and retoc did with games built on Godot
+  4.8, Unity 6000.7 and Unreal 5.9.
+
 ## 1.30.0 (2026-12-23)
 
 Deeper triage, ten more tools, and fewer built-in limits on what an agent may do.

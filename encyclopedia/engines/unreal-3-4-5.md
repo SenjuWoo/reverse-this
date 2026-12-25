@@ -13,6 +13,8 @@
 
 UE3 packages and UE4/5 packages are not interchangeable. A `.upk` is not a `.pak`.
 
+How far the pack tools reach was tried on a 5.9 game: `docs/compatibility.md`.
+
 ## Coordinates
 
 | Property | Value |

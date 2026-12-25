@@ -9,7 +9,6 @@ Open work only. Finished work is in `CHANGELOG.md`; the current state is in `STA
 | O4 | Record a real GhidraMCP bridge handshake (2025-11-25 or 2026-07-28) | deferred | kit | cmd:sandbox\bin\ghidra-mcp-up.cmd --launch | Offline fixtures only today; needs a configured bridge |
 | O5 | Rehearse an install bump through `Restore-PortableData` end to end (Craft Anything carried data) | deferred | kit | cmd:Install-Modkit.ps1 -Only craft-anything (on a version bump) | Only proven by the 1.27.0 manual restore plus tests |
 | O6 | A cold-disk no-op reinstall still re-hashes about 1.5 GB of receipt-bound files (minutes on this hard disk; 8 s warm) | deferred | kit | cmd:Install-Modkit.ps1 -NoUpdate (timed) | Faster cold runs need trusting size+mtime instead of SHA-256, which weakens the integrity check; not done without an owner decision |
-| O7 | Starter Bundle: `Install-ReverseThis.ps1` runs this installer without `-NoUpdate` and a second Doctor, and it and `TOOLS/Test-Installed-State.ps1` pass a PowerShell 7 module path to Windows PowerShell 5.1 | open | Starter Bundle | cmd:bundle install of the reverse pack under pwsh 7 | Other owner; this kit now strips the inherited path itself, so the failure is gone on this side |
 
 ## Standing items
 

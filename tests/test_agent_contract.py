@@ -286,7 +286,8 @@ from http.server import BaseHTTPRequestHandler
 from socketserver import TCPServer
 args = sys.argv[1:]
 port, calls = int(args[args.index("--port") + 1]), pathlib.Path(__file__).with_name("calls.txt")
-pathlib.Path(args[args.index("--log-path") + 1]).write_text("started")
+log = pathlib.Path(args[args.index("--log-path") + 1])
+log.write_text("started")
 loaded = []
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -301,6 +302,9 @@ class H(BaseHTTPRequestHandler):
             loaded.append(path)
         elif loaded and b"UnityFS" in loaded[0].read_bytes():
             path.mkdir(parents=True); (path / "mesh.glb").write_bytes(b"glTF"); (path / "tex.png").write_bytes(b"png")
+        elif loaded and b"too new" in loaded[0].read_bytes():
+            log.write_text("Import [Warning] : The game structure processor could not find any valid assets.")
+            path.mkdir(parents=True); (path / "Game.dll").write_bytes(b"MZ")
         self.answer()
 TCPServer(("127.0.0.1", port), H).serve_forever()
 '''
@@ -356,6 +360,14 @@ class UnityExport(unittest.TestCase):
         code, doc = self.export(other, self.dir / "none")
         self.assertEqual((code, doc["ok"], doc["files"]), (1, False, 0))
         self.assertEqual(Path(doc["log"]).read_text(), "started")
+        shutil.rmtree(Path(doc["log"]).parent)
+
+    def test_a_project_with_only_the_games_own_dlls_is_a_failure(self):
+        newer = self.dir / "newer.bin"
+        newer.write_bytes(b"too new")
+        code, doc = self.export(newer, self.dir / "dlls", "--project")
+        self.assertEqual((code, doc["ok"], doc["by_type"]), (1, False, {".dll": 1}), doc)
+        self.assertIn("UnityPy", doc["fix"])
         shutil.rmtree(Path(doc["log"]).parent)
 
 

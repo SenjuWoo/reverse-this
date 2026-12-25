@@ -76,7 +76,8 @@ Rules:
 | IL2CPP names, metadata v16-v31 (Unity up to 2022.3) | `il2cppdumper.cmd <GameAssembly.dll> <global-metadata.dat> <out>` |
 | IL2CPP names, metadata v23-v39 (Unity 6000.x) | `cpp2il.cmd --game-path <game> --output-as dummydll --output-to <out>` |
 | No dumper reads the metadata | If it is unencrypted, its string table still holds every type, method and field name: scan `global-metadata.dat` for printable identifier strings |
-| Scripted asset reads | UnityPy in the kit venv |
+| Assets as files or as a Unity project | `rethis unity-export <game> <out> [--project]` (AssetRipper 2.0.0; it read nothing from a game built with Unity 6000.7) |
+| Scripted asset reads | UnityPy in the kit venv; 1.25.4 read textures, sounds and meshes of a 6000.7 game, not the fields of its scripts |
 
 The metadata version is the little-endian int32 after the `AF 1B B1 FA` magic; `re-triage` prints it and routes by it. Unity 6000.3 writes v39.
 

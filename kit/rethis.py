@@ -473,7 +473,8 @@ def cmd_unity_export(a, kit, tri) -> int:
             kinds[item.suffix.lower() or "(none)"] = kinds.get(item.suffix.lower() or "(none)", 0) + 1
     lines = log.read_text(encoding="utf-8", errors="replace").splitlines() if log.is_file() else []
     trouble = [line[:300] for line in lines if re.search(r"\[(?:Warning|Error)\]|Exception", line)]
-    if not error and not kinds:
+    # As a project it copies the game's own DLLs even when it could read no asset, so files on disk prove nothing.
+    if not error and (not kinds or any("could not find any valid assets" in line for line in trouble)):
         error = "AssetRipper read no Unity assets from this target"
     doc = {"ok": not error, "source": str(source), "out": str(out), "mode": "unity-project" if a.project else "files",
            "files": sum(kinds.values()), "by_type": dict(sorted(kinds.items(), key=lambda k: -k[1])),
@@ -481,7 +482,8 @@ def cmd_unity_export(a, kit, tri) -> int:
     if any("Dependency '" in line for line in trouble):
         doc["hint"] = "materials and textures this target shares live in other bundles: export a folder that holds them too"
     if error:
-        doc.update(error=error, fix="read the log; for a large game export one bundle or raise --timeout",
+        doc.update(error=error, fix="read the log; a game made with a newer Unity than AssetRipper knows gives nothing, and UnityPy in the kit "
+                                    "may still read it; for a large game export one bundle or raise --timeout",
                    next=f'rethis triage "{source}"')
     if error or trouble:
         doc["log"] = str(log)

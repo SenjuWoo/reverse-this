@@ -1,6 +1,6 @@
 # Compatibility inventory
 
-Last checked: 2026-12-23. This is a dated report, not a promise that a newer
+Last checked: 2026-12-25. This is a dated report, not a promise that a newer
 upstream release works. The catalog remains dynamic; only the compatibility
 boundaries below are reviewed.
 
@@ -17,6 +17,18 @@ boundaries below are reviewed.
 | Reverse API Engineer | 0.19.0 pinned PyPI release (agent skill vendored from the same tag) | stable only; review main separately | 0.19.0 | installed through the kit; `--version` and `agent --help` pass; no live capture or model call run | `catalog/tools.json`, `docs/web-api.md`, `tests/test_catalog.py` |
 | ghidriff | 1.1.0 on the kit Ghidra and JDK | current PyPI package | 1.1.0 | two related 2-3 MB executables compared end to end in six minutes with Ghidra 12.2 on JDK 25 (2026-12-23); its shim always gets the kit Ghidra | `catalog/tools.json`, `tests/test_installer.ps1` |
 | FModel MCP | 1.2.0 (CUE4Parse 1.2.2) | current GitHub release, digest-checked | 1.2.0 | installed through the kit; `initialize` (2025-11-25), `tools/list` (34 tools) and `fmodel_capabilities` pass through the shim; no real game archive opened | `tests/test_catalog.py`, `docs/unreal-mcp.md` |
+
+### Tried on games made with the newest engines
+
+A small game was built with each engine on 2026-12-25 and given to the installed tools.
+
+| Engine | Tool | Result |
+|---|---|---|
+| Godot 4.8 | GDRE Tools 2.7.4 | everything back: scripts (without comments), scene and project; the result loads in the 4.8 editor |
+| Unity 6000.7.0f1 (Mono) | AssetRipper 2.0.0 | reads no asset; with `--project` it only copies the game's DLLs |
+| Unity 6000.7.0f1 (Mono) | UnityPy 1.25.4 | reads textures, sounds and meshes; the fields of the game's own scripts fail |
+| Unreal 5.9.0 | repak 0.2.3 | lists and unpacks every file of the `.pak` (version V11, Oodle) |
+| Unreal 5.9.0 | retoc 0.1.5 | `to-legacy` stops with `failed to fill whole buffer` and writes nothing; its list of engine versions ends at 5.7 |
 
 ## Policy
 
