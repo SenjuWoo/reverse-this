@@ -4,15 +4,16 @@ How good the current version really is, scored from evidence. "Done" means the
 tasks are finished; this file says whether the result is good. Re-assess after
 every release or any change that touches what is scored here.
 
-Version: 1.30.1
-Commit: 7a9a89035f1a
-Date: 2026-12-25
+Version: 1.30.2
+Commit: 5c6aa0cee316
+Date: 2026-12-29
 Assessor: claude-opus-5-6
 Verdict: usable-with-gaps
 Bar: Mature single-purpose analysis CLIs (REA's own doctor and evidence envelopes, Detect It Easy for file identification, ruff/gh for JSON CLIs); no comparable all-in-one Windows analysis workbench was benchmarked
 
 | Dimension | Score | Evidence |
 |---|---|---|
+| Frida sink recipe (1.30.2) | 4 | compare: the removed call, the wrong backtrace name and the counter were each reproduced on Frida 17.26.2 before the change. Not checked: the swap-chain snippet inside a game. |
 | Works as asked (every requested feature, end to end) | 4 | run (1.30.0): ten tools installed on the live kit and nine of them run on a real file; `re-triage --deep` run on a native exe, a .NET game, a Go program, Python 3.12 bytecode, a JavaScript bundle, an Electron game and an IL2CPP game. Gap: me3 only started (no FromSoftware game here); de4dotEx was not tried on a file it recognises |
 | Output quality (look, feel, sound, craft against the bar) | 4 | compare (1.30.0): triage over 68 installed game and app folders, before under half recognised, now all but 11, several of which are not games; every Unity game names its version. Gap: a few one-off engines (Noita, Darkest Dungeon, Castle Crashers) stay unknown |
 | Robustness (errors, edge cases, bad input, other mods/apps) | 4 | run (1.30.0): the handed-out commands match the installed tools' own help (47 checked); deep runs exposed and fixed three faults (Il2CppDumper writing into its own folder, REA's Ghidra deadline, failures without a reason); an independent check before release found ten more, one of them serious (a file name could run commands through cmd.exe, in every earlier version), and each now has a fix and, where it is code, a regression test. Gap: capa and FLOSS can hit the time limit on programs of a few MB |

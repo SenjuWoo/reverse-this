@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.30.2 (2026-12-29)
+
+- The Frida recipe for a hook that stays silent runs again: Frida 17 removed the call it used, the backtrace name did not exist, and its counter started at one on every call. It now also says how to reach `Present`, which `dxgi.dll` does not export.
+
 ## 1.30.1 (2026-12-25)
 
 - `rethis unity-export --project` reported success for a game it could not read: AssetRipper copies the game's

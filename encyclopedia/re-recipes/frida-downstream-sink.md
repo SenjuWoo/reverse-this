@@ -14,7 +14,7 @@ const fn = mod.base.add(0x1A2B30);
 Interceptor.attach(fn, {
   onEnter(args) {
     this.obj = args[0];
-    console.log("enter", this.obj, Thread.backtrace(this.context, Backtrace.FunctionType.FULL).map(DebugSymbol.fromAddress).join("\n"));
+    console.log("enter", this.obj, Thread.backtrace(this.context, Backtracer.ACCURATE).map(DebugSymbol.fromAddress).join("\n"));
   },
   onLeave(retval) {
     console.log("leave", retval);
@@ -27,21 +27,35 @@ Interceptor.attach(fn, {
 ## Downstream Sink Protocol
 
 1. Pick a sink that must run every frame or every UI update: `IDXGISwapChain::Present`, `EndScene`, a UI text draw, or a frame counter.
-2. Attach a counter and a backtrace at the sink:
+2. Attach a counter and a backtrace at the sink. An exported sink resolves by name; the counter lives outside the
+   callback, because `this` is new on every call:
 
 ```javascript
-const present = Module.getExportByName("dxgi.dll", "Present");
-Interceptor.attach(present, {
+const sink = Process.getModuleByName("d3d9.dll").getExportByName("Direct3DCreate9");   // any exported function
+let calls = 0;
+Interceptor.attach(sink, {
   onEnter() {
-    this.n = (this.n || 0) + 1;
-    if (this.n % 60 === 0) {
-      console.log("frame", this.n);
-      console.log(Thread.backtrace(this.context, Backtrace.FunctionType.FULL)
+    calls += 1;
+    if (calls === 1 || calls % 60 === 0) {
+      console.log("call", calls);
+      console.log(Thread.backtrace(this.context, Backtracer.ACCURATE)
         .slice(0, 12).map(DebugSymbol.fromAddress).join("\n"));
     }
   }
 });
 ```
+
+   `Present` is not exported by `dxgi.dll`: it is a method of the swap chain. Create a throw-away device and swap chain
+   in the target (`D3D11CreateDeviceAndSwapChain`, or `CreateDXGIFactory1` with `CreateSwapChainForHwnd` for DX12), read
+   its vtable and attach there; every swap chain of the process shares that code:
+
+```javascript
+// swapChain: a NativePointer to any IDXGISwapChain of this process
+const slot = i => swapChain.readPointer().add(i * Process.pointerSize).readPointer();
+const present = slot(8), present1 = slot(22);   // IDXGISwapChain::Present, IDXGISwapChain1::Present1
+```
+
+   Written for Frida 17, which removed the static `Module.getExportByName(module, name)`.
 
 3. Walk the backtrace from the sink until you find the producer that should have called your hook.
 4. Hook the producer's leaf, not its wrapper or constructor. Wrapper/constructor hooks commonly run on a different thread or a copy of the object.
