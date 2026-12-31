@@ -1,6 +1,6 @@
 # Reverse THIS! state (2026-12-25)
 
-Latest change, 1.30.2 (2026-12-29): see the top of `CHANGELOG.md`; evidence in `QUALITY.md`. The open rows of the audit of that day are in the bundle's `PLAN.md` (T01).
+Latest change, 1.30.3 (2026-12-30): see the top of `CHANGELOG.md`; evidence in `QUALITY.md`. The open rows of the audit of that day are in the bundle's `PLAN.md` (T01).
 
 - Goal: one Windows binary-analysis and modding workbench with stable `sandbox/bin` shims, one owner kit and preserved private targets.
 - Version: v1.30.2, published 2026-12-29 from b9bcd10 (https://github.com/SenjuWoo/reverse-this/releases/tag/v1.30.2), SHA-256 `38d0b466021aca64f35a0256df5a125b057c9ead1a92177dea456a03bede130d`, equal to a local rebuild. CI run 52628991714, CodeQL 52628989835 and release run 52629276860 green. 108 catalog tools.

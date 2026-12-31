@@ -1,9 +1,9 @@
 # Upstream agent skill (vendored, unmodified)
 
 - Source: https://github.com/kalil0321/reverse-api-engineer, `skills/reverse-api-engineer`
-- Tag `v0.19.0`, commit `9aad47acc654b502f13d5b7aae16ad2d39e45bdd`
+- Tag `v0.20.0`, commit `5fe13910e44869337bb357b6846c98ee2af503f5`
 - Licence: MIT, copied as `LICENSE` in this folder
-- Matches the CLI pin in `catalog/tools.json` (`reverse-api-engineer` 0.19.0)
+- Matches the CLI pin in `catalog/tools.json` (`reverse-api-engineer` 0.20.0)
 
 `SKILL.md` and `references/` are byte-for-byte upstream so a later pin can be
 diffed directly. Kit-specific differences:
@@ -14,9 +14,8 @@ diffed directly. Kit-specific differences:
 - Run from `sandbox\work\web-api` so runs, HAR files and synced clients stay in
   an ignored folder.
 - New configs default to `agent_provider: chrome-mcp` (the user's Chrome, no
-  HAR). For a reusable capture set `"agent_provider": "auto"` in
-  `~/.reverse-api/config.json` with the user's agreement, or add `--headless`
-  for public data.
+  HAR). For a reusable capture ask the user to pick `auto` in `/settings`, or
+  add `--headless` for public data.
 
 Agents reach this skill through the Starter Bundle's `reverse-engineering`
 skill and `docs/web-api.md`; Reverse THIS! does not install it into provider

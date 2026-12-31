@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.30.3 (2026-12-30)
+
+- Reverse API Engineer 0.20.0, with its matching guide. It hides a site's cookies, tokens and passwords from the model by default, and scripted runs no longer copy the client to `./scripts`: read `script_path`. New: a spending limit per run, a run over a list of sites, a check whether a client's site has changed, and deleting old recordings. `docs/web-api.md` covers what changes for you.
+
 ## 1.30.2 (2026-12-29)
 
 - The Frida recipe for a hook that stays silent runs again: Frida 17 removed the call it used, the backtrace name did not exist, and its counter started at one on every call. It now also says how to reach `Present`, which `dxgi.dll` does not export.

@@ -16,9 +16,19 @@ earlier capture, preflight, capture in the background, verify, iterate.
 
 Facts of the pinned release that change what you do:
 
-- **Set the model.** A fresh config can start on a model its vendor has retired.
-  Unless the user configured one, pass `-m` with the newest id that
-  `agent --help` lists; `agent --dry-run` shows the choice as `would_run.model`.
+- **Check the model.** A fresh config starts on Claude Sonnet 5.6, but a model
+  saved in an older config stays, even a retired one. `agent --dry-run` shows
+  the choice as `would_run.model`; `-m` changes it for one run.
+- **Credentials are hidden from the model by default.** Cookies, tokens, keys and
+  passwords the tool recognizes reach the model as stand-ins; the real values go
+  into the client's `.env`. The prompt, the start URL and the rest of a page are
+  not covered, so put no password in them. `--show-credentials` turns it off.
+- **The client is at `script_path`.** `agent` and `engineer` no longer copy it to
+  `./scripts` with `--json`, `--json-stream` or `--output-dir`.
+- `--max-cost <usd>` stops a run that spends too much (`claude` and `opencode`
+  SDKs), `batch` runs a list of sites, `check` says whether a client's site has
+  changed, and `purge` deletes recordings (ask the user first; `--dry-run` lists
+  them). `--sandbox` does not work on Windows.
 - **Sensitive captures** can stay on this machine: `engineer --isolated` reduces the
   capture to its structure, replaces every credential and personal value, and
   lets a local Ollama model write the client. `agent` is refused in that mode.
@@ -31,7 +41,8 @@ Facts of the pinned release that change what you do:
 - New configs default to `agent_provider: chrome-mcp` (the user's own Chrome,
   no HAR). A headed run needs Chrome remote debugging; `agent --dry-run`
   reports `chrome-mcp:auto-connect` as an error until it is enabled. For public
-  data add `--headless`; for a reusable HAR set `"agent_provider": "auto"`.
+  data add `--headless`; for a reusable HAR ask the user to pick `auto` in
+  `/settings`.
   `chrome_browser_url` (or `RAE_CHROME_BROWSER_URL`) attaches to a Chrome on
   another host or in a container.
 - `RAE_HOME` moves the whole data directory (config, runs, history) away from
@@ -39,7 +50,8 @@ Facts of the pinned release that change what you do:
 - Generated clients read captured cookies and tokens from a `.env` beside them,
   never from the code; `rae run` starts them without this shell's API keys
   unless `RAE_RUN_PASS_ENV` names one.
-- `status: ok` in `--json`/`--json-stream` means a client exists. A failed run
+- `status: ok` in `--json`/`--json-stream` means a client exists; read `report`
+  and `warnings` for what it covers. A failed run
   carries the provider's own message with `error_kind`, and `engineer` exits 1.
 - The first agent run starts its browser MCP server through `npx` while the
   tool installs its own copy under the data directory; later runs use the copy.
