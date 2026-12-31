@@ -4,15 +4,16 @@ How good the current version really is, scored from evidence. "Done" means the
 tasks are finished; this file says whether the result is good. Re-assess after
 every release or any change that touches what is scored here.
 
-Version: 1.30.2
-Commit: b9bcd10aa73b
-Date: 2026-12-29
+Version: 1.30.3
+Commit: e9d44ca6aff9
+Date: 2026-12-31
 Assessor: claude-opus-5-6
 Verdict: usable-with-gaps
 Bar: Mature single-purpose analysis CLIs (REA's own doctor and evidence envelopes, Detect It Easy for file identification, ruff/gh for JSON CLIs); no comparable all-in-one Windows analysis workbench was benchmarked
 
 | Dimension | Score | Evidence |
 |---|---|---|
+| Reverse API Engineer 0.20.0 (1.30.3) | 4 | run: 0.19.0 and 0.20.0 side by side in clean environments (`--version`, help, `list`, `agent --dry-run`, the new `--limit 0` refusal); vendored guide equal to the tag; full gate 24 of 24. Not run: a capture with a model, so hiding credentials and the missing `./scripts` copy are taken from the release notes and help. |
 | Frida sink recipe (1.30.2) | 4 | compare: the removed call, the wrong backtrace name and the counter were each reproduced on Frida 17.26.2 before the change. Not checked: the swap-chain snippet inside a game. |
 | Works as asked (every requested feature, end to end) | 4 | run (1.30.0): ten tools installed on the live kit and nine of them run on a real file; `re-triage --deep` run on a native exe, a .NET game, a Go program, Python 3.12 bytecode, a JavaScript bundle, an Electron game and an IL2CPP game. Gap: me3 only started (no FromSoftware game here); de4dotEx was not tried on a file it recognises |
 | Output quality (look, feel, sound, craft against the bar) | 4 | compare (1.30.0): triage over 68 installed game and app folders, before under half recognised, now all but 11, several of which are not games; every Unity game names its version. Gap: a few one-off engines (Noita, Darkest Dungeon, Castle Crashers) stay unknown |
